@@ -1,0 +1,130 @@
+# Missão: Auditoria de Segurança MIDI e Implementação de Camada de Proteção ("Draft vs. Verified")
+
+Você atuará como um Engenheiro de Software Sênior especialista em protocolos MIDI, arquitetura de software de áudio em tempo real (C++ / Qt6 / RtMidi) e segurança de hardware musical (especificamente teclados arranjadores KORG Pa700 / Pa4X).
+
+## Contexto do Projeto
+
+Eu possuo um software controlador de teclados arranjadores em **C++ com Qt6 e RtMidi** (focado em KORG Pa700/Pa4X). Quero elevar o nível de segurança e confiabilidade do envio de mensagens MIDI (Program Change, Bank Select, Control Change e SysEx) inspirando-me na arquitetura de segurança do projeto open-source **Arranger Lab** (`https://github.com`).
+
+No Arranger Lab, existe uma regra fundamental de segurança: **mapeamentos descobertos ou em teste permanecem no estado `Draft` e são estritamente bloqueados em modos operacionais/ao vivo até que possuam evidências suficientes para serem promovidos a `Verified`**, além de contar com verificações de identidade de hardware, isolamento de canais e um sistema de _Panic_ seguro.
+
+---
+
+## Fase 1: Análise e Referência (Inspeção do Repositório Alvo)
+
+Se você tiver acesso à web ou ao repositório clonado `jpzank/korg-pa-700`, inspecione a arquitetura (especialmente `CONTEXT.md`, `DESIGN.md`, `SECURITY.md`, `docs/architecture.md` e `Sources/ArrangerLabCore/`) para extrair os padrões exatos de:
+
+1. **Ciclo de Vida de Mapeamentos (`Draft` vs. `Verified`):** Como os comandos/presets são modelados, armazenados e validados antes de serem liberados para uso ao vivo.
+2. **Trust Boundaries (Fronteiras de Confiança) & Bloqueios:** Como o roteador MIDI impede que comandos não verificados, SysEx arriscados ou mensagens fora de padrão sejam enviados acidentalmente.
+3. **Handshake / Identity Check:** Como o sistema confirma que a porta MIDI conectada corresponde de fato ao hardware esperado (ex: KORG Pa700/Pa4X) antes de liberar controles operacionais.
+4. **Mecanismo de Panic e Proteção de Estado:** Como o sistema lida com falhas, notas presas ou configurações de relógio/canais sem corromper o estado do teclado ou sobrecarregar o buffer MIDI.
+
+_(Nota: Caso não consiga acessar a URL diretamente, utilize os princípios arquiteturais descritos acima combinados com as boas práticas de especificação MIDI da KORG série Pa)._
+
+---
+
+## Fase 2: Auditoria do Meu Código Atual
+
+Analise a base de código atual deste workspace (especialmente classes de roteamento MIDI, envio de SysEx, gerenciadores de presets/catálogos, players MIDI e configurações de portas RtMidi) e gere um diagnóstico respondendo:
+
+1. **Pontos de Vulnerabilidade MIDI:** Onde hoje o sistema envia mensagens (CC, PC, Bank Select, SysEx) diretamente para o `RtMidiOut` sem validação prévia de estado, canal ou modelo do teclado?
+2. **Riscos de Colisão e Estado:** Existem locais onde uma rotina de _Panic_ geral (`All Notes Off` / `Reset All Controllers` em todos os 16 canais) pode resetar parâmetros críticos do arranjador (como volumes de Upper/Lower, efeitos ou Local Control)?
+3. **Integridade de Catálogo:** Como os timbres, estilos e presets estão estruturados hoje? Existe distinção entre comandos testados/oficiais de fábrica e mapeamentos experimentais/customizados?
+
+---
+
+## Fase 3: Plano de Implementação e Refatoração (C++ / Qt6)
+
+Com base nas Fases 1 e 2, projete e implemente (após minha aprovação do plano) as seguintes camadas de segurança no nosso projeto:
+
+### 1. Modelo de Validação de Comandos (`Draft` vs. `Verified`)
+
+- Crie uma estrutura ou enumeração de status de confiança (ex: `MappingTrustStatus::Draft`, `MappingTrustStatus::Verified`, `MappingTrustStatus::Deprecated`) associada aos itens do catálogo, mensagens SysEx e macros de controle.
+- Implemente um **Modo de Operação** global no sistema (ex: `OperationMode::Laboratory` vs. `OperationMode::LiveShow`).
+- **Regra de Bloqueio Estrito:** No modo `LiveShow`, o roteador MIDI (`KorgMidiRouter` ou equivalente) deve **rejeitar e logar** qualquer tentativa de disparo de um comando marcado como `Draft`. O disparo de `Draft` só deve ser permitido no modo `Laboratory` mediante ação explícita.
+
+### 2. Guardião de Roteamento MIDI (MIDI Firewall / Interceptor)
+
+- Centralize todas as saídas do `RtMidiOut` em um único ponto de passagem obrigatório (Gatekeeper).
+- Valide antes do envio:
+  - Se a porta MIDI de destino está ativa e validada.
+  - Se os canais estão respeitando a topologia segura da série Pa (ex: isolamento entre canais de teclado Upper 1-3 / Lower, canais de acompanhamento/MIDI player e canal de Control).
+  - Limitação de taxa (_throttling_) ou fila segura para rajadas de mensagens SysEx/CC, evitando engasgos no buffer do teclado.
+
+### 3. Verificação Explícita de Identidade (Device Handshake)
+
+- Implemente uma rotina de _MIDI Identity Request_ (`F0 7E 7F 06 01 F7`) e parser de resposta (`Identity Reply`) para confirmar o fabricante (KORG = `0x42`) e a família/modelo do instrumento conectado antes de habilitar controles críticos (como _Local Control Off_ ou escrita de parâmetros).
+- Exiba o status de verificação na interface Qt6 (ex: _Desconectado_, _Porta Aberta - Não Verificado_, _KORG Pa700/Pa4X Verificado_).
+
+### 4. Panic Inteligente e Seguro (Context-Aware Panic)
+
+- Substitua qualquer `panicAllChannels` genérico e destrutivo por um **Panic Cirúrgico** que:
+  - Envie `Note Off` / `CC 123 (All Notes Off)` apenas nos canais ativos pertinentes, sem enviar `CC 121 (Reset All Controllers)` cegamente onde isso possa zerar expressões, volumes de fábrica ou configurações de painel do arranjador.
+  - Garanta que a reprodução de arquivos MIDI externos não sobrescreva presets ou configurações globais do teclado ao interromper ou finalizar uma música.
+
+### 5. Log de Auditoria e Evidências (Capture & Trace)
+
+- Implemente um logger estruturado (ex: JSONL ou formato textual legível na UI) que registre toda mensagem bloqueada pela camada de segurança, mensagens enviadas em modo `Laboratory` e respostas recebidas do teclado, facilitando a promoção segura de um mapeamento de `Draft` para `Verified`.
+
+---
+
+## Formato da Sua Resposta Inicial
+
+Não altere nenhum arquivo ainda. Primeiro, entregue:
+
+1. **Relatório de Auditoria:** O que você encontrou no meu código atual vs. os padrões de segurança do `Arranger Lab`.
+2. **Arquitetura Proposta:** As classes/métodos em C++/Qt6 que você criará ou modificará (exibindo assinaturas e fluxos).
+3. **Plano de Execução em Etapas:** Dividido em passos pequenos e testáveis para implementarmos um por um com segurança.
+
+---
+
+## Status de Execução e Detalhes Técnicos (Concluído até Etapa 4)
+
+**Fonte utilizada:** Princípios MIDI padrão + especificação KORG série Pa (sem acesso direto ao repositório `jpzank/korg-pa-700`).
+
+### Etapa 1 — `MidiSecurityTypes.hpp` e `MidiFirewall` (Concluída)
+
+- **Arquivos:** `src/midi/MidiSecurityTypes.hpp`, `src/midi/MidiFirewall.hpp`, `src/midi/MidiFirewall.cpp`, `tests/MidiFirewallTests.cpp`.
+- **Tipos:** `MappingTrustStatus` (`Draft` como default, `Verified`, `Deprecated`), `OperationMode` (`Laboratory`, `LiveShow`), `DeviceVerificationState` (`Disconnected`, `PortOpenUnverified`, `VerifiedKorgGeneric`, `VerifiedKorgPa700`, `VerifiedKorgPa4X`), `KorgPaChannelRole`, `MidiCommandContext`.
+- **Regras no `MidiFirewall`:**
+  - `canSend(ctx, &reason)`: bloqueia `Draft` e `Deprecated` em `LiveShow`; libera `Draft` em `Laboratory`; libera `Verified` em `LiveShow`.
+  - `validateSysEx(bytes, &reason)`: exige início `0xF0`, fim `0xF7`, sem `0xF0` no meio, sem bytes `>= 0x80` no payload e tamanho <= `maxSysExSize_` (padrão 1024 bytes).
+  - `enqueueAndDrainSysEx()`: fila serializada por porta (nunca intercala dois SysEx).
+  - `channelRole(ch)`: tabela provisória Pa700/Pa4X (`0..2` Upper1..3, `3` Lower, `4` Bass, `5` Drum, `6` Percussion, `7..11` Accomp1..5, `15` Control) — **pendente validação com teclado real**.
+  - `parseIdentityReply()`: valida `F0 7E <dev> 06 02` e fabricante `0x42` (KORG) como `VerifiedKorgGeneric` — **Family/Model Codes exatos de Pa700 vs Pa4X pendentes de validação com teclado real**.
+
+### Etapa 2 — Integração no `MidiOutputManager` e `KorgMidiRouter` (Concluída)
+
+- **`MidiOutputManager` (`src/midi/MidiOutputManager.hpp/.cpp`):**
+  - Toda saída (`sendRaw`) passa obrigatoriamente por `MidiFirewall::canSend()` e `enqueueAndDrainSysEx()` (para SysEx).
+  - Nenhum `RtMidiOut::sendMessage()` fora do Gatekeeper.
+  - Mensagens bloqueadas são rejeitadas, logadas (`qWarning`) e notificadas via `commandBlocked(QString)`.
+- **`KorgMidiRouter` (`src/midi/KorgMidiRouter.hpp/.cpp`):**
+  - `SysExActionMapping` ganhou `MappingTrustStatus trustStatus = MappingTrustStatus::Draft` com persistência JSON (presets antigos sem campo carregam como `Draft`).
+  - `panicAllChannels()` substituído por `panicActiveChannels()`: envia `Note Off` apenas nas notas rastreadas + `CC 123 (All Notes Off)` apenas nos canais ativos, **sem `CC 121 (Reset All Controllers)`** global.
+
+### Etapa 3 — `KorgIdentityVerifier` (Concluída, só backend)
+
+- **Arquivos:** `src/midi/KorgIdentityVerifier.hpp`, `src/midi/KorgIdentityVerifier.cpp`, `tests/KorgIdentityVerifierTests.cpp`.
+- Envia `F0 7E 7F 06 01 F7` ao abrir a porta (`onPortOpened()`).
+- Escuta `onSysExReceived()` usando `MidiFirewall::parseIdentityReply()`.
+- Timeout + retry limitado (`QTimer` single-shot); sem resposta permanece `PortOpenUnverified` sem travar UI nem floodar MIDI.
+- Expõe `state()` e `verificationChanged(DeviceVerificationState)`.
+
+### Etapa 4 — `MidiAuditLogger` (Concluída, só backend)
+
+- **Arquivos:** `src/midi/MidiAuditLogger.hpp`, `src/midi/MidiAuditLogger.cpp`, `tests/MidiAuditLoggerTests.cpp`.
+- Grava JSONL em `AppDataLocation/midi_audit.jsonl` com rotação automática (`midi_audit.jsonl.1`) por limite de tamanho.
+- Campos por linha: `timestamp`, `action`, `detail`, `blocked`, `operationMode`, `trustStatus`.
+- `summarizeSysEx()` registra apenas tamanho + hash SHA-256 curto (nunca o payload completo).
+- Escrita assíncrona/best-effort (`Qt::QueuedConnection`) integrada ao `MidiOutputManager` e `KorgIdentityVerifier`.
+
+### Validação Atual
+
+- Build Release (`msys2-mingw64-release`): **limpo**.
+- CTest (`ctest --test-dir build/release --output-on-failure`): **16/16 testes passando (100%)**.
+
+### Próximos Passos
+
+1. **Teste real com KORG Pa700:** validar tabela de canais e capturar _Identity Reply_ real para confirmar Family/Model Code.
+2. **Etapa 5 — UI (somente após aprovação prévia conforme `SKILL.md`):** apresentar mock/descrição exata antes de implementar status de verificação, seletor `Laboratory`/`LiveShow` e visualizador de log.

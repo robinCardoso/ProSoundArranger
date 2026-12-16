@@ -157,19 +157,37 @@ void KorgMidiRouter::dispatchMidiFileEvent(const core::MidiFileEvent& ev) {
     }
 }
 
-void KorgMidiRouter::panicAllChannels() {
+void KorgMidiRouter::panicActiveChannels() {
     for (int ch = 0; ch < 16; ++ch) {
+        if (!activeChannels_[static_cast<std::size_t>(ch)]) {
+            continue;
+        }
+        auto& notes = activeNotes_[static_cast<std::size_t>(ch)];
+        for (int note : notes) {
+            if (hasCustomSink_ && customSink_.noteOff) {
+                customSink_.noteOff(ch, note);
+            } else if (midiOut_) {
+                midiOut_->sendNoteOff(ch, note);
+            }
+        }
+        notes.clear();
         if (hasCustomSink_ && customSink_.controlChange) {
-            customSink_.controlChange(ch, 123, 0); // All Notes Off
-            customSink_.controlChange(ch, 121, 0); // Reset All Controllers
+            customSink_.controlChange(ch, 123, 0); // All Notes Off (sem CC 121)
         } else if (midiOut_) {
             midiOut_->sendControlChange(ch, 123, 0);
-            midiOut_->sendControlChange(ch, 121, 0);
         }
+        activeChannels_[static_cast<std::size_t>(ch)] = false;
     }
 }
 
 void KorgMidiRouter::sendNoteOnOut(int ch, int note, int vel) {
+    if (ch >= 0 && ch < 16) {
+        activeChannels_[static_cast<std::size_t>(ch)] = true;
+        auto& notes = activeNotes_[static_cast<std::size_t>(ch)];
+        if (std::find(notes.begin(), notes.end(), note) == notes.end()) {
+            notes.push_back(note);
+        }
+    }
     if (hasCustomSink_ && customSink_.noteOn) {
         customSink_.noteOn(ch, note, vel);
     } else if (midiOut_) {
@@ -178,6 +196,10 @@ void KorgMidiRouter::sendNoteOnOut(int ch, int note, int vel) {
 }
 
 void KorgMidiRouter::sendNoteOffOut(int ch, int note) {
+    if (ch >= 0 && ch < 16) {
+        auto& notes = activeNotes_[static_cast<std::size_t>(ch)];
+        notes.erase(std::remove(notes.begin(), notes.end(), note), notes.end());
+    }
     if (hasCustomSink_ && customSink_.noteOff) {
         customSink_.noteOff(ch, note);
     } else if (midiOut_) {
@@ -315,6 +337,10 @@ bool KorgMidiRouter::saveMappings() const {
         QJsonObject obj;
         obj["actionId"] = QString::fromStdString(m.actionId);
         obj["hexPattern"] = QString::fromStdString(m.hexPattern);
+        const char* statusStr = (m.trustStatus == MappingTrustStatus::Verified) ? "Verified"
+                              : (m.trustStatus == MappingTrustStatus::Deprecated) ? "Deprecated"
+                                                                                  : "Draft";
+        obj["trustStatus"] = QString::fromLatin1(statusStr);
         arr.append(obj);
     }
     QJsonObject root;
@@ -341,7 +367,14 @@ bool KorgMidiRouter::loadMappings() {
         const std::string act = obj["actionId"].toString().toStdString();
         const std::string hex = obj["hexPattern"].toString().toStdString();
         if (!act.empty() && !hex.empty()) {
-            loaded.push_back(SysExActionMapping{act, hex});
+            const QString statusStr = obj["trustStatus"].toString();
+            MappingTrustStatus status = MappingTrustStatus::Draft;
+            if (statusStr == QStringLiteral("Verified")) {
+                status = MappingTrustStatus::Verified;
+            } else if (statusStr == QStringLiteral("Deprecated")) {
+                status = MappingTrustStatus::Deprecated;
+            }
+            loaded.push_back(SysExActionMapping{act, hex, status});
         }
     }
     mappings_ = std::move(loaded);

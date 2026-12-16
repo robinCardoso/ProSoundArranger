@@ -34,3 +34,4 @@ Thumbs.db
 
 # SoundFonts grandes (ex.: OmegaGMGS2.sf2 > 100 MB)
 *.sf2
+imports/

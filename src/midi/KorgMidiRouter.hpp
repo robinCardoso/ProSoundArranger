@@ -1,5 +1,7 @@
 #pragma once
 
+#include "MidiSecurityTypes.hpp"
+
 #include <QByteArray>
 #include <QObject>
 #include <array>
@@ -32,6 +34,7 @@ struct VoiceLayerState {
 struct SysExActionMapping {
     std::string actionId;
     std::string hexPattern;
+    MappingTrustStatus trustStatus = MappingTrustStatus::Draft;
 };
 
 /// Routes live keyboard MIDI input (Local Control Off) to either Internal SF2
@@ -81,7 +84,7 @@ public:
     void clearAllChannelKorgPresetOverrides();
     bool hasChannelKorgPresetOverride(int ch) const noexcept;
     void dispatchMidiFileEvent(const core::MidiFileEvent& ev);
-    void panicAllChannels();
+    void panicActiveChannels();
     int effectiveVoiceVolume(int layer0To3) const;
     bool isVoiceAudible(int layer0To3) const;
 
@@ -134,6 +137,8 @@ private:
     int splitPoint_{60}; // C3
     std::array<VoiceLayerState, 4> layers_{};
     std::string persistencePath_;
+    std::array<bool, 16> activeChannels_{};
+    std::array<std::vector<int>, 16> activeNotes_;
     std::vector<SysExActionMapping> mappings_;
 };
 

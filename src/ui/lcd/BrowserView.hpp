@@ -24,7 +24,10 @@ public:
                          QWidget* parent = nullptr);
 
     void setItems(const QStringList& allItems);
+    void setBankNames(const QStringList& bankNames);
     void setTargetContextLabel(const QString& label);
+    void setImportSetVisible(bool visible);
+    void setCreateEditSaveVisible(bool visible);
     int currentCategoryIndex() const noexcept { return currentCategory_; }
     int currentBankIndex() const noexcept { return currentBank_; }
 
@@ -38,15 +41,21 @@ signals:
     void deleteRequested(int bankIndex, int absoluteSlotIndex);
     void saveRequested();
     void backRequested();
+    void importSetRequested();
+    void promoteRequested(int bankIndex, int absoluteSlotIndex);
 
 private:
     void updatePageDisplay();
 
     QStringList allItems_;
     std::array<QPushButton*, 8> slotButtons_{};
+    std::array<QPushButton*, 16> bankButtons_{};
     std::array<QPushButton*, 4> pageButtons_{};
     QLabel* pageInfoLabel_{nullptr};
     QLabel* targetContextLabel_{nullptr};
+    QPushButton* importSetButton_{nullptr};
+    QPushButton* promoteButton_{nullptr};
+    QList<QPushButton*> createEditSaveButtons_;
     int currentCategory_{0};
     int currentBank_{0};
     int currentPage_{0};

@@ -69,6 +69,7 @@ BrowserView::BrowserView(const QStringList& topTabs,
             "QPushButton { background-color: #141d26; border: 1px solid #2e3f52; border-radius: 4px; font-size: 11px; font-weight: bold; color: %1; padding: 3px 6px; text-align: left; }"
             "QPushButton:checked { background-color: #1976d2; border-color: #42a5f5; color: #ffffff; }").arg(bankTextColor));
         bankGroup->addButton(bBtn, b);
+        bankButtons_[static_cast<std::size_t>(b)] = bBtn;
         connect(bBtn, &QPushButton::clicked, this, [this, b]() {
             currentBank_ = b;
             currentPage_ = 0;
@@ -184,8 +185,27 @@ BrowserView::BrowserView(const QStringList& topTabs,
         } else if (act == "Salvar") {
             connect(actBtn, &QPushButton::clicked, this, &BrowserView::saveRequested);
         }
+        if (act == "Criar" || act == "Editar" || act == "Salvar") {
+            createEditSaveButtons_.append(actBtn);
+        }
         actionsRow->addWidget(actBtn);
     }
+    promoteButton_ = new QPushButton("Promover Verified", this);
+    promoteButton_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    promoteButton_->setStyleSheet("QPushButton { background-color: #163826; border: 1px solid #4caf50; border-radius: 4px; font-size: 11px; font-weight: bold; padding: 5px; color: #81c784; }");
+    promoteButton_->setVisible(false);
+    connect(promoteButton_, &QPushButton::clicked, this, [this]() {
+        emit promoteRequested(currentBank_, selectedAbsSlot_);
+    });
+    actionsRow->addWidget(promoteButton_);
+
+    importSetButton_ = new QPushButton("Importar .SET", this);
+    importSetButton_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    importSetButton_->setStyleSheet("QPushButton { background-color: #2e333d; border: 1px solid #ef6c00; border-radius: 4px; font-size: 11px; font-weight: bold; padding: 5px; color: #ffcc80; }");
+    importSetButton_->setVisible(false);
+    connect(importSetButton_, &QPushButton::clicked, this, &BrowserView::importSetRequested);
+    actionsRow->addWidget(importSetButton_);
+
     auto* backBtn = new QPushButton("Voltar", this);
     backBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     backBtn->setStyleSheet("QPushButton { background-color: #1976d2; border: 1px solid #42a5f5; border-radius: 4px; font-size: 11px; font-weight: bold; padding: 5px; color: #ffffff; }");
@@ -233,6 +253,29 @@ void BrowserView::updatePageDisplay() {
             slotButtons_[i]->setText(QString("%1: Vazio").arg(absIdx + 1));
             slotButtons_[i]->setEnabled(false);
         }
+    }
+}
+
+void BrowserView::setImportSetVisible(bool visible) {
+    if (importSetButton_) {
+        importSetButton_->setVisible(visible);
+    }
+    if (promoteButton_) {
+        promoteButton_->setVisible(visible);
+    }
+}
+
+void BrowserView::setBankNames(const QStringList& bankNames) {
+    for (int i = 0; i < 16 && i < bankNames.size(); ++i) {
+        if (bankButtons_[static_cast<std::size_t>(i)]) {
+            bankButtons_[static_cast<std::size_t>(i)]->setText(bankNames[i]);
+        }
+    }
+}
+
+void BrowserView::setCreateEditSaveVisible(bool visible) {
+    for (QPushButton* btn : createEditSaveButtons_) {
+        if (btn) btn->setVisible(visible);
     }
 }
 

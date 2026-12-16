@@ -109,7 +109,7 @@ int main(int argc, char* argv[]) {
     assert(sentNotesOn.size() == 1 && sentNotesOn[0] == std::make_tuple(0, 64, 110));
     assert(sentNotesOff.size() == 1 && sentNotesOff[0] == std::make_pair(0, 64));
 
-    router.panicAllChannels();
+    router.panicActiveChannels();
     int cc123Count = 0;
     int cc121Count = 0;
     for (const auto& [ch, cc, val] : sentCcs) {

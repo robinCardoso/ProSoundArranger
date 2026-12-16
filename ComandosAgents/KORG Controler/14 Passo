@@ -1,0 +1,97 @@
+# Passo 14 — Análise do Sistema de Style (Ritmos)
+
+## 1. Como o Sistema de Style Está Hoje
+- **Interface (`LcdPanel.cpp`, linhas 90–96):**
+  - O navegador de estilos (`BrowserView`) usa **dados estáticos (hardcoded)** apenas visuais:
+    - **Barra superior (10 botões):** `Pop`, `Rock`, `Ballad`, `Dance`, `Jazz`, `Latin`, `Country`, `World`, `User 1`, `User 2`.
+    - **Bancos laterais (`Bank 1` .. `Bank 16`):** rótulos fixos de banco.
+    - **Lista central:** 8 itens fictícios (`Guitar Pop (120 BPM)`, `Soft Ballad (76 BPM)`, `80s Pop Rock (124 BPM)`, etc.).
+- **Motor / Playback (`ArrangerCore` + `RhythmStrip`):**
+  - Ainda não há importação nem reprodução real de arquivos de ritmo (`.STY` / `.SET` / `.MID` de estilo) conectada ao `BrowserView` de Styles.
+  - Os botões `Criar`, `Editar`, `Renomear`, `Excluir`, `Salvar` da tela de Style são apenas visuais/estruturais do `BrowserView`.
+
+---
+
+## 2. O Que Será Ajustado (Quando Aprovado)
+- **Parte superior:** trocar `Pop .. User 2` por **`U1` até `U10`** (10 bancos de usuário, no mesmo padrão do `BrowserView` de Sons).
+- **Onde fica `Bank 1 .. Bank 16`:** será o espaço para o **nome do estilo** (hoje todos exibem **`Vazio`**, pois ainda não há estilos reais carregados).
+- **Lista central:** vazia enquanto não houver estilos importados no banco `U1..U10` selecionado.
+- **Regra de segurança (Passo 12):** qualquer estilo importado futuramente deverá ser copiado para `<projeto>/imports/` e nascer como `Draft`.
+
+*(Nenhuma alteração de UI foi feita ainda, aguardando aprovação.)*
+
+
+---
+
+## Status de Execução (Concluído)
+- **Style Browser (`src/ui/lcd/LcdPanel.cpp`):** barra superior atualizada para `U1..U10`, 16 slots laterais como `Vazio` e lista central vazia.
+- **Importação `.SET` (`SetStyleImporter` + `SetStyleImportDialog` + `BrowserView` + `MainWindow`):** botão `Importar .SET` no Style Browser abrindo pasta `.SET`, exibindo `Destino: U<N> (Ritmos)`, copiando `.STY` para `<projeto>/imports/styles/user_<N>/` como `Draft`.
+- **Tema Escuro:** aplicado em `OperationModeDialog`, `DeviceVerificationDialog` e `SetStyleImportDialog`.
+- **Testes:** `SetStyleImporterTests` corrigido (side effects fora de `assert()` em Release); **17/17 testes passando (100%)** no `ctest --test-dir build/release --output-on-failure`.
+
+
+---
+
+## O Que Falta Para os Cliques Funcionarem no Style Browser (Igual à Tela de SONS)
+
+Na tela de **SONS** (`soundBrowser_`), os cliques funcionam porque `MainWindow.cpp` conecta `categorySelected`, `bankSelected` e `itemSelected` ao `SoundLibraryController`. No **Style Browser** (`styleBrowser_`), apenas `importSetRequested` está conectado hoje.
+
+Para os cliques funcionarem igual à tela de **SONS**:
+1. **Conectar `styleBrowser_->categorySelected(int catIdx)` (`U1`..`U10`):**
+   - Ao clicar em `U2`, `U3`, etc., atualizar a lista de ritmos exibida no centro (e os nomes dos slots laterais) lendo os `.STY` salvos em `imports/styles/user_<catIdx+1>/`.
+2. **Conectar `styleBrowser_->bankSelected(int bankIdx)`:**
+   - Selecionar o bank/estilo lateral correspondente e atualizar os 8/32 slots centrais.
+3. **Conectar `styleBrowser_->itemSelected(int bankIdx, int absSlot)`:**
+   - Carregar o `.STY` selecionado, atualizar o `KbdSetView` (`Guitar Pop (MAIN A)` → nome do ritmo selecionado) e preparar o disparo MIDI para o KORG (respeitando `Draft` / `Verified` e `LiveShow` / `Laboratory`).
+4. **Conectar `renameRequested` e `deleteRequested`:**
+   - Renomear ou excluir o `.STY` importado dentro de `imports/styles/user_<N>/` e atualizar a lista.
+5. **Botões removidos no Style Browser:** `Criar`, `Editar` e `Salvar` foram ocultados (`setCreateEditSaveVisible(false)`), mantendo apenas `Renomear`, `Excluir`, `Importar .SET` e `Voltar`.
+
+
+---
+
+## Ajustes de Rótulo e Informação no `SetStyleImportDialog` (Planejado)
+- **Esquerda:** título **"Arquivos .STY no .SET"** (em vez de *Banks no .SET*).
+- **Direita:** título **"Ritmo dentro do .STY"** (em vez de *Ritmos do Bank*), exibindo `FAVORITE01 — 1 ritmo — 120 BPM`.
+- **Informação de variações:** ao selecionar um `.STY` na esquerda, exibir embaixo as variações detectadas (ex.: `Variações: Intro 1-2, Var 1-4, Fill, Ending`) para saber se o ritmo está completo antes de importar.
+
+
+---
+
+## Diagnóstico do Fluxo Real de Importação `.STY` KORG (Pendências para Próxima Etapa)
+
+### 1. Como funciona o `.STY` da KORG na prática
+- Na KORG série Pa (Pa700 / Pa4X), a pasta `.SET` contém a subpasta `STYLE/` com arquivos `.STY` (`FAVORITE01.STY`, `FAVORITE02.STY`, `USER01.STY`, etc.).
+- Cada arquivo `.STY` é um **banco** que pode conter **múltiplos ritmos** (cada um com nome próprio, BPM e seções `Intro 1-3`, `Var 1-4`, `Fill`, `Break`, `Ending`).
+- **Por que hoje aparece só `1 ritmo — 120 BPM`:** o `SetStyleImporter::scanSetDirectory()` atual ainda **não faz o parsing binário interno do `.STY` KORG** — ele apenas lista o nome do arquivo `.STY` como se fosse 1 único ritmo genérico.
+
+### 2. Por que hoje não dá para escolher `U1` / `U2` nem o slot exato dentro do diálogo
+- **Seletor `U1..U10`:** o `SetStyleImportDialog` recebe apenas a aba `U1..U10` que estava ativa antes de abrir o diálogo; falta um `QComboBox` (`U1 (Ritmos)` .. `U10 (Ritmos)`) dentro do próprio diálogo.
+- **Escolha exata de onde cada ritmo vai ficar:** hoje `importSelectedStyles()` apenas copia o `.STY` para `imports/styles/user_<N>/` e lista em ordem alfabética; falta seletor de **slot/posição de destino** (`1..16` ou `1..32`) e persistência do índice de slot.
+- **Visualização individual dos ritmos:** depende da implementação do **parser binário de `.STY` KORG** para extrair cada ritmo interno de `FAVORITE01.STY`, `FAVORITE02.STY`, etc., com seu nome real e BPM.
+
+
+---
+
+## Análise Real de `sf2/OriginalJan2025.SET/STYLE/` (Corrigida)
+
+- **Regra:** **1 arquivo `.STY` = 1 ritmo** (tamanho maior = mais variações/tracks/bateria, não vários ritmos).
+- **`FAVORITE09.STY`:** não existe na pasta `OriginalJan2025.SET/STYLE/` (há exatamente 12 arquivos: `FAVORITE01..08`, `FAVORITE10`, `USER01..03`).
+- **BPM real e variações reais de cada `.STY`:** ainda **não dá para ler** porque o `SetStyleImporter` não possui parser binário de `.STY` KORG. Pelo mesmo motivo, ainda não é possível confirmar se `FAVORITE08.STY` (7 KB) e `FAVORITE10.STY` (11 KB) estão vazios/incompletos ou são ritmos pequenos.
+- **Tabela de alocação sequencial em `U1` (importando os 3 primeiros a partir do Slot 1):**
+  - `Slot 1` → `slot_01_FAVORITE01.STY`
+  - `Slot 2` → `slot_02_FAVORITE02.STY`
+  - `Slot 3` → `slot_03_FAVORITE03.STY`
+- **Conflito atual em `imports/styles/user_1/`:** **nenhum** (`imports/styles/user_1` está vazio / não existe ainda).
+- **Testes (`SetStyleImporterTests`):**
+  - Cobre alocação sequencial (`slot_01_`, `slot_02_`, `slot_03_`) e conflito com `Skip`.
+  - Resultado: `SetStyleImporterTests: ALL PASSED` (`0.04 sec`, `100% tests passed out of 1`).
+
+
+---
+
+## Regra Definitiva (Confirmada no Pa700 Real)
+- **1 arquivo `.STY` = 1 banco** com `N` ritmos internos (ex.: `FAVORITE01.STY = 22 ritmos`, `FAVORITE03.STY = 1 ritmo`).
+- **Importação por ritmo interno:** cada ritmo marcado (`Ballada 1`, `Ballada 2`, `Pop 1`) é importado individualmente para seu próprio slot sequencial (`slot_01_Ballada 1.STY`, `slot_02_Ballada 2.STY`, `slot_03_Pop 1.STY`), com detecção de conflito.
+- **Exibição:** na lista do Style Browser aparece o nome real do ritmo (`Ballada 1 (BPM: —) [Draft]`), nunca `FAVORITE01.STY`.
+- **Segurança mantida:** cópia para `<projeto>/imports/styles/user_<N>/`, nasce `Draft`, áudio no KORG conectado, promoção `Draft ↔ Verified` em `Laboratory` com confirmação.

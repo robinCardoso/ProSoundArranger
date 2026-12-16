@@ -1,0 +1,68 @@
+Regra de arquitetura — obrigatória nos mocks e na futura implementação
+
+Projeto é ProSound Arranger — arquitetura modular:
+
+src/ui/MainWindow = só coordenador: monta painéis e conecta sinais. Proibido colocar nele: carregamento de arquivo, classificação de preset, manipulação de catálogo, QDialog complexo inline, troca direta de ISoundSource*.
+src/core/ = lógica / controllers / modelos, sem QWidget / QDialog.
+src/audio/ = motor, real-time safe, sem alocar / acessar disco na thread de áudio.
+src/ui/dialogs/ / src/ui/widgets/ / src/ui/lcd/ = cada tela / modal / diálogo na sua própria classe, só exibe estado e emite sinais.
+Nos mocks, para cada modal, indica:
+
+Nome da classe do diálogo — ex: DeviceVerificationDialog, OperationModeDialog, etc.
+Pasta: src/ui/dialogs/
+Qual controller em src/core/ ele conversa
+O que o MainWindow só conecta, sem implementar
+Não implemente nada ainda. Só mocks em imagem + explicação + essa arquitetura.
+
+
+Item de UI	Para que serve de verdade?	Você precisa?
+Indicador do teclado	Saber se está conectado no Pa700 certo antes de mandar comando crítico	Provável MANTER — é segurança
+Laboratory / LiveShow	Trava para não disparar Draft no show	Provável MANTER — é o coração do plano
+Lista Draft / Verified	Ver o que é experimental e o que é seguro	MANTER só se você for criar/editar mapeamentos no sistema
+Botão promover Draft	Transformar mapeamento testado em seguro	CORTAR se você não vai promover nada por aqui — pode ser só no arquivo / log
+Visualizador de log	Ver o que foi bloqueado	Provável CORTAR — log em arquivo já basta, não precisa virar tela
+Botão panic	Silenciar notas presas sem resetar tudo	MANTER só se você já usa panic hoje
+Botão Identity Request	Re-testar conexão	Provável CORTAR — pode ser automático ao abrir porta
+
+Gere imagens de mock de todas as telas/modais propostos. Não implemente nenhuma UI.
+
+Para cada modal, gere 1 imagem de mock + explicação em texto:
+
+1. Modal / indicador de verificação do teclado
+
+Onde fica na tela
+O que mostra: Desconectado / Porta Aberta - Não Verificado / KORG Verificado
+O que acontece se clicar
+2. Modal de modo de operação
+
+Onde fica
+Seletor Laboratory / LiveShow
+Aviso do que muda em cada modo
+O que acontece se clicar
+3. Modal de mapeamentos Draft / Verified
+
+Onde fica
+Lista com status Draft / Verified / Deprecated
+Botão promover Draft -> Verified
+O que acontece se clicar
+4. Modal de log de auditoria
+
+Onde fica
+O que mostra: bloqueados, Laboratory, Identity
+O que acontece se clicar
+5. Modal de panic
+
+Onde fica
+Botão panic cirúrgico
+O que ele faz e o que ele NÃO faz — sem CC 121, sem resetar volume/efeito
+Regras dos mocks:
+
+1 imagem por modal, separada
+Mock fiel ao layout atual do Sonus One — não inventa tela nova, não muda STYLE PLAY, SONS, REMAP ou PART
+Na imagem, deixa legível: título, botões, textos exatos
+Abaixo de cada imagem, explica em texto:
+Onde fica
+O que tem
+O que acontece ao clicar
+O que acontece se eu cortar esse modal
+Não cria arquivo .ui, não altera código, não cria widget. Só imagens + explicação para eu marcar MANTER / CORTAR / DEPOIS.

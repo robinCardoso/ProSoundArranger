@@ -3,6 +3,7 @@
 #include "audio/AudioEngine.hpp"
 #include "audio/SoundBankManager.hpp"
 #include "core/SoundCatalog.hpp"
+#include "midi/MidiSecurityTypes.hpp"
 
 #include <array>
 #include <cstddef>
@@ -49,6 +50,8 @@ public:
     bool renameSlot(int userIdx, int familyIdx, int slotIdx, const std::string& newName);
     bool removeSlot(int userIdx, int familyIdx, int slotIdx);
     bool selectSlot(int userIdx, int familyIdx, int slotIdx);
+    void setOperationMode(midi::OperationMode mode) noexcept { operationMode_ = mode; }
+    midi::OperationMode operationMode() const noexcept { return operationMode_; }
 
     std::vector<SoundPatchEntry> getSlotList(int userIdx, int familyIdx) const;
     std::vector<LoadedPackMeta> listLoadedPacks() const;
@@ -84,6 +87,7 @@ private:
     audio::AudioEngine* audioEngine_{nullptr};
     mutable std::mutex mutex_;
     SoundCatalog catalog_;
+    midi::OperationMode operationMode_{midi::OperationMode::LiveShow};
     audio::SoundBankManager bankManager_;
     std::vector<LoadedPackMeta> loadedPacks_;
     std::string persistencePath_;

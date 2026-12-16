@@ -1,5 +1,7 @@
 #pragma once
 
+#include "midi/MidiSecurityTypes.hpp"
+
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -38,6 +40,7 @@ struct SoundPatchEntry {
     bool isHardwareKorg{false};
     bool isDrumKit{false};
     std::string category;
+    midi::MappingTrustStatus trustStatus{midi::MappingTrustStatus::Draft};
 };
 
 struct BankMapping {

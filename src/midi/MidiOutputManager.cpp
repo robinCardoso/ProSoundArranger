@@ -81,16 +81,77 @@ void MidiOutputManager::close() {
     }
 }
 
-void MidiOutputManager::sendRaw(const std::vector<unsigned char>& msg) {
-    std::lock_guard<std::mutex> lock(sendMutex_);
-    if (!midiOut_ || !isOpen_ || msg.empty()) {
-        return;
+bool MidiOutputManager::sendRaw(const std::vector<unsigned char>& msg,
+                                MappingTrustStatus trustStatus) {
+    if (msg.empty()) {
+        return false;
     }
-    try {
-        midiOut_->sendMessage(&msg);
-    } catch (const RtMidiError& err) {
-        lastError_ = QString::fromStdString(err.getMessage());
+
+    MidiCommandContext ctx;
+    ctx.portName = currentPortName_.toStdString();
+    ctx.isSysEx = (msg[0] == 0xF0);
+    ctx.channel = ctx.isSysEx ? -1 : static_cast<int>(msg[0] & 0x0F);
+    ctx.rawBytes.assign(msg.begin(), msg.end());
+    ctx.trustStatus = trustStatus;
+    ctx.operationMode = operationMode_;
+
+    std::string rejectReason;
+    if (!firewall_.canSend(ctx, &rejectReason)) {
+        lastError_ = QString::fromStdString(rejectReason);
+        qWarning("[MidiFirewall] Bloqueado: %s", rejectReason.c_str());
+        emit commandBlocked(lastError_);
+        if (auditLogger_) {
+            const QString detail = ctx.isSysEx
+                ? QStringLiteral("%1 | %2").arg(lastError_, MidiAuditLogger::summarizeSysEx(ctx.rawBytes))
+                : lastError_;
+            auditLogger_->logEvent(QStringLiteral("MidiBlocked"), detail, true, operationMode_, trustStatus);
+        }
+        return false;
     }
+
+    auto dispatchToRtMidi = [this](const std::vector<unsigned char>& packet) {
+        std::lock_guard<std::mutex> lock(sendMutex_);
+        if (!midiOut_ || !isOpen_ || packet.empty()) {
+            return;
+        }
+        try {
+            midiOut_->sendMessage(&packet);
+        } catch (const RtMidiError& err) {
+            lastError_ = QString::fromStdString(err.getMessage());
+        }
+    };
+
+    if (ctx.isSysEx) {
+        std::string queueErr;
+        if (!firewall_.enqueueAndDrainSysEx(ctx.portName, ctx.rawBytes, dispatchToRtMidi, &queueErr)) {
+            lastError_ = QString::fromStdString(queueErr);
+            qWarning("[MidiFirewall] SysEx rejeitado na fila: %s", queueErr.c_str());
+            emit commandBlocked(lastError_);
+            if (auditLogger_) {
+                auditLogger_->logEvent(
+                    QStringLiteral("MidiBlocked"),
+                    QStringLiteral("%1 | %2").arg(lastError_, MidiAuditLogger::summarizeSysEx(ctx.rawBytes)),
+                    true, operationMode_, trustStatus);
+            }
+            return false;
+        }
+        if (auditLogger_ && operationMode_ == OperationMode::Laboratory) {
+            auditLogger_->logEvent(
+                QStringLiteral("SysExSentLab"),
+                MidiAuditLogger::summarizeSysEx(ctx.rawBytes),
+                false, operationMode_, trustStatus);
+        }
+        return true;
+    }
+
+    dispatchToRtMidi(msg);
+    if (auditLogger_ && operationMode_ == OperationMode::Laboratory) {
+        auditLogger_->logEvent(
+            QStringLiteral("MidiSentLab"),
+            QStringLiteral("ch=%1 len=%2").arg(ctx.channel).arg(ctx.rawBytes.size()),
+            false, operationMode_, trustStatus);
+    }
+    return true;
 }
 
 void MidiOutputManager::sendNoteOn(int channel, int note, int velocity) {
@@ -138,16 +199,20 @@ void MidiOutputManager::sendPitchBend(int channel, int value14Bit) {
     });
 }
 
-void MidiOutputManager::sendBankAndProgram(int channel, int msb, int lsb, int program) {
+void MidiOutputManager::sendBankAndProgram(int channel, int msb, int lsb, int program,
+                                           MappingTrustStatus trustStatus) {
     if (channel < 0 || channel >= 16) return;
-    sendControlChange(channel, 0, msb);
-    sendControlChange(channel, 32, lsb);
-    sendProgramChange(channel, program);
+    if (!sendRaw({static_cast<unsigned char>(0xB0 | (channel & 0x0F)), 0, static_cast<unsigned char>(std::clamp(msb, 0, 127))}, trustStatus)) {
+        return;
+    }
+    sendRaw({static_cast<unsigned char>(0xB0 | (channel & 0x0F)), 32, static_cast<unsigned char>(std::clamp(lsb, 0, 127))}, trustStatus);
+    sendRaw({static_cast<unsigned char>(0xC0 | (channel & 0x0F)), static_cast<unsigned char>(std::clamp(program, 0, 127))}, trustStatus);
 }
 
-void MidiOutputManager::sendSysEx(const std::vector<unsigned char>& bytes) {
+void MidiOutputManager::sendSysEx(const std::vector<unsigned char>& bytes,
+                                  MappingTrustStatus trustStatus) {
     if (bytes.empty()) return;
-    sendRaw(bytes);
+    sendRaw(bytes, trustStatus);
 }
 
 } // namespace prosound::midi

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "midi/MidiSecurityTypes.hpp"
+
 #include <QFrame>
 #include <cstdint>
 
@@ -29,6 +31,7 @@ public:
     AudioView* audioView() const noexcept { return audioView_; }
     KbdSetView* kbdSetView() const noexcept { return kbdSetView_; }
     BrowserView* soundBrowser() const noexcept { return soundBrowser_; }
+    BrowserView* styleBrowser() const noexcept { return styleBrowser_; }
     MenuView* menuView() const noexcept { return menuView_; }
     MidiPlayerView* midiPlayerView() const noexcept { return midiPlayerView_; }
     void showMidiPlayer();
@@ -39,6 +42,12 @@ public:
 signals:
     void bpmChanged(int bpm);
     void testToneToggled(bool enabled);
+    void operationModeClicked();
+    void deviceVerificationClicked();
+
+public slots:
+    void setOperationModeBadge(prosound::midi::OperationMode mode);
+    void setDeviceVerificationBadge(prosound::midi::DeviceVerificationState state);
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
@@ -50,10 +59,13 @@ private:
     QLabel* telemetryLabel_{nullptr};
     QSpinBox* bpmSpin_{nullptr};
     QPushButton* testToneButton_{nullptr};
+    QPushButton* opModeBadge_{nullptr};
+    QPushButton* korgBadge_{nullptr};
     QStackedWidget* lcdStack_{nullptr};
     KbdSetView* kbdSetView_{nullptr};
     AudioView* audioView_{nullptr};
     BrowserView* soundBrowser_{nullptr};
+    BrowserView* styleBrowser_{nullptr};
     MenuView* menuView_{nullptr};
     MidiPlayerView* midiPlayerView_{nullptr};
 };

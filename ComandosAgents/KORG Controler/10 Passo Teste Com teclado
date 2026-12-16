@@ -1,0 +1,46 @@
+Backend completo. Antes de qualquer UI, teste real com o Pa700.
+
+Teste real — protocolo seguro
+
+Faz nessa ordem, sem pular:
+
+0. Antes de ligar
+
+Backup do .SET / presets atuais do Pa700
+Volume do Pa700 baixo
+Nada em LiveShow — começa em Laboratory
+
+1. Identity
+
+Abrir porta MIDI
+Ver no log: IdentityRequestSent
+Ver no log: IdentityReplyReceived
+Ver no log: VerificationStateChanged
+Confirmar o que o teclado realmente respondeu: VerifiedKorgGeneric ou modelo?
+Anotar o Family Code real que veio no Reply — esse é o valor para confirmar 0x0134 / 0x012D 2. Bloqueio Draft
+
+Modo LiveShow + comando Draft = bloqueado, nada enviado ao teclado
+Log mostra blocked: true + motivo
+Modo Laboratory + mesmo Draft = liberado, com log
+Comando Verified em LiveShow = liberado normalmente 3. Panic cirúrgico
+
+Tocar nota em 1 canal, dar panic
+Só esse canal é silenciado
+Volume / expressão / efeito do Pa700 não zeram
+Sem CC 121 no log 4. SysEx
+
+SysEx válido passa
+SysEx sem F7 é rejeitado antes de enviar
+2 SysEx seguidos não se intercalam
+Log mostra só tamanho + hash, nunca payload completo 5. Log
+
+Abrir midi_audit.jsonl
+Cada linha é JSON válido
+Rotação funciona quando passa do limite
+Entrega do teste real:
+
+Family Code real do seu Pa700
+5 linhas de log de exemplo — bloqueado + Laboratory + Identity
+Confirmação: panic não resetou volume / efeito?
+Tabela de canais real: confirma ou corrige Upper / Lower / Bass / Drum / Perc / Accomp / Control
+Só com esse teste real aprovado vamos desenhar a UI — com mock e sua aprovação prévia.

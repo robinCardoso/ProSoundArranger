@@ -1,0 +1,93 @@
+Regra fixa — vale para qualquer importação futura
+
+Vale para: .ins, .csv, .sf2, PPF, .SET, .BKP, qualquer arquivo importado pelo usuário.
+
+1. Sempre copiar para o projeto
+
+Ao importar, copiar o arquivo para dentro da pasta do projeto.
+Nunca depender do caminho original, pendrive, pasta de download ou rede.
+Se o arquivo original for apagado / pendrive removido, o show continua funcionando.
+O caminho salvo no projeto é sempre o caminho interno copiado, nunca o externo. 2. Tudo importado nasce Draft
+
+Todo timbre / mapeamento / preset / SysEx importado entra como MappingTrustStatus::Draft.
+Nunca nasce Verified por padrão.
+Em LiveShow, conteúdo Draft é bloqueado.
+Em Laboratory, pode testar e gerar evidência no log.
+Promoção para Verified é só manual, na UI ou no JSON, com evidência. 3. Exceção — só catálogo de fábrica
+
+korg_pa_factory.json e outros catálogos embutidos de fábrica podem continuar Verified.
+Tudo que o usuário importar não é fábrica, mesmo que o arquivo tenha vindo do site da Korg. 4. Proibido
+
+Importar e já tocar em LiveShow sem promoção.
+Salvar caminho externo como referência.
+Marcar Verified automaticamente após importar.
+Aplica essa regra em todas as importações novas e, se alguma importação atual não segue isso, marca como pendência para corrigir.
+
+Problema 1 — O arquivo NÃO é copiado — isso quebra seu show
+Ele disse:
+
+“é lido do local original, não é copiado para dentro da pasta do projeto”
+
+Isso é o oposto do que você sempre exigiu: PPF / arquivo importado tem que ser copiado para a pasta do projeto, porque se tirar o pendrive o show falha.
+
+Se o .ins / .csv ficar só no pendrive, no show ele some.
+
+Problema 2 — Importado entra como Verified — fura a segurança
+Ele disse:
+
+“Presets de catálogo não usam Draft / Verified. Ao tocar, envia como Verified, então toca em LiveShow.”
+
+Isso é um furo no plano de segurança inteiro. Qualquer .ins / .csv baixado da internet, sem teste, entra como Verified e toca no show. O Draft / Verified vira só para SysEx e não protege o que você mais usa: timbre.
+
+Explicação aceita, mas com 2 correções obrigatórias:
+
+Correção 1 — Copiar para o projeto:
+
+Ao importar .ins / .csv, copiar o arquivo para dentro da pasta do projeto.
+Nunca depender do caminho original / pendrive.
+Se o arquivo original for apagado, o timbre continua funcionando no show.
+Correção 2 — Importado nasce Draft:
+
+Todo catálogo .ins / .csv importado entra como Draft, nunca como Verified.
+Em LiveShow, timbre Draft importado é bloqueado, igual SysEx Draft.
+Em Laboratory, pode testar e, só depois de evidência, promover para Verified manualmente.
+Catálogo de fábrica korg_pa_factory.json pode continuar Verified — é de fábrica.
+O que for importado pelo usuário não pode nascer Verified por padrão.
+Sem essas 2 correções, o Destino: U1 + Importar {{IE_30000}}Korg{{/IE_30000}} está pronto para dar problema no show.
+
+
+---
+
+## Plano Passo a Passo para Implementação (Correções de Importação Segura)
+
+### Passo 1 — Cópia Local Obrigatória na Pasta do Projeto (`SoundLibraryController`)
+- **Onde:** `src/core/SoundLibraryController.cpp` (`importKorgCatalogToUserBank` e `importSf2ToUserBank`).
+- **Pendência explícita:** Importadores futuros de **PPF / `.SET` / `.BKP`** devem seguir exatamente este mesmo padrão (copiar para `imports/` + nascer `Draft`).
+- **O que fazer:**
+  1. Criar pasta interna dentro do projeto: `<pasta do projeto>/imports/user_<targetUser>/` (`QDir::currentPath() + "/imports/..."` ou `QCoreApplication::applicationDirPath()`). `AppDataLocation` fica apenas para log/cache.
+  2. Ao importar `.ins`, `.csv` ou `.sf2`, copiar o arquivo de origem para a pasta interna usando `QFile::copy` (com nome único/timestamp se já existir).
+  3. Se a cópia falhar, abortar a importação e retornar `false` com erro claro.
+  4. Salvar e referenciar **exclusivamente o caminho interno copiado** na persistência (`CatalogPersistence`), nunca o caminho externo do pendrive/Downloads.
+
+### Passo 2 — `MappingTrustStatus` nos Presets do `SoundCatalog`
+- **Onde:** `src/core/SoundCatalog.hpp` / `SoundCatalog.cpp` e `src/core/CatalogPersistence.cpp`.
+- **O que fazer:**
+  1. Adicionar `midi::MappingTrustStatus trustStatus = midi::MappingTrustStatus::Draft;` na struct de preset/timbre do `SoundCatalog`.
+  2. **Regra de origem:**
+     - Catálogo de fábrica (`korg_pa_factory.json`): carregado explicitamente como `Verified`.
+     - Qualquer importação de usuário (`.ins`, `.csv`, `.sf2`, etc.): nasce **sempre** como `Draft`.
+  3. Persistir e carregar `trustStatus` no JSON (`CatalogPersistence`); itens antigos sem o campo assumem `Draft`.
+
+### Passo 3 — Bloqueio de `Draft` em `LiveShow` (MIDI e SF2 Local Separados)
+- **Onde:** `src/midi/MidiOutputManager.hpp/.cpp` e `src/ui/MainWindow.cpp`.
+- **O que fazer:**
+  1. **Presets MIDI (`.ins` / `.csv`):** `sendBankAndProgram(channel, msb, lsb, program, trustStatus)` recebe o `trustStatus` do preset (default `Draft`). Em `LiveShow`, `MidiFirewall::canSend()` bloqueia `Draft` e registra no `MidiAuditLogger`.
+  2. **SoundFonts locais (`.sf2`):** nascem `Draft`, mas o bloqueio em `LiveShow` é **na seleção / reprodução local** (não no `MidiFirewall`), impedindo selecionar/tocar biblioteca `Draft` enquanto estiver em `LiveShow`.
+
+### Passo 4 — Testes Unitários e Validação
+- **Onde:** `tests/SoundLibraryControllerTests.cpp` e `tests/CatalogPersistenceTests.cpp`.
+- **O que testar:**
+  1. Importar `.ins`/`.csv` copia o arquivo para o diretório interno e **apagar o arquivo original** não quebra o carregamento nem a execução.
+  2. Timbre importado nasce como `Draft`; `korg_pa_factory.json` nasce como `Verified`.
+  3. Timbre `Draft` é bloqueado em `LiveShow` e liberado em `Laboratory`.
+  4. Build Release + `ctest --test-dir build/release --output-on-failure` 100% passando.

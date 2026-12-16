@@ -155,6 +155,54 @@ int main() {
         std::filesystem::remove(badJson);
     }
 
+    // 10. Importacao .ins copia para imports/user_<N>/, nasce Draft e sobrevive a remocao do original
+    {
+        const std::filesystem::path extIns = std::filesystem::temp_directory_path() / "ext_korg_test.ins";
+        {
+            std::ofstream out(extIns);
+            out << ".Patch Names\n"
+                << "[TestBank]\n"
+                << "0=TestPiano\n"
+                << ".Instrument Definitions\n"
+                << "[KorgPaTest]\n"
+                << "Patch[0]=TestBank\n";
+        }
+        SoundLibraryController cImp(nullptr, 48000);
+        assert(cImp.importKorgCatalogToUserBank(extIns.string(), 0));
+        // Apaga o arquivo original externo
+        std::filesystem::remove(extIns);
+
+        const auto packs = cImp.listLoadedPacks();
+        assert(packs.size() == 1);
+        assert(packs[0].libraryId.find("imports") != std::string::npos);
+        assert(packs[0].libraryId.find("user_1") != std::string::npos);
+        assert(std::filesystem::exists(packs[0].libraryId));
+
+        const auto presets = cImp.listLibraryPatches(packs[0].libraryId);
+        assert(!presets.empty());
+        assert(presets[0].trustStatus == prosound::midi::MappingTrustStatus::Draft);
+        assert(presets[0].libraryPath == packs[0].libraryId);
+
+        std::filesystem::remove_all("imports");
+    }
+
+    // 11. Bloqueio de .sf2 Draft em LiveShow e liberacao em Laboratory
+    {
+        SoundLibraryController cMode(nullptr, 48000);
+        SoundPatchEntry sf2Draft;
+        sf2Draft.name = "TestSf2Draft";
+        sf2Draft.engineId = "sf2";
+        sf2Draft.isHardwareKorg = false;
+        sf2Draft.trustStatus = prosound::midi::MappingTrustStatus::Draft;
+        assert(cMode.assignSlot(0, 0, 0, sf2Draft));
+
+        cMode.setOperationMode(prosound::midi::OperationMode::LiveShow);
+        assert(!cMode.selectSlot(0, 0, 0));
+
+        cMode.setOperationMode(prosound::midi::OperationMode::Laboratory);
+        assert(cMode.selectSlot(0, 0, 0));
+    }
+
     std::cout << "SoundLibraryControllerTests passed!\n";
     return 0;
 }

@@ -25,3 +25,24 @@ Sempre que implementar novas funcionalidades ou criar novos arquivos no projeto,
 2. Registrar os novos `.hpp/.cpp` no `CMakeLists.txt` apenas nos alvos que realmente os utilizam.
 3. Criar/atualizar testes unitários em `tests/` e registrá-los no `CTest`.
 4. Compilar com `cmake --build --preset msys2-mingw64-debug` e validar com `ctest --test-dir build/debug --output-on-failure` (com `C:\msys64\mingw64\bin` no `PATH`).
+
+
+## Regra de UI — validação obrigatória
+
+Nenhuma alteração de UI sem validação prévia do usuário. Não criar tela, botão, painel, menu, aba, pop-up, indicador, atalho ou mudança de layout por conta própria.
+
+Antes de qualquer etapa com UI, apresentar primeiro:
+1. Onde exatamente vai mexer — tela / painel / aba atual.
+2. Mock ou descrição exata do que vai aparecer — texto, posição, comportamento.
+3. O que NÃO vai mudar no resto da tela.
+4. Print / mock para aprovação.
+
+Só depois da aprovação explícita do usuário a implementação pode começar.
+
+Isso vale especialmente para:
+- Status de verificação do teclado (`Desconectado` / `Porta Aberta - Não Verificado` / `KORG Pa700/Pa4X Verificado`)
+- Seletor de modo `Laboratory` / `LiveShow`
+- Log de auditoria / mensagens bloqueadas
+- Qualquer coisa no painel principal de show
+
+Sem aprovação, a etapa de UI não começa.

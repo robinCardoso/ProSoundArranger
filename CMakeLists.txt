@@ -57,6 +57,8 @@ add_executable(ProSoundArranger
     src/midi/MidiInputManager.cpp
     src/midi/MidiOutputManager.hpp
     src/midi/MidiOutputManager.cpp
+    src/midi/MidiFirewall.cpp
+    src/midi/MidiAuditLogger.cpp
     src/midi/KorgMidiRouter.hpp
     src/midi/KorgMidiRouter.cpp
     third_party/rtmidi/RtMidi.h
@@ -77,6 +79,8 @@ add_executable(ProSoundArranger
     src/core/MidiLibraryManager.cpp
     src/core/MidiFilePlayer.hpp
     src/core/MidiFilePlayer.cpp
+    src/core/SetStyleImporter.hpp
+    src/core/SetStyleImporter.cpp
     src/core/CatalogPersistence.hpp
     src/core/CatalogPersistence.cpp
     src/ui/MainWindow.hpp
@@ -87,6 +91,12 @@ add_executable(ProSoundArranger
     src/ui/GraphicsComboHelper.cpp
     src/ui/dialogs/PresetPickerDialog.hpp
     src/ui/dialogs/PresetPickerDialog.cpp
+    src/ui/dialogs/DeviceVerificationDialog.hpp
+    src/ui/dialogs/DeviceVerificationDialog.cpp
+    src/ui/dialogs/OperationModeDialog.hpp
+    src/ui/dialogs/OperationModeDialog.cpp
+    src/ui/dialogs/SetStyleImportDialog.hpp
+    src/ui/dialogs/SetStyleImportDialog.cpp
     src/ui/SplitWidgets.hpp
     src/ui/widgets/ChannelStrip.hpp
     src/ui/widgets/MixerPanel.hpp
@@ -158,6 +168,8 @@ add_executable(ProSoundTests
     src/midi/MidiInputManager.cpp
     src/midi/MidiOutputManager.hpp
     src/midi/MidiOutputManager.cpp
+    src/midi/MidiFirewall.cpp
+    src/midi/MidiAuditLogger.cpp
     src/midi/KorgMidiRouter.hpp
     src/midi/KorgMidiRouter.cpp
     third_party/rtmidi/RtMidi.h
@@ -265,6 +277,8 @@ add_executable(SoundLibraryControllerTests
     src/core/MidiLibraryManager.cpp
     src/core/MidiFilePlayer.hpp
     src/core/MidiFilePlayer.cpp
+    src/core/SetStyleImporter.hpp
+    src/core/SetStyleImporter.cpp
     src/core/CatalogPersistence.hpp
     src/core/CatalogPersistence.cpp
     src/audio/ISoundSource.hpp
@@ -310,6 +324,8 @@ add_executable(MidiLibraryManagerTests
     src/core/MidiLibraryManager.cpp
     src/core/MidiFilePlayer.hpp
     src/core/MidiFilePlayer.cpp
+    src/core/SetStyleImporter.hpp
+    src/core/SetStyleImporter.cpp
 )
 target_include_directories(MidiLibraryManagerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(MidiLibraryManagerTests PRIVATE Qt6::Core)
@@ -319,6 +335,8 @@ add_executable(MidiFilePlayerTests
     tests/MidiFilePlayerTests.cpp
     src/core/MidiFilePlayer.hpp
     src/core/MidiFilePlayer.cpp
+    src/core/SetStyleImporter.hpp
+    src/core/SetStyleImporter.cpp
 )
 target_include_directories(MidiFilePlayerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 add_test(NAME MidiFilePlayerTests COMMAND MidiFilePlayerTests)
@@ -335,6 +353,8 @@ if(FLUIDSYNTH_FOUND)
         src/core/SoundCatalog.cpp
         src/core/MidiFilePlayer.hpp
         src/core/MidiFilePlayer.cpp
+    src/core/SetStyleImporter.hpp
+    src/core/SetStyleImporter.cpp
         src/audio/ISoundSource.hpp
         src/audio/SoundFontSource.hpp
         src/audio/SoundFontSource.cpp
@@ -362,6 +382,8 @@ add_executable(KorgMidiRouterTests
     src/core/ChordRecognizer.cpp
     src/midi/MidiOutputManager.hpp
     src/midi/MidiOutputManager.cpp
+    src/midi/MidiFirewall.cpp
+    src/midi/MidiAuditLogger.cpp
     src/midi/KorgMidiRouter.hpp
     src/midi/KorgMidiRouter.cpp
     third_party/rtmidi/RtMidi.h
@@ -389,3 +411,58 @@ target_include_directories(AudioViewTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/s
 target_link_libraries(AudioViewTests PRIVATE Qt6::Widgets Qt6::Test)
 add_test(NAME AudioViewTests COMMAND AudioViewTests)
 
+
+add_executable(MidiFirewallTests
+    tests/MidiFirewallTests.cpp
+    src/midi/MidiSecurityTypes.hpp
+    src/midi/MidiFirewall.hpp
+    src/midi/MidiFirewall.cpp
+)
+target_include_directories(MidiFirewallTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+add_test(NAME MidiFirewallTests COMMAND MidiFirewallTests)
+
+add_executable(KorgIdentityVerifierTests
+    tests/KorgIdentityVerifierTests.cpp
+    src/midi/MidiSecurityTypes.hpp
+    src/midi/MidiFirewall.hpp
+    src/midi/MidiFirewall.cpp
+    src/midi/MidiAuditLogger.cpp
+    src/midi/KorgIdentityVerifier.hpp
+    src/midi/KorgIdentityVerifier.cpp
+)
+target_include_directories(KorgIdentityVerifierTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(KorgIdentityVerifierTests PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME KorgIdentityVerifierTests COMMAND KorgIdentityVerifierTests)
+
+add_executable(MidiAuditLoggerTests
+    tests/MidiAuditLoggerTests.cpp
+    src/midi/MidiSecurityTypes.hpp
+    src/midi/MidiFirewall.hpp
+    src/midi/MidiFirewall.cpp
+    src/midi/MidiAuditLogger.hpp
+    src/midi/MidiAuditLogger.cpp
+    src/midi/MidiOutputManager.hpp
+    src/midi/MidiOutputManager.cpp
+    src/midi/KorgIdentityVerifier.hpp
+    src/midi/KorgIdentityVerifier.cpp
+    third_party/rtmidi/RtMidi.h
+    third_party/rtmidi/RtMidi.cpp
+)
+target_include_directories(MidiAuditLoggerTests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/rtmidi"
+)
+target_link_libraries(MidiAuditLoggerTests PRIVATE Qt6::Core Qt6::Test)
+if(WIN32)
+    target_link_libraries(MidiAuditLoggerTests PRIVATE winmm)
+endif()
+add_test(NAME MidiAuditLoggerTests COMMAND MidiAuditLoggerTests)
+
+add_executable(SetStyleImporterTests
+    tests/SetStyleImporterTests.cpp
+    src/core/SetStyleImporter.hpp
+    src/core/SetStyleImporter.cpp
+)
+target_include_directories(SetStyleImporterTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(SetStyleImporterTests PRIVATE Qt6::Core)
+add_test(NAME SetStyleImporterTests COMMAND SetStyleImporterTests)

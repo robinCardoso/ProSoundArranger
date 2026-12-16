@@ -62,6 +62,24 @@ LcdPanel::LcdPanel(bool audioBackendAvailable, bool audioInitialized, QWidget* p
     lcdHeader->addStretch(1);
     lcdHeader->addWidget(bpmSpin_);
     lcdHeader->addWidget(testToneButton_);
+
+    opModeBadge_ = new QPushButton(this);
+    opModeBadge_->setCursor(Qt::PointingHandCursor);
+    opModeBadge_->setFixedHeight(22);
+    opModeBadge_->setToolTip(QStringLiteral("Modo de Operação MIDI: LiveShow / Laboratory"));
+    connect(opModeBadge_, &QPushButton::clicked, this, &LcdPanel::operationModeClicked);
+
+    korgBadge_ = new QPushButton(this);
+    korgBadge_->setCursor(Qt::PointingHandCursor);
+    korgBadge_->setFixedHeight(22);
+    korgBadge_->setToolTip(QStringLiteral("Status de verificação do teclado KORG"));
+    connect(korgBadge_, &QPushButton::clicked, this, &LcdPanel::deviceVerificationClicked);
+
+    setOperationModeBadge(midi::OperationMode::LiveShow);
+    setDeviceVerificationBadge(midi::DeviceVerificationState::Disconnected);
+
+    lcdHeader->addWidget(opModeBadge_);
+    lcdHeader->addWidget(korgBadge_);
     lcdLayout->addWidget(lcdTopBar);
 
     // 2) LCD Center Stacked Pages
@@ -69,15 +87,14 @@ LcdPanel::LcdPanel(bool audioBackendAvailable, bool audioInitialized, QWidget* p
 
     kbdSetView_ = new KbdSetView(lcdStack_);
     auto* padView = new PadView(lcdStack_);
-    auto* styleBrowser = new BrowserView(
-        {"Pop", "Rock", "Ballad", "Dance", "Jazz", "Latin", "Country", "World", "User 1", "User 2"},
-        {"Bank 1", "Bank 2", "Bank 3", "Bank 4", "Bank 5", "Bank 6", "Bank 7", "Bank 8",
-         "Bank 9", "Bank 10", "Bank 11", "Bank 12", "Bank 13", "Bank 14", "Bank 15", "Bank 16"},
-        {"Guitar Pop (120 BPM)", "Soft Ballad (76 BPM)", "80s Pop Rock (124 BPM)", "Acoustic Beat (105 BPM)",
-         "Modern Dance (128 BPM)", "Funky Groove (112 BPM)", "Bossa Nova (130 BPM)", "Samba Pagode (98 BPM)",
-         "Country Shuffle (118 BPM)", "Slow Waltz (84 BPM)", "Jazz Swing (140 BPM)", "Reggae Roots (82 BPM)",
-         "Forro Pé de Serra (136 BPM)", "Sertanejo Univ (115 BPM)", "Bolero Classic (92 BPM)", "Gospel Worship (72 BPM)"},
+    styleBrowser_ = new BrowserView(
+        {"U1", "U2", "U3", "U4", "U5", "U6", "U7", "U8", "U9", "U10"},
+        {"Vazio", "Vazio", "Vazio", "Vazio", "Vazio", "Vazio", "Vazio", "Vazio",
+         "Vazio", "Vazio", "Vazio", "Vazio", "Vazio", "Vazio", "Vazio", "Vazio"},
+        {},
         "#ef6c00", "#ffcc80", lcdStack_);
+    styleBrowser_->setImportSetVisible(true);
+    styleBrowser_->setCreateEditSaveVisible(false);
     soundBrowser_ = new BrowserView(
         {"U1", "U2", "U3", "U4", "U5", "U6", "U7", "U8", "U9", "U10"},
         {"Piano", "E.Piano", "Organ", "Guitar", "Bass", "Strings", "Brass", "Synth",
@@ -91,7 +108,7 @@ LcdPanel::LcdPanel(bool audioBackendAvailable, bool audioInitialized, QWidget* p
 
     lcdStack_->addWidget(kbdSetView_);   // 0
     lcdStack_->addWidget(padView);       // 1
-    lcdStack_->addWidget(styleBrowser);  // 2
+    lcdStack_->addWidget(styleBrowser_);  // 2
     lcdStack_->addWidget(soundBrowser_); // 3
     lcdStack_->addWidget(splitView);     // 4
     lcdStack_->addWidget(audioView_);    // 5
@@ -100,7 +117,7 @@ LcdPanel::LcdPanel(bool audioBackendAvailable, bool audioInitialized, QWidget* p
 
     connect(kbdSetView_, &KbdSetView::styleBoxClicked, lcdStack_, [this]() { lcdStack_->setCurrentIndex(2); });
     connect(kbdSetView_, &KbdSetView::soundPartClicked, lcdStack_, [this](int) { lcdStack_->setCurrentIndex(3); });
-    connect(styleBrowser, &BrowserView::backRequested, lcdStack_, [this]() { lcdStack_->setCurrentIndex(0); });
+    connect(styleBrowser_, &BrowserView::backRequested, lcdStack_, [this]() { lcdStack_->setCurrentIndex(0); });
     connect(soundBrowser_, &BrowserView::backRequested, lcdStack_, [this]() { lcdStack_->setCurrentIndex(0); });
     connect(splitView, &SplitView::backRequested, lcdStack_, [this]() { lcdStack_->setCurrentIndex(0); });
     connect(audioView_, &AudioView::backRequested, lcdStack_, [this]() { lcdStack_->setCurrentIndex(0); });
@@ -213,6 +230,57 @@ bool LcdPanel::eventFilter(QObject* watched, QEvent* event) {
         }
     }
     return QFrame::eventFilter(watched, event);
+}
+
+void LcdPanel::setOperationModeBadge(midi::OperationMode mode) {
+    if (!opModeBadge_) return;
+    if (mode == midi::OperationMode::Laboratory) {
+        opModeBadge_->setText(QStringLiteral("LAB"));
+        opModeBadge_->setStyleSheet(QStringLiteral(
+            "QPushButton { background: #4a3712; color: #ffd54f; border: 1px solid #ffb300; "
+            "border-radius: 10px; padding: 2px 10px; font-weight: bold; font-size: 11px; }"));
+    } else {
+        opModeBadge_->setText(QStringLiteral("LIVE"));
+        opModeBadge_->setStyleSheet(QStringLiteral(
+            "QPushButton { background: #163826; color: #81c784; border: 1px solid #4caf50; "
+            "border-radius: 10px; padding: 2px 10px; font-weight: bold; font-size: 11px; }"));
+    }
+}
+
+void LcdPanel::setDeviceVerificationBadge(midi::DeviceVerificationState state) {
+    if (!korgBadge_) return;
+    switch (state) {
+        case midi::DeviceVerificationState::Disconnected:
+            korgBadge_->setText(QStringLiteral("KORG: Desconectado"));
+            korgBadge_->setStyleSheet(QStringLiteral(
+                "QPushButton { background: #262a33; color: #b0bec5; border: 1px solid #455a64; "
+                "border-radius: 10px; padding: 2px 10px; font-size: 11px; }"));
+            break;
+        case midi::DeviceVerificationState::PortOpenUnverified:
+            korgBadge_->setText(QStringLiteral("KORG: Não Verificado"));
+            korgBadge_->setStyleSheet(QStringLiteral(
+                "QPushButton { background: #4a3712; color: #ffd54f; border: 1px solid #ffb300; "
+                "border-radius: 10px; padding: 2px 10px; font-size: 11px; }"));
+            break;
+        case midi::DeviceVerificationState::VerifiedKorgGeneric:
+            korgBadge_->setText(QStringLiteral("KORG: Verificado"));
+            korgBadge_->setStyleSheet(QStringLiteral(
+                "QPushButton { background: #163826; color: #81c784; border: 1px solid #4caf50; "
+                "border-radius: 10px; padding: 2px 10px; font-size: 11px; }"));
+            break;
+        case midi::DeviceVerificationState::VerifiedKorgPa700:
+            korgBadge_->setText(QStringLiteral("KORG Pa700: Verificado"));
+            korgBadge_->setStyleSheet(QStringLiteral(
+                "QPushButton { background: #163826; color: #81c784; border: 1px solid #4caf50; "
+                "border-radius: 10px; padding: 2px 10px; font-size: 11px; }"));
+            break;
+        case midi::DeviceVerificationState::VerifiedKorgPa4X:
+            korgBadge_->setText(QStringLiteral("KORG Pa4X: Verificado"));
+            korgBadge_->setStyleSheet(QStringLiteral(
+                "QPushButton { background: #163826; color: #81c784; border: 1px solid #4caf50; "
+                "border-radius: 10px; padding: 2px 10px; font-size: 11px; }"));
+            break;
+    }
 }
 
 } // namespace prosound::ui

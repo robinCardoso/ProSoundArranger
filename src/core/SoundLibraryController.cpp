@@ -2,6 +2,7 @@
 #include "core/CatalogPersistence.hpp"
 
 #include <algorithm>
+#include <filesystem>
 #include <thread>
 
 namespace prosound::core {
@@ -170,6 +171,11 @@ bool SoundLibraryController::selectSlot(int userIdx, int familyIdx, int slotIdx)
             return false;
         }
         chosen = patches[static_cast<std::size_t>(slotIdx)];
+    }
+    if (!chosen.isHardwareKorg &&
+        operationMode_ == midi::OperationMode::LiveShow &&
+        chosen.trustStatus != midi::MappingTrustStatus::Verified) {
+        return false;
     }
 
     return bankManager_.selectPatch(chosen.libraryPath, chosen.address);
@@ -381,33 +387,51 @@ void SoundLibraryController::addHardwarePreset(const SoundPatchEntry& entry) {
 
 bool SoundLibraryController::importKorgCatalogToUserBank(const std::string& filePath, int targetUserIndex, int priority) {
     if (filePath.empty() || targetUserIndex < 0 || targetUserIndex >= 10) return false;
+
+    std::error_code ec;
+    const std::filesystem::path src(filePath);
+    if (!std::filesystem::exists(src, ec)) return false;
+
+    const std::filesystem::path destDir =
+        std::filesystem::current_path(ec) / "imports" / ("user_" + std::to_string(targetUserIndex + 1));
+    std::filesystem::create_directories(destDir, ec);
+    if (ec) return false;
+
+    const std::filesystem::path dest = destDir / src.filename();
+    if (std::filesystem::weakly_canonical(src, ec) != std::filesystem::weakly_canonical(dest, ec)) {
+        std::filesystem::copy_file(src, dest, std::filesystem::copy_options::overwrite_existing, ec);
+        if (ec) return false;
+    }
+    const std::string internalPath = dest.string();
+
     SoundCatalog tmp;
     std::size_t count = 0;
-    if (filePath.size() >= 4 && filePath.compare(filePath.size() - 4, 4, ".ins") == 0) {
-        count = tmp.importHardwareCatalogIns(filePath);
-    } else if (filePath.size() >= 5 && filePath.compare(filePath.size() - 5, 5, ".json") == 0) {
-        if (tmp.loadHardwareCatalogJson(filePath)) count = tmp.hardwarePresets().size();
+    if (internalPath.size() >= 4 && internalPath.compare(internalPath.size() - 4, 4, ".ins") == 0) {
+        count = tmp.importHardwareCatalogIns(internalPath);
+    } else if (internalPath.size() >= 5 && internalPath.compare(internalPath.size() - 5, 5, ".json") == 0) {
+        if (tmp.loadHardwareCatalogJson(internalPath)) count = tmp.hardwarePresets().size();
     } else {
-        count = tmp.importHardwareCatalogCsv(filePath);
+        count = tmp.importHardwareCatalogCsv(internalPath);
     }
     if (count == 0) return false;
 
     {
         std::lock_guard<std::mutex> lock(mutex_);
         for (auto entry : tmp.hardwarePresets()) {
-            entry.libraryPath = filePath;
+            entry.libraryPath = internalPath;
             entry.priority = priority;
+            entry.trustStatus = midi::MappingTrustStatus::Draft;
             catalog_.addHardwarePreset(entry);
             const std::size_t fam = entry.isDrumKit ? 14 : SoundCatalog::classifyGmFamily(entry, true);
             catalog_.addPatchToUserFamily(static_cast<std::size_t>(targetUserIndex), fam, entry);
         }
         loadedPacks_.erase(
             std::remove_if(loadedPacks_.begin(), loadedPacks_.end(),
-                           [&filePath](const LoadedPackMeta& m) { return m.libraryId == filePath; }),
+                           [&internalPath](const LoadedPackMeta& m) { return m.libraryId == internalPath; }),
             loadedPacks_.end());
         loadedPacks_.push_back(LoadedPackMeta{
-            filePath,
-            extractFileName(filePath) + " [Korg]",
+            internalPath,
+            extractFileName(internalPath) + " [Korg]",
             targetUserIndex,
             static_cast<int>(count),
             priority,

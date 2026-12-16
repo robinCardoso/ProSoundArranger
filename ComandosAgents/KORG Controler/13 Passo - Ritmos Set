@@ -1,0 +1,41 @@
+Fluxo que eu quero:
+
+Usuário escolhe arquivo .SET
+Sistema lista os ritmos do .SET — por bank / por nome
+Usuário escolhe:
+Todos os ritmos
+Uma bank específica
+Ritmos avulsos — marca / desmarca um por um
+Importa só o que foi escolhido
+Copia o .SET para dentro da pasta do projeto — nunca depende do pendrive
+Ritmo importado nasce Draft — em LiveShow bloqueado, em Laboratory liberado para teste
+Para tocar:
+
+Ritmo dispara notas / PC / CC para o Korg
+Som sai do teclado conectado — áudio do Korg, não do PC
+Não mistura com .sf2 local
+Entrega antes de codar — só proposta:
+
+Onde colocar essa tela? Proponha 2 opções e me deixa escolher:
+Opção A: dentro de Pack Instalação
+Opção B: dentro de Style Play / BrowserView — onde já tem ritmo
+Ou outra que faça sentido no layout atual
+Mock em imagem da tela de seleção de ritmos do .SET:
+Lista de banks
+Checkbox por ritmo
+Botões: Importar Todos, Importar Bank, Importar Selecionados, Cancelar
+Mostra onde fica, o que desloca, o que NÃO desloca
+Onde os ritmos importados vão aparecer depois? Em qual aba / lista?
+O que acontece se eu importar o mesmo ritmo 2 vezes — duplica, sobrescreve ou bloqueia?
+Não implemente nada ainda. Só mock + fluxo + lugar para eu aprovar.
+
+
+---
+
+## Especificação Aprovada (Opção B + 3 Correções)
+
+- **Local escolhido — Opção B:** botão `Importar .SET` dentro de **Style Play / `BrowserView` de Styles** (na barra de ações inferior, ao lado de `Criar`, `Editar`, `Renomear`, `Excluir`, `Salvar`, `Voltar`).
+- **Correção 1 — `.SET` é uma pasta:** usar seletor de pasta (`QFileDialog::getExistingDirectory`) para abrir a pasta `.SET` e listar os `.STY` internos por bank.
+- **Correção 2 — Não rebaixar `Verified` em silêncio:** se o ritmo já existir e estiver como `Verified`, perguntar explicitamente ao usuário: *Manter `Verified` ou voltar para `Draft`?*
+- **Correção 3 — Clareza de destino:** exibir **`Destino: U1 (Ritmos)`** no topo do `SetStyleImportDialog` para não confundir com `U1` de Sons/Timbres.
+- **Cópia e Segurança:** copiar os `.STY`/`.SET` selecionados para `<projeto>/imports/styles/user_<N>/`; novos ritmos nascem `Draft` (bloqueados em `LiveShow`, liberados em `Laboratory`).
