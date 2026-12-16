@@ -18,7 +18,7 @@ Ao implementar o parse real, verifiquei nos fixtures reais (`sf2/OriginalJan2025
 - **NÃO existe `MThd` nem `MTrk`** no arquivo (busca binária: `MThd@-1`, `MTrk@-1`).
 - O arquivo é um container **KORF proprietário**: `KORF` na TOC (22 entradas na FAVORITE01) e, depois da TOC, um **stream de eventos KORG compacto** (não-SMF), com offsets por entrada na TOC.
 - **Consequência:** um parser SMF **não decodifica** ritmos KORG. O **P0 correto é portar o decoder proprietário** já provado no projeto irmão **`arranjador-pro`**: `src/core/KorgStyleModel.cpp` — funções `parseRawMidiEvents` (linha ~2028), `convertRawTrackToStyleTrack` (~2039), `parseStyleByIndex` (~893), `decompressOc31` (~556), `styleTocEntries` (~883). Ele devolve elementos/CVs/eventos a partir deste mesmo layout KORF.
-- **Status:** implementei um parser **SMF como fallback** (o `parseStyleByIndex` agora lê `MThd/MTrk` quando existir — útil para arquivos que embutem SMF), mas ele **retorna vazio** para os `.STY` KORG atuais. Logo **P0 ainda NÃO está concluído** (falta o decode KORF).
+- **Status (2026-12-16, atualizado):** **P0 PARCIAL AVANÇADO.** Implementado no `KorgStyleModel`: parse do container **KORF** (chunk `0x01`/`0x02 "KORF"`), **TOC v0/v1** (todas as entradas, alinhadas à **XRef/KBEG**), **decompressão OC31/OC32/OC20** e **decodificação do stream compacto de eventos Korg** (opcodes NoteOn/Off/CC/Aftertouch/PitchBend/Meta/DeltaTime). **Provado:** `KorgStyleModelTests` decodifica o `FAVORITE01.STY` → **58 trilhas / 1580 NoteOn / 12288 ticks**. **Pendente:** mapeamento **chave→Elemento/CV** (qual stream é Drum/Bass/Acc e por CV) — hoje a atribuição de canal é **heurística** (ordem do arquivo → 9/10/8/11..15); sem isso o ritmo **toca** (P1 envia as notas) mas com timbres/canais possivelmente trocados.
 
 
 ---
@@ -71,11 +71,11 @@ Ao implementar o parse real, verifiquei nos fixtures reais (`sf2/OriginalJan2025
 ## 4. Passo a passo de implementação (roadmap)
 
 ### Fase P0 — Parse real do `.STY` (sem isso nada toca)
-> **Status 2026-12-16:** **parcial.** Parser SMF (fallback) implementado; **falta o decode KORF proprietário** — portar de `arranjador-pro/src/core/KorgStyleModel.cpp` (`parseRawMidiEvents`/`convertRawTrackToStyleTrack`/`parseStyleByIndex`/`decompressOc31`/`styleTocEntries`) e adaptar ao `KorgStyleDocument` do ProSound (tracks/events).
-1. `KorgStyleBank::loadFromFile`: manter a TOC; usar o `dataOffset` de cada entrada p/ localizar o stream de eventos daquele estilo.
-2. Implementar `parseStyleByIndex` com o **decoder KORF** (stream compacto), preenchendo `KorgStyleTrackData{channel,isDrumOrPerc,events}` + `tempo/numerator/denominator/lengthTicks`.
-3. Cache no `meta.json`.
-- **Arquivos:** `KorgStyleModel.{hpp,cpp}`; **teste:** `KorgStyleModelTests` (contagem de trilhas/eventos/tempo no FAVORITE01).
+> **Status 2026-12-16:** **PARCIAL AVANÇADO.** Implementado: container **KORF** + **TOC v0/v1** + **XRef/KBEG** + **decompressão OC31/OC32/OC20** + **decode do stream compacto de eventos Korg** → `KorgStyleDocument` com trilhas/eventos/ticks (FAVORITE01 = 58 trilhas/1580 NoteOn). **FALTA:** mapeamento **Elemento/CV** (por seção) e `Track Config` (MSB/LSB/PC/expression/keyRange/NTT). Hoje o canal é atribuído por **heurística de ordem**.
+1. `KorgStyleBank::loadFromFile`: container **KORF** + **TOC** (todas as entradas) + **XRef/KBEG** — **feito**.
+2. `parseStyleByIndex`: **decompressão OC31** + walk de chunks + **decode de eventos** — **feito**; **falta** o walk de `StyleElementData`/CV e o `MIDITrackMap`.
+3. Cache no `meta.json` — pendente.
+- **Arquivos:** `KorgStyleModel.{hpp,cpp}`; **teste:** `KorgStyleModelTests` (já prova trilhas/notas no FAVORITE01).
 
 ### Fase P1 — Scheduler + envio ao teclado
 > **Status 2026-12-16:** **CONCLUÍDO (núcleo).** `runLoop` reescrito: eventos **achatados e ordenados por tick**, scheduler por **tick** (BPM), envio em ordem, wrap no fim do loop, `requestElement`, panic no stop. **Prova:** `KorgMidiStylePlayerTests` (bloco 2) — nota de bateria 36 sem transposição e baixo 48→53 com root+5, panic ao parar. Falta (parte de P1 p/ hardware): garantir **Bank/MSB/LSB/PC por trilha** e **exigir porta conectada** (ver P5).

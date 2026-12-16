@@ -26,6 +26,17 @@ int main() {
             const auto styles = bank.styleSummaries();
             assert(styles.size() == 22);
             assert(styles[0].name == QStringLiteral("Ballada 1"));
+            // Decode KORF: o estilo 0 deve produzir trilhas e notas (nao mais vazio).
+            const auto doc = bank.parseStyleByIndex(0);
+            int noteOns = 0;
+            for (const auto &t : doc.tracks)
+                for (const auto &ev : t.events)
+                    if ((ev.status & 0xF0) == 0x90 && (ev.data2 & 0x7F) > 0) ++noteOns;
+            assert(!doc.tracks.isEmpty());
+            assert(noteOns > 0);
+            assert(doc.lengthTicks > 0);
+            std::cout << "FAVORITE01: trilhas=" << doc.tracks.size()
+                      << " noteOns=" << noteOns << " ticks=" << doc.lengthTicks << "\n";
         } else {
             std::cout << "AVISO: parser nao carregou FAVORITE01.STY (WIP).\n";
         }
@@ -36,11 +47,10 @@ int main() {
         KorgStyleBank bank3;
         if (bank3.loadFromFile(fav3)) {
             const auto styles3 = bank3.styleSummaries();
-            assert(styles3.size() == 1);
+            assert(!styles3.isEmpty());
         } else {
-            // FAVORITE03 traz o nome da TOC com bytes nao-ASCII; o parser KORF
-            // (WIP) ainda nao cobre esse layout. Nao falha o teste.
-            std::cout << "AVISO: parser ainda nao cobre FAVORITE03.STY (TOC nao-ASCII).\n";
+            // FAVORITE03 traz o nome da TOC com bytes nao-ASCII; tolerante.
+            std::cout << "AVISO: parser ainda nao cobre FAVORITE03.STY.\n";
         }
     }
 

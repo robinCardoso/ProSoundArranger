@@ -70,6 +70,9 @@ public:
 private:
     QByteArray rawData_;
     QList<KorgBankTocEntry> toc_;
+    QList<std::uint32_t> dataOffsets_; ///< offset do chunk raiz por entrada da TOC
+    int tocVerMajor_{0};
+    int tocVerMinor_{0};
 };
 
 } // namespace prosound::core
