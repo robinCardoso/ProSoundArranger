@@ -1,0 +1,29 @@
+Implemente o próximo passo do ProSoundArranger: backend de áudio ASIO no Windows e seletor profissional de driver/dispositivo, integrado à arquitetura existente.
+
+Antes de alterar:
+- Inspecione o repositório, o backend de áudio atual, o CMake, a interface da aba Audio e as convenções estabelecidas.
+- Verifique se já existe engine de áudio; não crie uma segunda cadeia de reprodução.
+- Preserve a entrada MIDI/RtMidi existente. Não confunda MIDI com transporte de áudio.
+
+Requisitos:
+- Integre ASIO usando uma dependência/licença compatível com a distribuição do projeto. Documente a origem e a licença; não inclua SDK proprietário sem autorização.
+- Se não for possível incluir ou redistribuir o SDK ASIO, implemente uma camada de abstração preparada para ASIO e documente claramente o que falta para habilitá-lo. Não simule suporte ASIO.
+- Crie um seletor profissional na aba Audio para escolher backend/driver e dispositivo, com estados de carregamento, indisponibilidade, dispositivo ocupado e erro de inicialização.
+- Quando suportado pelo driver, permita configurar taxa de amostragem e tamanho do buffer. Exiba a latência informada ou calculada, identificando-a como estimativa quando apropriado.
+- Faça a troca de dispositivo/backend com encerramento e reinicialização seguros, sem bloquear a interface nem deixar callbacks usando objetos destruídos.
+- Mantenha backend alternativo já existente; se não houver, avalie WASAPI como fallback no Windows, sem quebrar outras plataformas.
+- Não alegue que ASIO reduz a latência em todos os sistemas: informe valores reais do driver e não invente medições.
+- Preserve a separação entre interface, configuração e engine de áudio. Não implemente recursos de reprodução que não pertençam ao escopo.
+
+Testes e validação:
+- Adicione testes sem exigir hardware, cobrindo enumeração vazia, driver indisponível, configuração inválida e falha/troca de dispositivo com engine simulada.
+- Compile e rode os testes existentes e novos.
+- Se houver driver e dispositivo ASIO disponíveis, faça uma validação manual e registre hardware, driver, buffer e resultado. Caso contrário, declare que o backend não foi testado fisicamente.
+
+No relatório final, liste arquivos alterados, dependências/licenças, backends realmente funcionais, comandos de build/teste e limitações. Não anuncie ASIO como funcional se apenas a interface ou abstração tiver sido implementada.
+
+---
+### Status Implementado (Etapa 13 - Concluída)
+- **Abstração de Backend e Reconfiguração:** `src/audio/AudioEngine.hpp/.cpp` (`AudioBackend::Wasapi` funcional via `miniaudio.h`; `AudioBackend::Asio` preparado como abstração retornando `AudioStatus::Unavailable` pois o SDK ASIO proprietário da Steinberg não foi redistribuído).
+- **Seletor Profissional na Aba Audio:** `src/ui/lcd/AudioView.hpp/.cpp` e `src/ui/MainWindow.cpp` (seleção de backend, dispositivo, taxa de amostragem, tamanho de buffer, status e latência estimada).
+- **Testes Automatizados:** `tests/AudioBackendTests.cpp` executado via `ctest --test-dir build/debug --output-on-failure` (`2/2` testes passaram: `MidiChordTests` e `AudioBackendTests`; ASIO não testado fisicamente).

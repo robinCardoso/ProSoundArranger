@@ -1,0 +1,44 @@
+Quando você clicava em UP1 na KbdSetView, o sinal soundPartClicked(int) estava conectado em dois lugares ao mesmo tempo:
+
+1. No LcdPanel.cpp, ele trocava o visor direito para a BrowserView (a sua tela estilo Korg com U1..U10, categorias laterais e 8 slots).
+2. No MainWindow.cpp, ele também abria o modal flutuante PresetPickerDialog por cima da tela!
+   E além disso, a sua BrowserView já tem exatamente a estrutura visual do Sound Select do Korg Pa700/Pa4X, faltando apenas ligar os fios dela ao KorgMidiRouter e dar vida aos botões que já existem nela!
+
+Arquitetura Definitiva: Como Unificar Tudo na BrowserView (Estilo Korg Pa Real)
+
+Veja como o fluxo fica 100% fiel ao Pa700/Pa4X e sem telas duplicadas:
+
+1. Ao clicar em UP1, UP2, UP3, LOW (na KbdSetView) ou em CH 1–16 (no MixerPanel):
+   • Não abre mais o PresetPickerDialog direto por cima!
+   • Em vez disso, o visor direito abre apenas a BrowserView (mostrando no topo qual parte você está editando, ex: Sound Select — UP1 [Ch 1]).
+2. Alimentando a BrowserView com os Timbres do Korg (MSB:LSB:PC):
+   • Aba U1 (Fábrica Korg) + U2..U10 (Bancos User / Customizados): Quando você clica em qualquer categoria lateral (Piano, E.Piano, Organ, Guitar, Bass, Strings, Brass, Synth, Woodwind, Accordion, Pads, Choir, Ethnic, SFX, Drums, User), os 8 slots centrais (com paginação 1, 2, 3, 4...) listam automaticamente os timbres do Korg daquela categoria no formato Concert Grand RX [121:2:0].
+3. Ao clicar em um dos 8 slots (itemSelected):
+   • Envia imediatamente korgRouter\_->sendBankAndProgram(canal, msb, lsb, program) para o teclado tocar o som na hora.
+   • Atualiza o nome do timbre no botão da KbdSetView (UP1–3 / LOW) e no MixerPanel (CH 1–16 ou MIXER VOICE).
+4. Dando função real aos botões da barra inferior da BrowserView:
+   • Criar / Editar: Abre o PresetPickerDialog (que agora já tem Importar (.ins/.csv) e Capturar do Korg) para você atribuir ou substituir qualquer timbre/SF2/Korg naquele slot (U1..U10).
+   • Renomear: Abre um diálogo simples para renomear o timbre/slot selecionado.
+   • Excluir: Limpa o slot selecionado (voltando para Vazio) e salva no JSON.
+   • Salvar: Persiste todas as alterações feitas nos bancos U1..U10 via CatalogPersistence e exibe feedback visual ("Salvo!").
+   • Voltar: Retorna o visor LCD para a tela anterior (KbdSetView).
+
+Como integrar os catálogos Korg respeitando exatamente a sua estrutura atual
+
+Em vez de forçar um banco fixo, o catálogo do Korg (.ins, .csv ou .json) deve entrar como um Pack de Hardware dentro do próprio fluxo de Menu > Pack Instalação, obedecendo ao combo Destino: U1..U10 que você já tem na tela:
+
+1. Na tela Menu > Pack Instalação (onde você apontou a seta):
+   • Ao lado do botão verde + Adicionar .sf2..., adicionamos um botão + Importar Korg (.ins/.csv) (ou permitimos selecionar .sf2, .ins, .csv no mesmo fluxo) que lê exatamente o banco escolhido no combo Destino: (U1, U2, U3... U10).
+   • Na lista central (onde hoje aparece OmegaGMGS2.sf2 | 554 presets | U1 | Prio 10 | [Ativo]), o pacote importado aparece da mesma forma:
+   Korg_Pa4X.ins | 1720 presets | U2 | Korg MIDI | [Ativo]
+   • Os botões que você já criou abaixo (Prioridade ↑, Prioridade ↓, Remover) passam a funcionar também para remover ou reordenar o pacote do Korg daquele banco Ux.
+2. Na BrowserView (U1 a U10):
+   • U1 continua intacto mostrando o seu OmegaGMGS2.sf2 (organizado por Piano, E.Piano, etc.).
+   • Quando você clicar na aba U2 (ou o banco Ux que você escolheu na importação), a BrowserView exibe automaticamente os timbres do Korg importados naquele banco, separados pelas mesmas categorias laterais (Piano, E.Piano, Organ, Accordion, User, etc.) com MSB:LSB:PC.
+
+---
+### Status (Concluído)
+- `SoundLibraryController::importKorgCatalogToUserBank()` implementado para importar `.ins`, `.csv` ou `.json` diretamente para o banco `U1..U10` escolhido.
+- `MenuView` ganhou o botão `+ Importar Korg (.ins/.csv)` (`#menuKorgImportBtn` em `assets/styles/prosound_dark.qss`) conectado ao seletor `Destino: U1..U10` e ao botão `Remover`.
+- `BrowserView::itemSelected` em `MainWindow.cpp` envia `MSB:LSB:PC` via `korgRouter_->sendBankAndProgram(...)` quando o slot selecionado pertence a um pack Korg (`ctest`: **13/13 testes passaram**).
+- `GraphicsComboHelper` (`src/ui/GraphicsComboHelper.hpp/.cpp`) extraído e aplicado em todo o `LcdPanel` (`MenuView`, `AudioView`, etc.).

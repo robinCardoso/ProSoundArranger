@@ -1,0 +1,5 @@
+Confirmo o uso da toolchain já instalada: MSYS2 MinGW64 com g++ 15.2.0, Qt 6.10.1, CMake e Ninja. Não instale nem atualize nada.
+
+Avance para a próxima etapa sem implementar o arranjador ainda: proponha uma arquitetura inicial para o projeto, incluindo interface Qt, núcleo musical e motor de áudio em tempo real. Compare brevemente as opções de áudio adequadas para Windows (WASAPI, incluindo modo exclusivo, e alternativas como miniaudio ou RtAudio), recomendando uma opção para um protótipo. Explique como evitar que a interface bloqueie o áudio e como fixar o Qt do MSYS2 para não misturá-lo com a instalação em C:\Qt.
+
+Não baixe bibliotecas, samples ou SoundFonts. Apresente a proposta e aguarde minha aprovação antes de criar arquivos ou alterar o sistema.

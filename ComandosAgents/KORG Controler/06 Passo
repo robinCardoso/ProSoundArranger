@@ -1,0 +1,54 @@
+
+1. Por que os botões e combos não respondem ao clique?
+
+Na sua arquitetura (levantada antes), a interface inteira vive dentro de uma QGraphicsScene / QGraphicsView. No Qt, quando você coloca QComboBox ou botões com estados/popups dentro de um QGraphicsProxyWidget, ocorrem dois bloqueios clássicos:
+1. Popups de QComboBox presos ou bloqueados pela cena: O menu suspenso do QComboBox precisa do contexto de janela correto ou de flags de janela adequadas dentro da QGraphicsScene, caso contrário ele abre atrás da cena ou não recebe eventos de mouse.
+2. Sobreposição de layout (QStackedWidget / QVBoxLayout): Repare no espaço vazio gigante dentro do card "Saída de Áudio (Driver / Dispositivo)" (onde você apontou a seta). Um container transparente ou espaçador com Expanding por cima dos widgets, ou o QGraphicsProxyWidget sem foco (Qt::StrongFocus), acaba interceptando ou ignorando os cliques nos botões (Atualizar, Aplicar, TinySoundFont, Internal SF2, Voltar) e nas abas superiores (Portas MIDI, Korg SysEx / Learn).
+
+2. Análise Visual e Sugestões de Alinhamento (Aba Áudio / Motor)
+
+Olhando o print atual, o topo com as 3 sub-abas ficou muito bom, mas a distribuição interna tem 4 pontos de melhoria imediata:
+1. Excesso de espaço vazio no Card Superior:
+	• O card "Saída de Áudio (Driver / Dispositivo)" esticou verticalmente demais, jogando o título lá para cima, os combos no meio e o texto "Ativo / Latência estimada" lá embaixo.
+	• Melhoria: Usar alignment: Qt::AlignTop nos layouts dos cards para que os elementos fiquem agrupados de forma compacta e elegante, sem buracos vazios no meio.
+2. Alinhamento da grade de controles (Driver, Dispositivo, Taxa, Buffer):
+	• Na linha 1, o combo de WASAPI tem a mesma largura que o de Dispositivo Padrao (que costuma ter nomes longos como Alto-falantes Realtek High Definition Audio).
+	• Na linha 2, Taxa e Buffer ficaram soltos à esquerda enquanto o botão Aplicar ficou isolado na direita.
+	• Melhoria: Organizar em um QGridLayout alinhado em colunas:
+		• Linha 1: Driver (largura fixa ~180px) | Dispositivo (esticado ocupando o resto) | Botão Atualizar (largura fixa 95px).
+		• Linha 2: Taxa: + Combo (110px) | Buffer: + Combo (120px) | Espaçador | Botão Aplicar (largura fixa 95px, exatamente alinhado abaixo de Atualizar).
+3. Texto cortado no botão TinySoundFont (MIT):
+	• Repare no canto direito do botão TinySoundFont (MIT): o parêntese ) está encostando/cortando na borda azul porque o botão tem largura fixa apertada.
+	• Melhoria: Dar minimumWidth maior ou padding horizontal (padding: 4px 12px;) no #audioToggleBtn em prosound_dark.qss e alinhar os rótulos "Motor SF2:" e "Destino de Saída:" na mesma coluna vertical (120px).
+4. Posição do botão Voltar:
+	• O botão azul Voltar está flutuando sozinho no canto inferior direito, ocupando uma linha inteira só para ele.
+	• Melhoria: Você já tem as abas Kbd Set, Pad, Split, Audio, Menu logo abaixo. Se quiser manter o botão Voltar, coloque-o alinhado na mesma linha de rodapé ou dentro do cabeçalho, economizando altura útil no visor.
+
+"Inspecione e corrija urgentemente os problemas de interação (cliques/combos travados) e o alinhamento visual da AudioView (src/ui/lcd/AudioView.hpp/.cpp), LcdPanel (src/ui/lcd/LcdPanel.cpp), MainWindow.cpp e assets/styles/prosound_dark.qss:
+1. Diagnóstico e Correção dos Cliques na QGraphicsScene:
+	• Verifique por que os botões (Atualizar, Aplicar, TinySoundFont, FluidSynth, Internal SF2, External Korg MIDI, Voltar), as sub-abas (Portas MIDI, Korg SysEx / Learn) e os QComboBox dentro da AudioView não estão recebendo cliques ou não abrem o popup dentro da QGraphicsScene.
+	• Garanta que o QGraphicsProxyWidget e os containers filhos não tenham widgets transparentes sobrepostos interceptando eventos de mouse (WA_TransparentForMouseEvents onde necessário), que o foco de clique funcione (setFocusPolicy(Qt::StrongFocus)) e que os QComboBox abram seus popups corretamente na tela.
+2. Alinhamento Visual e Compactação da AudioView (sem QSS inline, tudo em prosound_dark.qss):
+	• Alinhe o conteúdo dos cards ao topo (Qt::AlignTop) para eliminar o espaço vazio gigante dentro do card 'Saída de Áudio'.
+	• Use QGridLayout alinhado nas colunas: na linha 1, Driver (180px), Dispositivo (stretch 1) e botão Atualizar (largura fixa 96px); na linha 2, Taxa + combo, Buffer + combo, espaçador e botão Aplicar (largura fixa 96px, perfeitamente alinhado abaixo de Atualizar).
+	• No card inferior ('Motor SF2' e 'Destino de Saída'), dê largura fixa igual (125px) aos rótulos à esquerda para alinhar os botões em coluna, e aumente o padding/largura mínima de #audioToggleBtn para que o texto 'TinySoundFont (MIT)' não corte na borda.
+	• Adicione um teste automatizado em tests/ simulando cliques (QTest::mouseClick) nas 3 sub-abas, nos botões de modo (Internal SF2 / External Korg MIDI) e no botão Aplicar da AudioView para garantir que todos disparam seus sinais."
+
+
+"Os cliques do mouse real do usuário continuam não chegando nos botões (Portas MIDI, Korg SysEx / Learn, Atualizar, Aplicar, External Korg MIDI, Voltar) nem abrindo os QComboBox dentro da AudioView quando o app roda, embora os botões inferiores (Kbd Set, Pad, Split, Audio, Menu) funcionem. Investigue a hierarquia real da MainWindow e do LcdPanel:
+1. Verifique sobreposição de widgets no LcdPanel (src/ui/lcd/LcdPanel.cpp) e MainWindow (src/ui/MainWindow.cpp):
+	• Inspecione todos os widgets filhos criados dentro de LcdPanel e AudioView (especialmente labels de título, overlays, banners ou widgets criados com new QWidget(this) que não foram adicionados a um layout ou que estão com geometria sobreposta cobrindo o centro da AudioView).
+	• Garanta que qualquer label/overlay meramente decorativo tenha setAttribute(Qt::WA_TransparentForMouseEvents, true) e que a página ativa do QStackedWidget no LcdPanel receba raise() ao trocar de aba.
+2. Verifique eventFilter e flags da QGraphicsView em MainWindow.cpp:
+	• Inspecione qualquer installEventFilter(...) na MainWindow, QGraphicsView ou QGraphicsScene que possa estar retornando true (consumindo QEvent::MouseButtonPress / GraphicsSceneMousePress) na área do LcdPanel.
+	• Verifique também se o QGraphicsView está com setInteractive(true) e se a AudioView ou LcdPanel não está com setEnabled(false) ou WA_TransparentForMouseEvents herdado.
+3. Corrija o popup do QComboBox dentro de QGraphicsProxyWidget no Windows:
+	• Se os QComboBox dentro da QGraphicsScene abrirem e fecharem imediatamente no Windows, instale um pequeno helper nos QComboBox da AudioView (ou substitua/configure o popup com Qt::Popup | Qt::FramelessWindowHint e setFocusPolicy(Qt::NoFocus) no view() do combo) para que a lista abra e permita selecionar itens com o mouse real.
+4. Adicione temporariamente ou via log de debug (qDebug) a impressão do widgetAt(pos) no clique dentro do LcdPanel caso algum widget inesperado esteja capturando o mouse, corrija a causa raiz e valide com build e testes."
+
+---
+### Status (Concluído)
+- `MainWindow.cpp`: configurado `scene_->setStickyFocus(true)` e `proxy->setFocusPolicy(Qt::StrongFocus)` no `QGraphicsProxyWidget` raiz; `Qt::StrongFocus` aplicado na `AudioView` e nos combos.
+- `AudioView.cpp`: cards alinhados ao topo (`Qt::AlignTop`), controles de áudio organizados em `QGridLayout` (`Driver`, `Dispositivo`, `Atualizar` / `Taxa`, `Buffer`, `Aplicar`) e rótulos `"Motor SF2:"` / `"Destino de Saída:"` alinhados com `125px`.
+- `assets/styles/prosound_dark.qss`: `#audioToggleBtn` ajustado (`padding: 5px 14px; min-width: 145px;`) evitando corte de texto.
+- Criado `tests/AudioViewTests.cpp` com `QTest::mouseClick` dentro de `QGraphicsScene` + `QGraphicsView` (`ctest`: **13/13 testes passaram**).

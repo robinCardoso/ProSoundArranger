@@ -1,0 +1,37 @@
+20 Passo — Múltiplos SoundFonts (.sf2) Simultâneos + Pack Instalação + Atribuição Manual no Sound Browser
+
+1. Objetivo:
+   - Permitir que o usuário carregue **múltiplos arquivos `.sf2` ao mesmo tempo** (ex.: `OmegaGMGS2.sf2` como base GM + `Sanfona.sf2` + `Bateria.sf2`) sem que um substitua o outro.
+   - Permitir organizar os presets automaticamente por Pack (`U1`–`U10`) e também **atribuir manualmente** qualquer preset de qualquer `.sf2` carregado em um slot `Vazio` (ou existente) do `Sound Browser`.
+
+2. Arquitetura (Áudio + Catálogo):
+   - **`SoundBankManager` (`src/audio/SoundBankManager.hpp/.cpp`):**
+     - Gerencia uma lista de instâncias `std::shared_ptr<SoundFontSource>` carregadas simultaneamente, indexadas por `libraryId` (e prioridade).
+     - Carregamento e remoção sempre fora da thread de áudio, com troca segura do snapshot ativo para o `AudioEngine`.
+     - Roteamento de patch/nota: cada `SoundPatchEntry` referencia `libraryId` + `MidiAddress` (`MSB:LSB:Program`), garantindo que tocar um slot da `Sanfona.sf2` acione exatamente a instância correta sem alterar o endereço MIDI original.
+
+3. Fluxo na UI — `Menu → Pack Instalação`:
+   - **Topo:**
+     - Botão **+ Adicionar .sf2...** (adiciona nova biblioteca sem remover as atuais).
+     - Seletor **Destino (U1–U10)** para organização automática inicial dos presets importados.
+     - Botão **Exportar Pack... (Em breve)** mantido desabilitado.
+   - **Centro (Lista de Bibliotecas):**
+     - Cada item exibe: nome do arquivo (`.sf2`), Pack destino (`U1..U10`), total de presets, status (`Ativo`, `Carregando...`, `Ausente`), controles de prioridade (`↑` / `↓`) e botão **Remover**.
+   - **Rodapé:**
+     - Resumo geral (ex.: `2 bibliotecas ativas • 555 presets`) e botão **Voltar ao Menu**.
+
+4. Fluxo na UI — `Sound Browser` (Atribuição Manual em Slots):
+   - O usuário navega até qualquer Pack (`U1`–`U10`) e família (ex.: `Accordion` ou `User`), seleciona um slot **`Vazio`** (ou ocupado) e clica em **Editar** / **Criar**.
+   - Abre um seletor compacto dentro do LCD listando as bibliotecas carregadas (`OmegaGMGS2.sf2`, `Sanfona.sf2`, etc.) e seus presets.
+   - Ao confirmar, o preset escolhido é atribuído àquele slot visual preservando seu `MSB:LSB:Program` e `libraryId` originais.
+
+5. Etapas de Implementação:
+   - **Etapa 1:** Criar `SoundBankManager` + testes unitários (múltiplos `.sf2`, remoção segura, resolução por `libraryId`).
+   - **Etapa 2:** Atualizar `Menu → Pack Instalação` com lista de bibliotecas, `+ Adicionar .sf2...`, prioridade e `Remover`.
+   - **Etapa 3:** Conectar `Editar` / `Criar` do `Sound Browser` ao seletor de presets das bibliotecas carregadas.
+
+6. Status da Implementação (Concluído):
+   - **Etapa 1:** Criado `SoundBankManager` (`src/audio/SoundBankManager.hpp/.cpp`) + `tests/SoundBankManagerTests.cpp` para múltiplos `.sf2` simultâneos.
+   - **Etapa 2:** Atualizado `MenuView` (`src/ui/lcd/MenuView.hpp/.cpp`) e `MainWindow` (`src/ui/MainWindow.hpp/.cpp`) com `+ Adicionar .sf2...`, destino `U1–U10`, lista de bibliotecas, prioridade `↑/↓` e `Remover`.
+   - **Etapa 3:** Adicionado `setUserFamilyPatch()` em `SoundCatalog`, sinais `createRequested`/`editRequested` em `BrowserView`, e diálogo seletor de timbres em `MainWindow`.
+   - **Testes:** `ctest --test-dir build/debug --output-on-failure` — **7/7 testes passaram**.

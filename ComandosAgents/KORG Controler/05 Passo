@@ -1,0 +1,15 @@
+"Implemente o Passo 05: Integração do MidiFilePlayer e da MidiPlayerView com o KorgMidiRouter para tocar músicas MIDI usando os timbres internos do Korg Pa700/Pa4X (sem usar SF2):
+1. No MidiFilePlayer / midiSchedulerThread_ (src/core/MidiFilePlayer.hpp/.cpp e src/ui/MainWindow.cpp):
+	• Quando korgRouter_->outputTarget() == OutputTarget::ExternalKorgMidi, desvie todos os eventos da reprodução (NoteOn, NoteOff, ControlChange, PitchBend, ProgramChange) para o MidiOutputManager via KorgMidiRouter, sem disparar notas no SoundBankManager (SF2).
+	• Adicione suporte a override de timbre Korg por canal (setChannelKorgPresetOverride(int ch, int msb, int lsb, int program) e clearChannelKorgPresetOverride(int ch)): quando o usuário escolher um timbre Korg no PresetPickerDialog para um canal CH 1–16 do MixerPanel, envie imediatamente o MSB:LSB:PC e ignore ProgramChange originais do arquivo .mid naquele canal para não sobrescrever o som escolhido.
+	• Ao pausar, parar (Stop) ou chegar ao fim da música MIDI no modo Korg, envie All Notes Off (CC 123) e Reset All Controllers (CC 121) nos canais 0..15 do MidiOutputManager para não deixar notas presas no teclado.
+2. Na MidiPlayerView (src/ui/lcd/MidiPlayerView.hpp/.cpp) seguindo estritamente .cursor/rules/ui-style.mdc (sem QSS inline, estilos em assets/styles/prosound_dark.qss):
+	• Adicione um seletor sincronizado de destino de áudio/MIDI (Saída: SF2 Interno | Korg MIDI Out) ligado ao mesmo estado do KorgMidiRouter na AudioView, permitindo alternar diretamente pela tela do Player.
+3. Adicione testes unitários em tests/ validando o envio de eventos do MidiFilePlayer para o MidiOutputManager no modo ExternalKorgMidi, o bloqueio de ProgramChange quando houver override Korg no canal e o envio de CC 123 ao parar."
+
+---
+### Status (Concluído)
+- `KorgMidiRouter` estendido com `dispatchMidiFileEvent()`, `setChannelKorgPresetOverride()` / `clearChannelKorgPresetOverride()` e `panicAllChannels()` (`CC 123` + `CC 121` nos canais `0..15`).
+- `MidiPlayerView` ganhou o seletor `Saída: SF2 Interno | Korg MIDI Out` sincronizado com `AudioView` e `KorgMidiRouter`, estilizado em `assets/styles/prosound_dark.qss`.
+- `MainWindow.cpp` atualizado para desviar eventos do `MidiFilePlayer` para o Korg no modo `ExternalKorgMidi` (sem disparar SF2) e enviar panic em Pause/Stop/EOF.
+- Testes adicionados em `tests/KorgMidiRouterTests.cpp` (`ctest`: **12/12 testes passaram**).

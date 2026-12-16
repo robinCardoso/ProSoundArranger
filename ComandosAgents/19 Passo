@@ -1,0 +1,26 @@
+19 Passo — Reestruturação do Sound Browser: Packs (U1–U10) + 16 Famílias Laterais + Paginação Infinita (< 1 2 3 4 >)
+
+1. Por que mudar para essa estrutura:
+   - Hoje `Bank 1`..`Bank 16` nas laterais não diz nada ao músico (ele precisa clicar para descobrir onde estão os sons), e `Part 1 (1–8)` / `Part 2 (9–16)` ocupa muito espaço e limita cada banco a 16 timbres.
+   - Com **U1–U10 no topo** (Packs/Bibliotecas do usuário), **16 Famílias de Instrumentos nas laterais** (`Piano`, `E.Piano`, `Organ`, `Guitar`, `Bass`, `Strings`, `Brass`, `Synth` à esquerda; `Woodwind`, `Accordion`, `Pads`, `Choir`, `Ethnic`, `SFX`, `Drums`, `User` à direita) e **paginação infinita compacta (`< 1 2 3 4 >`) no centro**, o músico encontra qualquer timbre em 2 cliques, sem limite de 16 sons por família.
+   - O endereçamento MIDI global (`MSB:LSB:Program`) continua 100% preservado no `SoundCatalog` para reprodução de arquivos MIDI e Estilos.
+
+2. Como implementar:
+   - **`SoundCatalog` (`src/core/SoundCatalog.hpp/.cpp`):**
+     - Alterar a organização visual de `categories_[10][16][16]` para `userBanks_[10][16]` onde cada uma das 16 famílias possui um `std::vector<SoundPatchEntry>` (crescimento dinâmico, sem limite de 16 slots), mantendo `std::nullopt` / lista vazia = `"Vazio"` na UI.
+     - Expandir `classifyGmCategory()` para mapear todos os 128 programas GM + bateria (`MSB 120/128`) nas 16 famílias (`0..15`).
+   - **`BrowserView` (`src/ui/lcd/BrowserView.hpp/.cpp`):**
+     - Topo: 10 botões `U1`..`U10` (ou configurável via parâmetros para manter compatibilidade com o `Style Browser`).
+     - Laterais: 8 famílias à esquerda + 8 famílias à direita (16 botões no total).
+     - Centro: barra compacta de paginação **`<` `1` `2` `3` `4` `>`** + 8 slots por página exibindo `N: Nome [MSB:LSB:Prog]` (ou `"Vazio"`).
+     - Sinais: `topTabSelected(int)`, `sideBankSelected(int)`, `pageChanged(int)`, `itemSelected(int absoluteIndex)`.
+   - **`MainWindow.cpp`:**
+     - Ao importar `.sf2` em `Menu -> Pack Instalação`, atribuir ao `User` selecionado (ou próximo `U1..U10`) e classificar automaticamente nas 16 famílias.
+     - Ao clicar em um slot válido, chamar `sf2Source_->selectPatch(entry->address)` e atualizar `KbdSetView`.
+
+3. Status da Implementação (Concluído):
+   - **`src/core/SoundCatalog.hpp` / `SoundCatalog.cpp`:** Adicionado `userFamilies_[10][16]` (`std::vector<SoundPatchEntry>`), `classifyGmFamily()`, `addPatchToUserFamily()` e `getUserFamilyPatches()`.
+   - **`src/ui/lcd/BrowserView.hpp` / `BrowserView.cpp`:** Construtor atualizado com `topTabs`, `sideNames16` e `initialItems`; substituído `Part 1/2` por paginação infinita compacta `< 1 2 3 4 >` exibindo 8 slots por página.
+   - **`src/ui/lcd/LcdPanel.cpp`:** Configurado `soundBrowser_` com `U1`–`U10` no topo e as 16 famílias nas laterais (mantendo `Bank 1..16` no `styleBrowser`).
+   - **`src/ui/MainWindow.cpp`:** Importação de `.sf2` classifica os presets via `classifyGmFamily()` em `userFamilies_[0]` e atualiza o `soundBrowser_` por `(userIdx, familyIdx)`.
+   - **Testes (`tests/SoundCatalogTests.cpp`):** Atualizados e validados via `ctest --test-dir build/debug --output-on-failure` (6/6 testes passaram).

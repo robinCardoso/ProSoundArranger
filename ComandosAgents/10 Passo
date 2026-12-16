@@ -1,0 +1,65 @@
+Refatore a interface existente para a estrutura modular abaixo, preservando a aparência e o comportamento atuais. Antes de alterar arquivos, inspecione o projeto, identifique o framework, o sistema de build e as dependências entre os componentes. Não reescreva a interface do zero nem introduza mudanças visuais não solicitadas.
+
+ESTRUTURA-ALVO
+
+src/ui/
+├── MainWindow.hpp
+├── MainWindow.cpp
+├── widgets/
+│   ├── ChannelStrip.hpp
+│   ├── MixerPanel.hpp
+│   ├── MixerPanel.cpp
+│   ├── PadsAuxPanel.hpp
+│   ├── PadsAuxPanel.cpp
+│   ├── RegistrationBar.hpp
+│   ├── RegistrationBar.cpp
+│   ├── RhythmStrip.hpp
+│   └── RhythmStrip.cpp
+└── lcd/
+    ├── LcdPanel.hpp
+    ├── LcdPanel.cpp
+    ├── KbdSetView.hpp
+    ├── KbdSetView.cpp
+    ├── PadView.hpp
+    ├── PadView.cpp
+    ├── BrowserView.hpp
+    ├── BrowserView.cpp
+    ├── SplitView.hpp
+    └── SplitView.cpp
+
+RESPONSABILIDADES
+
+- MainWindow: montar as áreas da interface e conectar sinais e slots dos módulos ao ArrangerCore. Não deve conter a implementação detalhada dos painéis nem lógica musical.
+- ChannelStrip: faixa reutilizável com fader, medidor VU, Clip LED e controles S/M. Use-a no MIXER 24, MIXER VOICE, PADS, MASTER e Pad Mixer quando os controles e o comportamento forem compatíveis. Prefira propriedades/configurações ou variantes pequenas a duplicar código.
+- MixerPanel: implementar MIXER 24 (grade 4×6) e MIXER VOICE (SET 1–4).
+- PadsAuxPanel: implementar o card PADS (Part 1/2, STOP e volume), VALUE Dial, OCT/TR, BALANCE e MASTER.
+- RegistrationBar: implementar BANK com modal de 10 bancos, MEMORY, botões 1–10 e FREEZE.
+- RhythmStrip: implementar INTRO 1–3, MAIN A–D, AUTO FILL, FILL 1–4, BREAK, END 1–3, SYNC START e START/STOP.
+- LcdPanel: implementar cabeçalho laranja, QStackedWidget, abas Kbd Set, Pad, Split, Audio e Menu, e rodapé de telemetria.
+- KbdSetView: implementar STYLE, P1/P2, KBD, UP1–3 e LOW.
+- PadView: implementar Pad Mixer (2×8) e Pad Bank (U1–10, Bank 1–16).
+- BrowserView: criar um componente configurável e reutilizável para Style Browser e Sound Browser. Não acople o widget diretamente ao ArrangerCore nem ao sistema de arquivos; receba configuração/dados e emita sinais.
+- SplitView: implementar piano de 88 teclas e cinco zonas arrastáveis, reutilizando SplitWidgets.hpp se já existir.
+
+REGRAS DE IMPLEMENTAÇÃO
+
+1. Preserve nomes, estilos, dimensões, textos, cores, estados e interações existentes sempre que possível.
+2. Mantenha a lógica musical e de negócio fora dos widgets. Componentes de UI devem expor sinais/slots ou uma interface clara para receber dados e solicitar ações.
+3. Não duplique componentes compartilhados. Reutilize ChannelStrip e BrowserView quando apropriado, sem forçar abstrações incompatíveis.
+4. Siga os padrões de nomenclatura e organização já adotados no repositório.
+5. Atualize os arquivos do sistema de build (por exemplo, CMakeLists.txt ou equivalente) para incluir os novos fontes e headers.
+6. Não implemente agora o motor de áudio, MIDI, estilos ou funcionalidades ainda inexistentes. Preserve stubs existentes.
+7. Faça a migração em etapas: extraia os componentes, integre-os e compile/teste antes de prosseguir. Corrija regressões causadas pela refatoração.
+8. Evite alterações fora do escopo. Não remova funcionalidades existentes sem justificativa.
+
+CRITÉRIOS DE ACEITE
+
+- A aplicação compila com o sistema de build existente.
+- A interface mantém a aparência e as interações anteriores.
+- MainWindow está enxuta e atua apenas como orquestrador.
+- Os componentes estão separados nos diretórios definidos e têm responsabilidades coesas.
+- Style Browser e Sound Browser utilizam a mesma implementação configurável de BrowserView.
+- A lógica musical não está embutida nos widgets.
+- O relatório final lista os arquivos criados/alterados, decisões importantes, comandos de build/teste executados e eventuais limitações ou problemas pendentes.
+
+Comece inspecionando o repositório. Depois implemente a refatoração e valide o resultado. Se algum detalhe da estrutura existente impedir uma extração segura, explique o impedimento e proponha a menor adaptação necessária, sem interromper o trabalho por dúvidas evitáveis.

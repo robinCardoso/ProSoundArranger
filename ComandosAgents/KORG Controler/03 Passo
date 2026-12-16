@@ -1,0 +1,44 @@
+Antes de sair criando botões novos ou alterando telas no escuro, precisamos mapear exatamente onde cada peça da sua UI vive hoje e qual é o "endereço" certo de cada configuração do Korg dentro do fluxo de um tecladista.
+Pelo print que você mandou e pela lista de arquivos que levantamos antes, o seu ProSound Arranger está dividido em 4 zonas visuais bem definidas:
+
+1. Coluna Esquerda (MixerPanel + ChannelStrip):
+   • Topo (MIXER MIDI 16): Canais CH 1–8 e CH 9–16 (as trilhas do ritmo/estilo, com fader de volume, Solo, Mute e nome do timbre).
+   • Base (MIXER VOICE): As 4 partes tocadas ao vivo (UP 1, UP 2, UP 3, LOW), também com timbre, fader, Solo e Mute.
+2. Coluna Central (PadsAuxPanel + RhythmStrip):
+   • Topo (Part 1 / Part 2 - Pads): Os 8 pads disparáveis (1: Shaker Loop até 8: Claps), mais controles de VALUE (dial), OCT-/OCT+, TR-/TR+, BALANCE e MASTER.
+   • Rodapé (RhythmStrip): A barra de transporte e variações (INTRO 1–3, MAIN A–D, AUTO FILL, FILL 1–4, BREAK, END 1–3, SYNC START, START/STOP).
+3. Coluna Direita (LcdPanel + RegistrationBar):
+   • Visor Principal (LcdPanel): Onde alternam as abas de trabalho (Kbd Set, Pad, Split, Audio, Menu, além de Browser e MidiPlayer). Na foto, está exibindo a tela principal (Style Play / KbdSetView), mostrando o ritmo atual (Guitar Pop), compasso (Bar: 1 | Beat: 1 | Var: A), KBD: Concert1, e à direita os 4 slots de timbres (PadPiano [UP1], Dark Pad [UP2], Real Strings 2 [UP3], Movie Strings 1 [LOW]).
+   • Rodapé Direito (RegistrationBar): BANK, MEMORY 1–10 e FREEZE.
+
+Onde cada configuração do Korg deve morar na UI (para não bagunçar o layout)
+
+Para manter a interface fiel ao fluxo de um Korg Pa700/Pa4X, nada deve ser jogado de qualquer jeito na tela principal. Cada configuração do teclado externo já tem sua "casa" natural nas abas do seu LcdPanel:
+
+O que configurar / controlar Onde fica na UI atual Como deve funcionar visualmente
+Porta USB MIDI IN / OUT e Modo (SF2 vs Korg Hardware) Aba Audio (AudioView) Você já colocou o seletor MIDI Out aqui. É aqui que fica a chave Destino de Som: Interno (SF2) / Teclado Externo (Korg MIDI).
+Ponto de Split, Oitavas e Canais MIDI (UP1–3, LOW) Aba Split (SplitView) Além de definir a tecla de divisão (ex: C3), esta tela é o lugar ideal para configurar em qual Canal MIDI o Korg recebe UP1 (Ch 1), UP2 (Ch 2), UP3 (Ch 3) e LOW (Ch 4).
+Rastreamento de Botões Físicos (SysEx / MIDI Learn) e Comandos do Painel Aba Menu (MenuView) O MenuView funciona como o botão GLOBAL do Korg. Dentro dele colocamos uma sub-aba "Korg Control / MIDI Learn": um monitor compacto mostrando os códigos hexadecimais recebidos ao apertar botões no Pa700/Pa4X e uma tabela para vincular cada botão físico a um comando do RhythmStrip (Start/Stop, Main A–D, Fill, etc.).
+Seleção dos Timbres Internos do Korg (MSB / LSB / PC) KbdSetView (slots UP1–3, LOW) + PresetPickerDialog Quando você clicar em PadPiano [UP1] no visor ou no nome do canal no MixerPanel, abre o PresetPickerDialog filtrado pelos bancos do Korg (Piano, E.Piano, Organ, Accordion, etc.), enviando automaticamente MSB + LSB + PC para o teclado.
+
+O que vamos inspecionar nos arquivos que o agente vai mandar
+
+Assim que você colar o retorno do agente sobre a estrutura detalhada da UI (src/ui/), eu vou analisar especificamente:
+
+1. Como os estilos e tamanhos estão escritos hoje nos arquivos MainWindow.cpp, LcdPanel.cpp, AudioView.cpp, SplitView.cpp e MenuView.cpp (se usam QSS centralizado ou estilos inline, e como a QGraphicsScene faz o redimensionamento).
+2. Como o PresetPickerDialog busca e exibe os timbres (para sabermos exatamente como injetar a lista de sons do Pa700/Pa4X sem alterar a experiência visual que você já aprovou).
+3. Como o MenuView e a SplitView estão estruturados hoje (se estão vazios/placeholder ou já possuem abas/cards), para desenharmos o layout exato antes de escrever qualquer linha de código.
+
+Quero ter controle total e rápido sobre o visual da UI do ProSound Arranger sem precisar caçar estilos espalhados no C++:
+
+1. Extraia todos os estilos visuais inline (setStyleSheet) dos widgets (MainWindow, MixerPanel, ChannelStrip, LcdPanel, RhythmStrip, PadsAuxPanel, RegistrationBar) para um arquivo externo assets/styles/prosound_dark.qss, usando variáveis/tokens claros no topo do arquivo (cores de fundo, laranja de destaque, azul ciano ativo, bordas, fontes).
+2. Adicione um atalho global (F5) na MainWindow que recarrega o arquivo prosound_dark.qss em tempo real enquanto o programa está aberto, permitindo que eu edite cores, tamanhos e espaçamentos e veja o resultado instantaneamente.
+3. Crie também um arquivo .cursor/rules/ui-style.mdc documentando nossa paleta de cores, medidas padrão de botões/faders e regras de layout para que qualquer nova tela siga exatamente o mesmo padrão visual."
+
+---
+### Status (Concluído)
+- `src/midi/KorgMidiRouter.hpp/.cpp` criado e registrado no `CMakeLists.txt` (`OutputTarget`, split, canais fixos `UP1..3` / `LOW` / `Style 8..15`, CC/PitchBend, Voice Mixer e SysEx Learn).
+- `assets/styles/prosound_dark.qss` e `src/ui/ThemeLoader.hpp/.cpp` criados com tokens `@...` e atalho global `F5` em `MainWindow.cpp`.
+- `.cursor/rules/ui-style.mdc` criado com paleta, medidas e regras de layout.
+- `AudioView` refatorada em 3 sub-abas (`Áudio / Motor`, `Portas MIDI`, `Korg SysEx / Learn`) sem QSS inline.
+- Testes em `tests/KorgMidiRouterTests.cpp` (`ctest`: **12/12 testes passaram**).

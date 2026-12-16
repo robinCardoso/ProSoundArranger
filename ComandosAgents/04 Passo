@@ -1,0 +1,43 @@
+Entendido — excelente ajuste na separação de responsabilidades: apenas o código executado dentro do callback de áudio seguirá as restrições estritas de tempo real; o restante do ArrangerCore poderá preparar padrões, estruturas pré-alocadas e enviar comandos/dados ao áudio de forma segura.
+
+Sem criar arquivos nem baixar nada, seguem os esclarecimentos e a estrutura proposta:
+
+1. Como o miniaudio será obtido e integrado
+Obtenção (quando autorizado): Por ser uma biblioteca single-header (miniaudio.h), a forma mais limpa e previsível é fazer o vendoring direto do arquivo oficial em third_party/miniaudio/miniaudio.h (sem depender de FetchContent ou internet durante o cmake).
+Integração no CMake:
+Criaremos uma unidade de compilação dedicada (ex.: src/audio/miniaudio_impl.cpp) contendo apenas #define MINIAUDIO_IMPLEMENTATION e #include "miniaudio.h".
+O restante do projeto inclui apenas miniaudio.h normalmente, evitando recompilações lentas.
+No Windows/MinGW, o CMakeLists.txt vinculará as bibliotecas de sistema necessárias para WASAPI (como ole32 e winmm, caso não sejam puxadas automaticamente).
+2. Tratamento da Fila Lock-Free e Sincronização de Parâmetros
+Estrutura da Fila (SPSC Ring Buffer):
+Buffer circular de tamanho fixo (potência de 2, ex.: 256 ou 512 slots), pré-alocado, com índices head (escrita/produtor) e tail (leitura/consumidor) em std::atomic<size_t> com ordenação acquire/release e alinhamento de cache (alignas(64)) para evitar false sharing.
+Comportamento em Fila Cheia:
+tryPush() nunca bloqueia e nunca aloca: se (head + 1) & mask == tail, retorna false imediatamente.
+Um contador atômico (droppedCommands) registra eventuais descartes para diagnóstico na UI, sem afetar o callback de áudio.
+Sincronização de Parâmetros:
+Comandos discretos (Play, Stop, SetVariation, TriggerFill, SetChord): passam pela fila SPSC para preservar a ordem exata de execução.
+Parâmetros contínuos / último valor (BPM, MasterVolume): usam std::atomic<float> / std::atomic<double> diretamente. Assim, arrastar um slider na UI não inunda a fila SPSC; o callback de áudio lê sempre o valor mais recente.
+Telemetria (Áudio → UI): O callback atualiza campos std::atomic (currentBar, currentBeat, isPlaying, peakLevel), lidos periodicamente pela UI via QTimer.
+3. Estrutura de Arquivos Proposta
+text
+pro-sound-wk/
+├── CMakeLists.txt                  # Configuração raiz (C++20, Qt6 Widgets, AudioEngine, ArrangerCore)
+├── CMakePresets.json               # Fixa toolchain MSYS2 MinGW64 (g++, Ninja, C:/msys64/mingw64)
+├── third_party/
+│   └── miniaudio/
+│       └── miniaudio.h             # (Será adicionado apenas após sua autorização)
+├── src/
+│   ├── main.cpp                    # Ponto de entrada Qt
+│   ├── core/
+│   │   ├── SpscQueue.hpp           # Fila circular lock-free (header-only)
+│   │   ├── AudioCommands.hpp       # Tipos de comandos e parâmetros atômicos
+│   │   └── ArrangerCore.hpp/.cpp   # Lógica musical (preparo de padrões, variações, acordes)
+│   ├── audio/
+│   │   ├── miniaudio_impl.cpp      # Implementação isolada do miniaudio
+│   │   └── AudioEngine.hpp/.cpp    # Gerenciamento do device WASAPI e callback real-time
+│   └── ui/
+│       └── MainWindow.hpp/.cpp     # Janela principal Qt (transporte, variações, acordes, BPM)
+
+Aguardando sua confirmação explícita: Posso criar esta estrutura inicial de arquivos (e, se desejar, baixar/adicionar o miniaudio.h em third_party/miniaudio/)?
+
+Autorizo criar a estrutura inicial de arquivos conforme a proposta, incluindo CMakeLists.txt, CMakePresets.json e os arquivos-fonte. Não baixe nem adicione o miniaudio.h nesta etapa. Deixe a integração preparada para recebê-lo depois e, ao terminar, informe o que foi criado.

@@ -1,0 +1,40 @@
+Revise e implemente as melhorias preventivas identificadas na revisão do caminho de áudio em tempo real.
+Alterações solicitadas
+
+Verificações de lock-free
+
+Adicione static_assert para os tipos atômicos usados em SpscQueue.hpp e AudioCommands.hpp.
+Inclua std::atomic<std::size_t> e todos os tipos efetivamente usados em SharedAudioState (por exemplo: double, float, bool, uint32_t, uint8_t e uint64_t).
+Use std::atomic<T>::is_always_lock_free.
+Garanta os includes necessários e evite asserts redundantes.
+
+
+Validação defensiva de BPM
+
+Em processAudio(), proteja o cálculo de samplesPerBeat contra BPM não finito ou menor ou igual a zero.
+Preserve o comportamento normal quando o BPM for válido.
+Para BPM inválido, escolha um fallback seguro que não possa causar loop sem limite, divisão por zero ou valores inválidos. Explique brevemente a decisão no código ou na descrição das alterações.
+
+
+Limites dos parâmetros do callback
+
+Não invente um limite de frameCount ou channels sem uma garantia do backend.
+Verifique se há uma forma segura de validar os argumentos recebidos sem introduzir alocação, bloqueio ou saída do callback.
+Se não houver garantia disponível, documente que o custo do callback é limitado apenas sob a premissa de que o backend respeita o tamanho de buffer configurado.
+
+
+
+Restrições
+
+Preserve a arquitetura SPSC e o comportamento atual da fila.
+Não introduza mutexes, alocações, I/O, logging ou exceções no caminho de tempo real.
+Não altere comportamento não relacionado.
+Não afirme que testes com WASAPI real foram executados se isso não ocorreu.
+
+Validação e resposta
+
+Inspecione os arquivos antes de editar e confirme os caminhos reais.
+Faça as alterações no código.
+Execute os testes e a compilação disponíveis; informe os comandos usados e os resultados.
+Ao final, liste os arquivos alterados e descreva cada mudança.
+Aponte explicitamente o que continua dependendo de validação em execução real com WASAPI.

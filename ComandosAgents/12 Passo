@@ -1,0 +1,59 @@
+Implemente a entrada MIDI e a detecção de acordes no projeto ProSoundArranger, aproveitando a estrutura modular já concluída no 10º passo.
+
+OBJETIVOS
+
+1. Receber eventos MIDI de um teclado controlador conectado.
+2. Detectar notas pressionadas e liberadas corretamente.
+3. Reconhecer acordes a partir das notas recebidas e disponibilizar o resultado aos componentes da aplicação.
+4. Validar o fluxo completo: dispositivo MIDI → entrada de eventos → atualização do estado das notas → identificação do acorde → interface/ArrangerCore.
+
+ANTES DE IMPLEMENTAR
+
+- Inspecione o código existente, o sistema de build, as dependências e os recursos atuais de MIDI.
+- Procure stubs, abstrações, sinais, classes ou testes relacionados a MIDI, teclado, notas, acordes e `ArrangerCore`.
+- Identifique a biblioteca MIDI já usada. Se não houver uma, escolha a menor solução compatível com a arquitetura e o build existentes; não adicione dependências sem justificativa.
+- Preserve as mudanças e convenções já estabelecidas no 10º passo. Não refatore áreas sem relação com este escopo.
+
+REQUISITOS DE IMPLEMENTAÇÃO
+
+- Separe o acesso ao dispositivo MIDI do reconhecimento de acordes. A captura de eventos não deve ficar embutida em widgets.
+- Trate pelo menos Note On, Note Off e Note On com velocity zero como liberação da nota.
+- Mantenha estado consistente das notas, incluindo eventos repetidos, liberação de teclas e troca ou desconexão do dispositivo.
+- Evite bloquear a interface: encaminhe eventos entre threads de forma segura e conforme os padrões do framework existente.
+- Implemente um reconhecedor determinístico de acordes baseado nas notas ativas. Defina claramente como normaliza oitavas/inversões e como trata entradas incompletas ou ambíguas. Não invente acordes quando não houver informação suficiente.
+- Exponha notas e acordes detectados por uma interface clara, como sinais/slots ou callbacks, para integração com `ArrangerCore` e com a interface existente.
+- Mostre o acorde reconhecido na interface existente apenas se houver um local apropriado; não altere o layout sem necessidade.
+- Considere configuração de dispositivo MIDI, ausência de dispositivo, mensagens inválidas e encerramento seguro.
+- Não implemente geração de MIDI, reprodução de áudio nem funcionalidades fora do escopo.
+
+TESTES E VALIDAÇÃO
+
+- Crie ou atualize testes para:
+  - Note On, Note Off e Note On com velocity zero;
+  - acordes em diferentes oitavas e inversões;
+  - notas repetidas, liberação parcial e ausência de notas ativas;
+  - entradas ambíguas ou insuficientes;
+  - desconexão ou indisponibilidade do dispositivo, quando viável.
+- Inclua testes automatizados sem exigir hardware físico, usando eventos MIDI simulados ou uma fonte de eventos injetável.
+- Compile e execute os testes com o sistema de build existente. Se o ambiente permitir, faça também uma verificação manual com um teclado controlador, registrando o dispositivo e o procedimento.
+- Não declare validação de hardware se ela não foi executada.
+
+CRITÉRIOS DE ACEITE
+
+- Eventos MIDI chegam ao sistema sem bloquear a interface.
+- Note On/Off atualizam corretamente o conjunto de notas ativas.
+- A detecção reconhece os acordes cobertos pelos testes, inclusive inversões e variações de oitava.
+- Casos ambíguos ou insuficientes são representados claramente como desconhecidos/indeterminados, sem falso reconhecimento.
+- A camada MIDI, o reconhecedor e a interface permanecem desacoplados.
+- Os testes automatizados passam e a aplicação compila.
+- O relatório final lista arquivos criados/alterados, decisões de reconhecimento, testes e comandos executados, além de limitações — especialmente se não houve validação com hardware.
+
+Comece inspecionando o repositório. Implemente em etapas, valide cada etapa e corrija regressões introduzidas. Se algum detalhe da arquitetura impedir uma integração segura, adote a menor adaptação necessária e documente-a no relatório final.
+
+---
+### Status Implementado (Etapa 12 - Concluída)
+- **Biblioteca MIDI:** `RtMidi` (`third_party/rtmidi/RtMidi.h` e `RtMidi.cpp`, backend `__WINDOWS_MM__` / `winmm`).
+- **Reconhecimento de Acordes:** `src/core/ChordRecognizer.hpp/.cpp` (normalização de 12 bits por *pitch-class*, suporte a inversões com baixo explícito, `---` para notas insuficientes e `Unknown` para entradas ambíguas).
+- **Entrada MIDI:** `src/midi/MidiInputManager.hpp/.cpp` (callback não-bloqueante encaminhado via `Qt::QueuedConnection`, suporte a `Note On`, `Note Off`, `Note On` com `velocity == 0`, desconexão segura e `injectRawMessage` para testes).
+- **Integração UI / Núcleo:** `src/ui/lcd/AudioView.hpp/.cpp` (seletor de dispositivo MIDI na aba `Audio` do LCD), `LcdPanel.hpp/.cpp` (`Chord: ...` no cabeçalho laranja), `ArrangerCore.hpp/.cpp` e `MainWindow.hpp/.cpp`.
+- **Testes Automatizados:** `tests/MidiChordTests.cpp` executado via `ctest --test-dir build/debug --output-on-failure` (`1/1 Passed`, sem hardware físico conectado).

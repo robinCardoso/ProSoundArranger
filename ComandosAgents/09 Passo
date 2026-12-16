@@ -1,0 +1,27 @@
+Sugestão de Estrutura Modular (Pensando no Futuro)
+
+Separar src/ui/ em componentes pequenos e independentes, deixando o MainWindow apenas como o orquestrador que monta as áreas e conecta sinais ao ArrangerCore:
+
+text
+src/
+├── core/                         # Lógica musical, filas SPSC, modelos de dados (sem Qt UI)
+├── audio/                        # AudioEngine, miniaudio/WASAPI, síntese/samples (futuro)
+└── ui/
+    ├── MainWindow.hpp/.cpp       # Apenas monta as 3 áreas e conecta os módulos
+    ├── widgets/
+    │   ├── MixerPanel.hpp/.cpp   # MIXER 24 + MIXER VOICE + ChannelStrip reutilizável
+    │   ├── PadsAuxPanel.hpp/.cpp # Card PADS (Part 1/2, STOP) + VALUE/OCT/TR/BALANCE/MASTER
+    │   ├── RegistrationBar.hpp/.cpp # BANK (+ modal 10 bancos), MEMORY, 1–10, FREEZE
+    │   └── RhythmStrip.hpp/.cpp  # INTRO 1–3, MAIN A–D, AUTO FILL, FILL 1–4, BREAK, END 1–3, START/STOP
+    └── lcd/
+        ├── LcdPanel.hpp/.cpp     # Barra laranja, QStackedWidget, abas inferiores, telemetria
+        ├── KbdSetView.hpp/.cpp   # Tela principal (STYLE, P1/P2, KBD, UP1–3, LOW)
+        ├── PadView.hpp/.cpp      # Pad Mixer (2×8) + Pad Bank (U1–10, Bank 1–16)
+        ├── BrowserView.hpp/.cpp  # Componente único reutilizável para Style Browser e Sound Browser
+        └── SplitView.hpp/.cpp    # Piano 88 teclas + 5 zonas arrastáveis (SplitWidgets.hpp)
+
+Vantagens imediatas:
+
+Style Browser e Sound Browser passam a usar um único BrowserView parametrizado (zero código duplicado).
+ChannelStrip vira um widget reutilizável para MIXER 24, MIXER VOICE e Pad Mixer.
+Cada equipe/etapa futura (áudio, MIDI, presets, compressor) conversa com seu módulo específico sem quebrar o resto da UI.

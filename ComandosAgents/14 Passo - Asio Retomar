@@ -1,0 +1,30 @@
+Implemente o suporte real a ASIO no projeto, substituindo o estado atual de abstração indisponível. Antes de alterar arquivos, inspecione a estrutura do projeto, o backend WASAPI/miniaudio, o sistema de build e os testes existentes.
+Licença e dependências
+
+Verifique a documentação e a licença atuais do SDK ASIO oficial da Steinberg antes de integrá-lo.
+Não baixe, copie nem redistribua SDK, headers ou binários proprietários sem autorização. Não inclua arquivos do SDK no repositório.
+Se a licença impedir a integração ou distribuição neste projeto, pare antes de adicionar dependências e informe exatamente o bloqueio e as opções permitidas.
+Prefira uma integração opcional, habilitada por uma opção CMake, mantendo WASAPI funcional quando ASIO estiver ausente. Não anuncie ASIO como funcional em builds sem suporte.
+
+Implementação
+
+Integre o backend ASIO ao AudioEngine sem quebrar a API existente nem o funcionamento do WASAPI.
+Implemente enumeração de drivers/dispositivos, inicialização e encerramento seguros, seleção de taxa de amostragem e tamanho de buffer, tratamento de callbacks e erros.
+Garanta que reconfigurações concorrentes ou repetidas não causem uso após liberação, deadlocks ou vazamentos.
+Faça a interface refletir corretamente disponibilidade, dispositivo, status e latência. Se ASIO não estiver compilado ou nenhum driver estiver disponível, mostre-o como indisponível e explique o motivo.
+Atualize documentação e instruções de build, deixando claro o que o usuário precisa obter por conta própria.
+
+Testes e validação
+
+Adicione testes automatizados para builds com e sem suporte ASIO, enumeração, configurações inválidas, falhas de inicialização, reconfiguração e encerramento seguro. Use mocks onde hardware/driver real não estiver disponível.
+Não alegue teste físico de ASIO se não houver driver e dispositivo reais. Registre essa limitação.
+Compile e execute a suíte de testes existente e os novos testes. Informe comandos, resultados, arquivos alterados e limitações.
+
+Critério de conclusão: só marque ASIO como funcional quando a integração real estiver presente e validada. Se não for possível cumprir os requisitos de licença, deixe o backend explicitamente indisponível e apresente um plano compatível, sem simular suporte.
+
+---
+### Status Implementado (Etapa 14 - Preparado com PROSOUND_ENABLE_ASIO=OFF)
+- **Licença verificada:** Steinberg ASIO SDK possui licença dupla (GPLv3 ou Proprietária mediante contrato com a Steinberg); nenhum arquivo do SDK foi baixado ou versionado.
+- **Integração opcional no CMake (`CMakeLists.txt`):** Opções `PROSOUND_ENABLE_ASIO=OFF` (padrão) e `ASIO_SDK_DIR` adicionadas.
+- **Estado atual:** `WASAPI` segue ativo e funcional; `ASIO` permanece explicitamente marcado como **Indisponível** (`AudioStatus::Unavailable`) até que o usuário forneça o SDK localmente com `-DPROSOUND_ENABLE_ASIO=ON -DASIO_SDK_DIR=<caminho>`.
+- **Testes:** `ctest --test-dir build/debug --output-on-failure` (`2/2` passaram: `MidiChordTests` e `AudioBackendTests`).

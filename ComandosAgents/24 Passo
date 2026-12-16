@@ -1,0 +1,52 @@
+Para fazer o Korg Pa700 / Pa4X funcionar com Local Control = Off usando os timbres internos do próprio teclado (e não os .sf2 do PC), o plano de implementação se divide em 4 passos cirúrgicos dentro da sua estrutura atual.
+
+Passo 1: Criar o MidiOutputManager em src/midi/
+
+Como você já usa RtMidi, basta espelhar a estrutura do seu MidiInputManager criando MidiOutputManager.hpp e MidiOutputManager.cpp usando RtMidiOut.
+Ele deve expor métodos diretos e thread-safe para envio:
+• sendNoteOn(int channel, int note, int velocity)
+• sendNoteOff(int channel, int note)
+• sendControlChange(int channel, int cc, int value)
+• sendProgramChange(int channel, int program)
+• sendKorgSound(int channel, int msb, int lsb, int program): envia em sequência CC 0 (msb), CC 32 (lsb) e Program Change (program). É isso que faz o Pa700/Pa4X carregar o timbre interno exato (ex: Grand Piano RX, Musette, etc.).
+• sendSysEx(const std::vector<unsigned char>& bytes)
+
+Passo 2: Expandir o MidiInputManager::handleRawBytes()
+
+Hoje o seu MidiInputManager só extrai NoteOn e NoteOff. Você precisa:
+
+1. Desativar o filtro de SysEx do RtMidi: Na inicialização do RtMidiIn, garanta que midiIn\_->ignoreTypes(false, true, true); seja chamado (por padrão, o RtMidi ignora mensagens SysEx 0xF0...0xF7 e Clock!).
+2. Adicionar novos sinais:
+   • controlChangeReceived(int channel, int cc, int value) (para capturar pedal de sustain CC64, Modulation CC1, Expression CC11 e faders/knobs).
+   • pitchBendReceived(int channel, int value) (para o joystick da Korg).
+   • sysExReceived(const QByteArray& data) (essencial para rastrear os botões físicos Start/Stop, Variation 1-4, Fill e Kbd Set do painel do Pa700/Pa4X).
+
+Passo 3: Criar o Roteador MIDI e Mapa de Canais Korg (Pa700 / Pa4X)
+
+Para não misturar os canais do ritmo com os canais que você toca ao vivo nas mãos, configure no teclado (Global > MIDI > MIDI In Channels) e no seu código um mapa fixo padrão Korg:
+
+Parte no ProSound Canal MIDI (1–16) Função no Korg Pa700/Pa4X
+CH 1 – 8 (Mixer MIDI) Canais 1 a 8 Trilhas do Ritmo (Bateria no CH 10, Baixo no CH 9, Acordes nos CH 11–16)
+UP 1 (Mixer Voice) Canal 1 (ou 4) Timbre principal da mão direita
+UP 2 (Mixer Voice) Canal 2 (ou 5) Segunda camada da mão direita
+UP 3 (Mixer Voice) Canal 3 (ou 6) Terceira camada da mão direita
+LOW (Mixer Voice) Canal 4 (ou 7) Timbre da mão esquerda (abaixo do Split)
+
+Nota sobre canais: Na linha Korg Pa, o padrão de fábrica do MIDI In costuma atribuir Canais 1 a 4 para Upper 1–3 e Lower, e Canais 9 a 16 para o Style (9=Bass, 10=Drum, 11=Perc, 12–16=Acc1–5). Recomendo adotar esse padrão exato no seu MidiRouter para evitar conflito de canais entre as mãos e o ritmo!
+
+Como o Roteamento de Notas (Local Control Off) vai funcionar:
+
+Quando você tocar uma tecla no Korg:
+
+1. O Korg envia NoteOn no canal global configurado no teclado (ex: Canal 1).
+2. O MainWindow (ou uma nova classe MidiRouter) verifica o ponto de Split (do SplitView):
+   • Se a nota < SplitPoint: Envia para core*.handleMidiNoteOn() (para reconhecer o acorde) E, se o botão LOW estiver ativo (não mutado) no Mixer Voice, envia midiOut*->sendNoteOn(CANAL*LOW, note, vel) de volta para o Korg tocar o som da mão esquerda.
+   • Se a nota >= SplitPoint: Para cada camada ativa (UP1, UP2, UP3) no Mixer Voice, envia midiOut*->sendNoteOn(CANAL_UPx, note + octaveShift, vel) de volta para o Korg.
+3. Pedal Sustain / Pitch Bend: Repassa automaticamente os CCs recebidos do Korg para todos os canais ativos (UP1, UP2, UP3, LOW).
+
+Passo 4: Direcionar o MidiFilePlayer / Motor de Ritmos para o MidiOutputManager
+
+Hoje a sua midiSchedulerThread* avança o MidiFilePlayer::advanceFrames() e toca os eventos no sampler interno (SoundBankManager).
+Para tocar nos sons internos do Korg:
+• Adicione um modo de saída (Internal SF2 vs External Hardware MIDI) no AudioView ou MenuView.
+• Quando estiver em modo External MIDI, em vez de mandar o NoteOn/NoteOff/CC do MidiFilePlayer para o SoundBankManager, o agendador envia direto para midiOut*->sendNoteOn(...), aplicando a transposição do acorde detectado pelo ChordRecognizer.

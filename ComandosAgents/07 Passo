@@ -1,0 +1,6 @@
+Integre miniaudio.h ao projeto, habilite o backend WASAPI no Windows e atualize a configuração de build conforme necessário. Depois compile com cmake --build --preset msys2-mingw64-debug e informe os arquivos alterados e quaisquer erros. Não altere a lógica de áudio além do necessário para ativar o backend.
+
+Execute build/debug/ProSoundArranger.exe no Windows com um dispositivo de áudio disponível. Verifique se o WASAPI inicia corretamente, se o áudio é reproduzido sem interrupções e se o frameCount permanece válido. Registre logs ou erros e reporte o resultado. Não altere o código, a menos que encontre uma falha reproduzível.
+
+Implemente um tom senoidal de teste de 440 Hz gerado no callback de áudio, com controle para ativar/desativar pela interface. Adicione à UI indicadores de estado do dispositivo, frameCount e contagem de xruns, usando comunicação segura entre o callback e a thread da UI. Preserve o modo de silêncio como padrão e não faça logging nem alocações dentro do callback. Compile com cmake --build --preset msys2-mingw64-debug e reporte os arquivos alterados e resultados.
+

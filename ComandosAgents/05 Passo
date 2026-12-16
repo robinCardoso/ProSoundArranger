@@ -1,0 +1,24 @@
+Testar a compilação com cmake --preset msys2-mingw64-debug e corrigir eventuais erros.
+
+Teste a compilação usando cmake --preset msys2-mingw64-debug e, 
+se a configuração passar, compile com o preset correspondente. 
+Corrija os erros encontrados no código ou na configuração do CMake e 
+repita os testes até compilar com sucesso. 
+Não baixe nem adicione miniaudio.h. Ao final, 
+informe os comandos executados, o resultado e os arquivos alterados.
+
+Revisar o código da fila SPSC e do callback para checar segurança de tempo real.
+
+Revise o código da fila SPSC e do callback de áudio para avaliar a segurança de tempo real. Inspecione os arquivos relevantes e siga o fluxo dos dados entre produtor, fila e callback.
+Verifique especialmente:
+
+se o callback pode bloquear, esperar, dormir ou adquirir mutexes;
+se há alocações/liberações de memória, operações de I/O, logging ou exceções no callback;
+se os atomics usados pela fila são realmente lock-free na plataforma-alvo e têm ordenação de memória adequada;
+se há corrida de dados, problemas de propriedade/vida útil, overflow/underflow ou leitura de dados não inicializados;
+como a fila se comporta quando está cheia ou vazia, inclusive se o callback mantém tempo de execução limitado;
+se o modo stub altera as garantias ou esconde problemas do caminho real.
+
+Não altere o código. Primeiro apresente os arquivos e trechos analisados; depois liste os achados por gravidade, com referências a arquivo/linha e impacto. Se não encontrar problemas, explique as limitações da revisão e quais garantias ainda precisam ser confirmadas em execução.
+
+Adicionar o miniaudio depois, quando você autorizar explicitamente.

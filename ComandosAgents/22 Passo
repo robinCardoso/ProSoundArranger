@@ -1,0 +1,38 @@
+22 Passo — UI do MIDI Player, Setlist, Letra e Mixer MIDI (16 Canais)
+
+1. Objetivo:
+   - Criar 100% a interface visual (sem motor MIDI ainda) para reprodução de arquivos `.mid`, organização de Setlist, visualização de Letra (Lyrics) e controle dos 16 canais MIDI padrão.
+
+2. Componentes de UI:
+   - **`MixerPanel` (`src/ui/widgets/MixerPanel.hpp/.cpp`):**
+     - Botão **`MIDI`** ao lado de `MIXER 24`.
+     - Alterna entre o modo `MIXER 24` (`1–6`, `7–12`, `13–18`, `19–24`) e `MIXER MIDI` (`CH 1–8`, `CH 9–16`), além de emitir `midiPlayerRequested()` para abrir o Modal MIDI no LCD.
+   - **`MidiPlayerView` (`src/ui/lcd/MidiPlayerView.hpp/.cpp`):**
+     - **Topo:** Transporte (`Play`, `Pause`, `Stop`, `<<`, `>>`), barra de progresso (`00:00 / 00:00`), `BPM` e `Transpose`.
+     - **Centro:**
+       - Esquerda: Abas `Músicas` e `Setlist` com lista e controles (`+ Add`, `↑`, `↓`, `Remover`).
+       - Direita: Painel de **Letra (Lyrics / Karaokê)**.
+     - **Rodapé:** `Carregar .mid...`, `Salvar Setlist` e `Voltar`.
+   - **`LcdPanel` & `MainWindow`:**
+     - Registrar `MidiPlayerView` no `LcdPanel` e conectar `MixerPanel::midiPlayerRequested()` → `lcdPanel_->showMidiPlayer()`.
+
+3. Status da Implementação (Concluído):
+   - **`MidiPlayerView` (`src/ui/lcd/MidiPlayerView.hpp/.cpp`):** Tela completa com transporte, abas `Músicas`/`Setlist`, painel de `Letra (Lyrics)` e rodapé.
+   - **`MixerPanel` (`src/ui/widgets/MixerPanel.hpp/.cpp`):** Botão **`MIDI`** com largura fixa no título (`setFixedWidth(92)`) alternando entre `MIXER 24` e `MIXER MIDI 16` (`CH 1–8`, `CH 9–16`).
+   - **`MidiPlayerView` (Interação):** Conectado `Carregar .mid...` ao `QFileDialog` para popular `Músicas`, e `+ Add`, `↑`, `↓`, `Remover` para gerenciar a `Setlist`.
+   - **`LcdPanel` & `MainWindow`:** Integrados e validados (`ctest`: **8/8 testes passaram**).
+
+4. Evolução Planejada (Parte 2 — Biblioteca, Múltiplas Setlists e 16 Canais Independentes):
+   - **Biblioteca Compartilhada × Múltiplas Setlists:**
+     - Separar a biblioteca global de arquivos `.mid` das setlists nomeadas (criar, renomear, excluir e selecionar várias setlists).
+     - Ao tentar adicionar uma música que já está na setlist ativa, exibir o aviso **"Esta música já está nesta setlist."** e não duplicar (a mesma música pode existir em setlists diferentes).
+     - Reordenar (`↑` / `↓`) ou remover da setlist não apaga a música da biblioteca compartilhada.
+   - **Persistência Automática (JSON em `AppDataLocation`):**
+     - Salvar e restaurar ao abrir/fechar o app: biblioteca de `.mid`, nomes das setlists e conteúdo/ordem de cada setlist.
+   - **Independência de Canais (`MIXER MIDI 16` × `MIXER 24`):**
+     - A reprodução de arquivos `.mid` utilizará exclusivamente os **16 canais MIDI padrão (`CH 1–16`)** do `MIXER MIDI 16`, com roteamento e mixagem totalmente independentes dos **24 canais (`MIXER 24`)** do arranjador.
+
+5. Status da Parte 2 (Concluído — Biblioteca e Múltiplas Setlists):
+   - **`MidiLibraryManager` (`src/core/MidiLibraryManager.hpp/.cpp`):** Biblioteca compartilhada de `.mid`, múltiplas setlists nomeadas, bloqueio de duplicatas na mesma setlist e persistência JSON (`AppDataLocation/midi_library.json`).
+   - **`MidiPlayerView` (`src/ui/lcd/MidiPlayerView.hpp/.cpp`):** Botões de seleção direta para cada setlist (`Nova`, `Ren.`, `Excl.`), aviso `"Esta música já está nesta setlist."` e diálogos com `QApplication::activeWindow()` como pai.
+   - **Testes (`tests/MidiLibraryManagerTests.cpp`):** `ctest` — **9/9 testes passaram**.

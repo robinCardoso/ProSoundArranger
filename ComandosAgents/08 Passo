@@ -1,0 +1,146 @@
+Primeiro: confirmar a medida do LCD
+A medida física depende do monitor em que o sistema vai rodar. Se for um computador comum, não é necessário descobrir o tamanho físico do LCD: a interface pode ser responsiva e usar a resolução disponível.
+Para planejar a interface, preciso definir a resolução-alvo, por exemplo, 1920×1080 ou 1366×768. Se o destino for até um painel LCD físico específico, aí preciso do modelo ou da resolução nativa dele. A área central pode imitar a proporção de um LCD de teclado, mas deve crescer ou se reorganizar conforme o espaço disponível.
+Organização da tela
+
+          
+            
+            
+          
+          ┌──────────────────────────────────────────────────────────────┐
+│ STYLE: POP 01       SOUND: Grand Piano       TEMPO: 128      │
+│ TRANSPOSE: 0        BEAT: 12.4               ÁUDIO: OK       │
+├──────────────────────────────────────────────┬───────────────┤
+│                                              │ MIXER         │
+│                  LCD / TELA PRINCIPAL        │ Part 1 de 4   │
+│                                              │ CH 01  Kick   │
+│ STYLE | SOUND | VOICE 1 2 3 4 | LOWER | PADS │ CH 02  Snare  │
+│                                              │ ...           │
+├──────────────────────────────────────────────┴───────────────┤
+│ PADS: [1] [2] [3] [4]     OCTAVE: − 0 +                     │
+├──────────────────────────────────────────────────────────────┤
+│ INTRO │ MAIN A │ MAIN B │ MAIN C │ MAIN D │ FILL │ ENDING   │
+└──────────────────────────────────────────────────────────────┘
+      LCD principal
+O LCD deve mostrar as informações de performance mais importantes, organizadas em páginas ou áreas:
+
+STYLE selecionado;
+SOUND principal;
+VOICE 1–4, com nome e indicação clara da voz selecionada;
+LOWER, para a voz da mão esquerda;
+PADS, com estado dos pads;
+tempo, compasso e posição atual;
+transposição e oitava;
+indicador compacto do estado do áudio.
+
+Eu deixaria STYLE e SOUND sempre visíveis. As telas de edição podem mudar conforme o botão pressionado, como em um teclado: ao apertar STYLE, o LCD mostra estilos; ao apertar SOUND, mostra timbres; ao selecionar uma voz, mostra seus parâmetros.
+Onde colocar transpose e tempo
+Colocaria os dois na faixa superior do LCD, sempre acessíveis:
+
+TEMPO perto dos controles de reprodução e do estilo, pois muda junto com o ritmo;
+TRANSPOSE no mesmo cabeçalho, mas separado do tempo, porque afeta a execução geral;
+controles de toque ou botões − e +, com o valor numérico sempre visível.
+
+A oitava (OCTAVE) ficaria junto dos PADS, acima dos botões de ritmo, conforme você sugeriu. Transpose e octave têm funções diferentes: transpose desloca a afinação em semitons; octave muda em 12 semitons.
+Botões de ritmo na parte inferior
+Na faixa inferior ficariam os controles físicos/virtuais de estilo:
+
+INTRO;
+MAIN A, B, C e D;
+FILL;
+BREAK;
+ENDING;
+START/STOP ou SYNC START, se fizerem parte do fluxo desejado.
+
+O padrão visual pode seguir a lógica de teclados Korg: botão ativo com cor forte e os inativos mais escuros. Eu usaria uma cor consistente para o estado ativo, sem atribuir significados diferentes a cada ritmo:
+
+ativo/selecionado: âmbar ou verde-limão;
+em espera/próximo: contorno piscando ou cor secundária;
+inativo: cinza escuro;
+erro ou clipping: vermelho, reservado a alertas.
+
+Os PADS e OCTAVE ficam imediatamente acima dessa fileira, como você propôs.
+Mixer lateral de 32 canais
+O mixer à esquerda faz sentido para uso ao vivo, mas ocupa muito espaço. Eu o faria recolhível e ajustável, com quatro páginas de oito canais:
+
+          
+            
+            
+          
+          PART 1/4    [◀] [▶]
+01 Kick      Volume  Pan  Mute
+02 Snare     Volume  Pan  Mute
+...
+08 Perc.     Volume  Pan  Mute
+      Cada botão de Part mostra 1/4, 2/4, 3/4 ou 4/4. As páginas contêm canais lógicos do arranjo, não necessariamente os canais MIDI originais. Assim, o usuário pode mixar 32 partes sem ficar limitado à convenção de bateria no canal MIDI 10.
+Famílias de instrumentos
+A classificação por família é uma boa solução, especialmente para bateria. Ao criar ou editar um som, o usuário informa:
+
+Família — por exemplo, Kick, Snare, Hi-hat, Percussão, Baixo ou Guitarra;
+Nota MIDI — por exemplo, C36;
+Nome do som;
+opcionalmente, papel ou variação — como Kick acústico, Rimshot ou Shaker.
+
+Para bateria, o sistema pode reconhecer o mapeamento de notas configurado pelo usuário. Por exemplo, se C36 está marcado como Kick, o mixer atribui essa parte à família Kick. Não convém fixar para sempre que C36 é Kick: os mapas de bateria variam entre instrumentos e padrões.
+Uma proposta inicial de 32 canais de mixagem por família:
+
+
+
+Canais
+Família / função
+
+
+
+1–8
+Bateria: Kick, Snare, Hi-hat, Toms e pratos
+
+
+9–12
+Percussão
+
+
+13–16
+Baixo
+
+
+17–20
+Guitarras
+
+
+21–24
+Teclas e instrumentos harmônicos
+
+
+25–28
+Cordas, metais e sopros
+
+
+29–30
+Pads e texturas
+
+
+31–32
+Efeitos e partes auxiliares
+
+
+Isso é uma distribuição de partida, não uma regra rígida. O ideal é que cada canal possa receber qualquer família, e que o sistema ofereça filtros e nomes editáveis. A família deve ser metadado da parte/som; não deve depender exclusivamente do número do canal MIDI.
+Uma decisão importante de arquitetura
+Manteria separados:
+
+canal MIDI de origem;
+parte/canal lógico do arranjo;
+família do instrumento;
+saída de áudio do mixer.
+
+Assim, material MIDI no canal 10 pode ser separado em Kick, Snare e Hi-hat para mixagem, enquanto um baixo em outro canal pode ser atribuído a qualquer parte. Isso evita prender o projeto às limitações do padrão MIDI.
+Para a primeira versão, eu implementaria o layout em 1920×1080 com escalonamento, o LCD central, os botões de estilo, PADS/OCTAVE e o mixer de 32 canais dividido em quatro páginas. A próxima informação necessária é a resolução do monitor ou painel LCD que você pretende usar.
+
+---
+### Status Implementado (Etapa 08 - Layout Base Concluído)
+- **Janela adaptável ao monitor:** Abre maximizada (`showMaximized()`) ocupando 100% da tela, com escalonamento proporcional completo via `QGraphicsView::fitInView` (sem cortes ou barras de rolagem).
+- **MIXER 24 (superior esquerdo):** 4 páginas de 6 canais (`1–6`, `7–12`, `13–18`, `19–24`), cada canal em seu próprio card clicável futuramente, com nome acima, fader horizontal + medidor VU integrado (estilo DAW), LED de Clip (`> 0 dB`), `S`, `M` e `RST M/S`.
+- **MIXER VOICE (inferior esquerdo):** `SET 1–4` + cards individuais para `UP 1`, `UP 2`, `UP 3` e `LOW` com fader, VU integrado, Clip LED, `S`, `M` e `RST M/S`.
+- **PADS e Controles Auxiliares:** Card `PADS` separado (`Part 1 (1–8)` e `Part 2 (9–16)` com 2 colunas × 4 linhas mostrando número e nome do Pad + fader `PADS` + `STOP`), card de controles gerais (`VALUE` Dial, `OCT -/+`, `TR -/+`, `BALANCE` com indicador `CENTER (0)` + `C`, e `MASTER`).
+- **Painel LCD (estilo arranjador) à direita:** Barra superior laranja (`Style Play`, `b/#`, `Chord`, `BPM`, `440 Hz`), `QStackedWidget` alternando entre `Kbd Set` (com bloco `STYLE` e linhas `UP1/UP2/UP3/LOW` clicáveis), `Pad` (`Pad Mixer` em 2 páginas de 8 pads com cards individuais + `Pad Bank` com `U1–U10`, `Bank 1–16` nas laterais e `Part 1/2` no centro), `Style Browser` (3 colunas: categorias `Pop..User 2`, `Bank 1–16` e `Part 1/2`), `Sound Browser` (3 colunas: categorias `Piano..User 2`, `Bank 1–16` e `Part 1/2`) e `Split` (5 presets no topo, piano de 88 teclas, 5 partes coloridas `ACCOMP`/`LOWER`/`VOICE 1–3` com barras de range arrastáveis e `Salvar`/`Reset`/`Voltar`), abas inferiores (`Kbd Set`, `Pad`, `Split`, `Audio`, `Menu`) e rodapé compacto com status WASAPI e `Frames / XRuns`.
+- **Registration Memory (estilo Yamaha) abaixo do LCD:** Botões em estilo hardware (`BANK` abrindo modal com 10 bancos + `Salvar`/`Renomear`/`Excluir`, `MEMORY`, slots `1–10` e `FREEZE`).
+- **Faixa inferior de ritmos (estilo hardware):** Grupos espaçados com teclas físicas escuras, rótulo acima e barra LED colorida para `INTRO 1–3`, `MAIN A–D`, `AUTO FILL`, `FILL 1–4`, `BREAK`, `END 1–3`, `SYNC START` e `START / STOP`.

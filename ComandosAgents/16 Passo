@@ -1,0 +1,35 @@
+Planejamento — Organização Global de Sons (Padrão GM/GS) e Conexão ao Áudio em Tempo Real
+
+1. Por que respeitar a estrutura GM/GS/GM2 (`MSB / LSB / Program`):
+   - Arquivos MIDI padrão (`.mid`) e estilos de arranjador (`.sty`) endereçam instrumentos por `CC 0 (MSB)`, `CC 32 (LSB)` e `Program Change (0–127)`, além de bateria no canal 10 (`MSB 120` ou `128`).
+   - Manter o endereçamento MIDI global separado da organização visual garante que qualquer MIDI ou estilo carregado no futuro encontre automaticamente o timbre correto (ex.: Piano em `0:0:0`, Finger Bass em `0:0:33`, Strings em `0:0:48`), mesmo que o usuário reorganize os botões na tela.
+
+2. Arquitetura em 2 camadas no `SoundCatalog`:
+   - Camada 1 — Catálogo Global por `MidiAddress (MSB:LSB:Program)`: armazena todos os presets carregados do `.sf2` (ex.: os 554 presets do `OmegaGMGS2.sf2`), preservando seus endereços originais para reprodução MIDI/Estilos.
+   - Camada 2 — Visão por Categorias no `Sound Browser` (`Piano`, `E.Piano`, `Organ`, `Guitar`, `Bass`, `Strings`, `Brass`, `Synth`, `User 1`, `User 2`): cada categoria possui `Bank 1–16` × `16 slots`, onde cada slot referencia um `MidiAddress` da Camada 1.
+   - Classificação automática opcional na importação de `.sf2` GM:
+     - `Program 0–3, 6–7` -> `Piano`
+     - `Program 4–5` -> `E.Piano`
+     - `Program 16–23` -> `Organ`
+     - `Program 24–31` -> `Guitar`
+     - `Program 32–39` -> `Bass`
+     - `Program 40–55` -> `Strings`
+     - `Program 56–79` -> `Brass`
+     - `Program 80–103` -> `Synth`
+     - Variações `MSB/LSB != 0` e customizações do usuário -> `User 1` / `User 2` (ou bancos adicionais dentro da própria categoria).
+
+3. Suporte a múltiplos `.sf2` simultâneos (`SoundBankManager`):
+   - Em vez de substituir o `.sf2` anterior, manter uma lista de bibliotecas carregadas (ex.: `OmegaGMGS2.sf2` como base GM + `Sanfona.sf2` + `Bateria.sf2`).
+   - Cada `SoundPatchEntry` no `SoundCatalog` referencia o `libraryPath` / `sourceIndex` correspondente, permitindo somar packs sem perder a base GM.
+   - Na tela **Pack Instalação**, listar as bibliotecas carregadas com opção de remover ou inspecionar seus presets, e permitir visualizar/editar `Categoria`, `Bank`, `Slot`, `MSB`, `LSB` e `Program` (ou pelo botão `Editar` do `Sound Browser`).
+
+4. Próximo passo prático (Sair som real):
+   - Conectar `SoundFontSource::renderAudio()` dentro de `AudioEngine::processAudio()` (mixando com `masterVolume`).
+   - Encaminhar `Note On / Note Off` do `MidiInputManager` (e do teclado virtual/testes) para `SoundFontSource` via fila *lock-free* `SpscQueue`.
+   - Atualizar o timbre exibido em `UP1 / UP2 / UP3 / LOW` no `KbdSetView` ao selecionar um patch no `Sound Browser`.
+
+---
+### Status Implementado (Etapa 16)
+- **Etapa 1 (Múltiplas bibliotecas e resolução de conflitos):** `src/core/SoundCatalog.hpp/.cpp` (`LibraryInfo`, `resolveByMidiAddress()` por maior prioridade, kits de bateria `MSB 128/120`, `tests/MultiLibraryTests.cpp`).
+- **Etapa 2 (Persistência JSON):** `src/core/CatalogPersistence.hpp/.cpp` (salva/carrega bibliotecas, prioridades, bancos e slots, preservando dados de bibliotecas ausentes; `tests/CatalogPersistenceTests.cpp`).
+- **Etapa 3 (Concluída):** Conexão de `SoundFontSource::renderAudio()` ao `AudioEngine::processAudio()` via `std::atomic<ISoundSource*>`, encaminhamento de `Note On / Note Off` do `MidiInputManager` via `SpscQueue`, e validação de build/testes (`ctest`: `6/6` passaram).

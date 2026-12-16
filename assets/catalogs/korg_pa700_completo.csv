@@ -1,0 +1,1728 @@
+Categoria;Nome;MSB;LSB;PC;IsDrum
+Piano;Concert Grand;121;13;0;0
+Piano;Classic Piano;121;4;0;0
+Piano;Live Piano;121;6;1;0
+Piano;Bright Piano;121;5;1;0
+Piano;Pop Grand;121;12;0;0
+Piano;Jazz Piano;121;5;0;0
+Piano;Rock Piano;121;8;0;0
+Piano;M1 Piano;121;2;2;0
+Piano;G.Piano Stack 1;121;8;2;0
+Piano;Grand Piano RX;121;10;0;0
+Piano;Honky-Tonk;121;2;3;0
+Piano;Ragtime Piano;121;3;3;0
+Piano;Grand&MovingPad;121;9;0;0
+Piano;Piano & Vibes;121;6;0;0
+Piano;Piano & Strings;121;7;0;0
+Piano;Midi Grand & Pad;121;4;1;0
+Piano;Harpsichord 1;121;7;6;0
+Piano;Harpsichord 8+4’;121;8;6;0
+Piano;Classic Clav DNC;121;7;7;0
+Piano;Clav;121;5;7;0
+Piano;Synth Clav;121;6;7;0
+Piano;Clav Wah;121;2;7;0
+Piano;Piano Layers;121;6;2;0
+Piano;Grand & FM Stack;121;7;2;0
+Piano;Grand Piano;121;3;0;0
+Piano;Grand RX DEMO;121;11;0;0
+E. piano;Tine EP Phaser;121;27;4;0
+E. piano;Tine EP Dyno;121;28;4;0
+E. piano;Tine EP Amp/Pha;121;29;4;0
+E. piano;Wet Tine EP;121;31;4;0
+E. piano;Dist. Tine EP;121;30;4;0
+E. piano;Bell Tine EP;121;32;4;0
+E. piano;Classic Tine EP;121;45;4;0
+E. piano;Suit Case88 EP1;121;34;4;0
+E. piano;Wurly Logic;121;36;4;0
+E. piano;Wurly Amp;121;38;4;0
+E. piano;Tremolo Wurly 1;121;39;4;0
+E. piano;Tremolo Wurly 2;121;16;4;0
+E. piano;Wurly Clean;121;41;4;0
+E. piano;Natural Wurly;121;44;4;0
+E. piano;Wurly Amp/Comp;121;40;4;0
+E. piano;Reed EP Clean;121;37;4;0
+E. piano;VPM Tine;121;17;5;0
+E. piano;Digi E. Piano;121;14;5;0
+E. piano;Classic Tines;121;9;5;0
+E. piano;DW8000 EP;121;11;5;0
+E. piano;Natural EP;121;43;4;0
+E. piano;E. Piano Halo;121;1;94;0
+E. piano;Thin E. Piano;121;9;4;0
+E. piano;EP+Damper 1;121;25;4;0
+E. piano;Tine E. Piano 1;121;18;4;0
+E. piano;Club E. Piano;121;11;4;0
+E. piano;Suit E.Piano 1;121;20;4;0
+E. piano;Suit E.Piano 2;121;21;4;0
+E. piano;Classic Wurly 1;121;17;4;0
+E. piano;Classic Wurly 2;121;12;4;0
+E. piano;R&B E. Piano;121;8;4;0
+Mallet & Bell;Vibraphone 1;121;2;11;0
+Mallet & Bell;Marimba;121;7;12;0
+Mallet & Bell;Marimba Syn Seq;121;8;12;0
+Mallet & Bell;Metallic Syn Seq;121;2;114;0
+Mallet & Bell;Wood&Metal Seq;121;4;114;0
+Mallet & Bell;Xylophone;121;1;13;0
+Mallet & Bell;Glockenspiel;121;2;9;0
+Mallet & Bell;Celesta;121;1;8;0
+Mallet & Bell;Marimba Key Off;121;2;12;0
+Mallet & Bell;Balaphon;121;6;12;0
+Mallet & Bell;Kalimba 1;121;2;108;0
+Mallet & Bell;Kalimba 2;121;1;108;0
+Mallet & Bell;Music Box;121;2;10;0
+Mallet & Bell;Sistro;121;1;9;0
+Mallet & Bell;Orgel;121;1;10;0
+Mallet & Bell;Warm Steel;121;1;114;0
+Mallet & Bell;Vs Bell Boy;121;2;98;0
+Mallet & Bell;Tubular Bell;121;4;14;0
+Mallet & Bell;Bells;121;3;14;0
+Mallet & Bell;Santur;121;1;15;0
+Mallet & Bell;Mallet Clock;121;5;12;0
+accordion;Harmonica 1 DN1;121;11;22;0
+accordion;Harmonica 1 DN2;121;12;22;0
+accordion;Harmonica 2 DN1;121;13;22;0
+accordion;Harmonica 3 DN1;121;14;22;0
+accordion;Bandoneon DNC;121;11;23;0
+accordion;Bandoneon Sync;121;12;23;0
+accordion;Bandoneon Short;121;13;23;0
+accordion;Tango Accordion;121;10;23;0
+accordion;Classic Musette;121;29;21;0
+accordion;Musette 1;121;3;21;0
+accordion;2 Voices Musette;121;16;21;0
+accordion;3 Voices Musette;121;17;21;0
+accordion;French Musette;121;18;21;0
+accordion;Cassotto 16’;121;12;21;0
+accordion;Fisa Master;121;8;21;0
+accordion;Fisa Tango;121;1;23;0
+accordion;Fisa 16,4’;121;7;21;0
+accordion;Fisa 16,8’;121;6;21;0
+accordion;Accordion;121;24;21;0
+accordion;Accordion 16,4’;121;7;23;0
+accordion;Accordion 16,8’;121;2;23;0
+accordion;Acc.16,8,4’ Plus;121;8;23;0
+accordion;Acc.Clarinet OT;121;19;21;0
+accordion;Acc. Piccolo OT;121;21;21;0
+accordion;Accordion Bass;121;5;23;0
+accordion;Acc. & Acc. Bass;121;9;23;0
+accordion;Acc.16,8’ & Bass;121;4;23;0
+accordion;Melodica;121;15;22;0
+accordion;Steirisch.Akk.1;121;25;21;0
+accordion;Steirisch.Akk.2;121;26;21;0
+Organ;DRAWBARS;121;127;16;0
+Organ;Jimmy Organ;121;13;18;0
+Organ;Perc. Organ 1;121;9;17;0
+Organ;Perc. Organ 2;121;11;17;0
+Organ;BX3 Rock 1;121;14;18;0
+Organ;BX3 Rock 2;121;15;18;0
+Organ;BX3 Rock 3;121;16;18;0
+Organ;BX3 Rock 4;121;17;18;0
+Organ;BX3 Full;121;6;16;0
+Organ;BX3 Jazz;121;20;16;0
+Organ;BX3 Jazz Pc.;121;9;18;0
+Organ;BX3 Gospel;121;37;16;0
+Organ;Gospel Organ 1;121;38;16;0
+Organ;Jazz Organ;121;8;16;0
+Organ;Organ Low 1;121;39;16;0
+Organ;Organ Low 2;121;15;16;0
+Organ;Organ Low Pc.;121;4;17;0
+Organ;Big Theatre Org.;121;30;16;0
+Organ;Theatre Organ 1;121;22;16;0
+Organ;Theatre Organ 2;121;23;16;0
+Organ;Wunder Organ;121;12;17;0
+Organ;VOX Legend;121;11;16;0
+Organ;60’s Organ;121;40;16;0
+Organ;Pianola;121;6;20;0
+Organ;Pipe Tutti 1;121;6;19;0
+Organ;Pipe Tutti 2;121;8;19;0
+Organ;Pipe Tutti 3;121;9;19;0
+Organ;Pipe Tutti 4;121;10;19;0
+Organ;Church Pipes;121;4;19;0
+Organ;Full Pipes;121;5;19;0
+Organ;Flauto Pipes;121;3;20;0
+Organ;Pipe Mixture;121;3;19;0
+Organ;Pipe Flute 1;121;4;20;0
+Organ;Pipe Flute 2;121;5;20;0
+Organ;Small Pipe;121;2;20;0
+Organ;Positive Organ;121;7;19;0
+Organ;Organ Pedal;121;11;32;0
+Guitar;Concert Gtr DNC;121;20;24;0
+Guitar;Nylon GuitarDNC;121;18;24;0
+Guitar;ClassicSteel DNC;121;36;25;0
+Guitar;RealFolk Gtr DNC;121;34;25;0
+Guitar;SteelGtrPro DNC;121;19;25;0
+Guitar;Strum 12Str. DNC;121;33;25;0
+Guitar;Strat N Cln DNC;121;38;27;0
+Guitar;Strat N Cln Mute;121;22;28;0
+Guitar;Dist. Gtr 1 DNC;121;14;30;0
+Guitar;Crunch Gtr DNC;121;3;29;0
+Guitar;Stereo Dist.Gtr;121;8;30;0
+Guitar;Stra.GtrUpDwDNC;121;33;27;0
+Guitar;Jazz Gtr 1 DNC;121;8;26;0
+Guitar;Oct. Jazz Guitar;121;9;26;0
+Guitar;Soft Jazz Guitar;121;5;26;0
+Guitar;Clean Jazz 1;121;23;27;0
+Guitar;E.Gtr Ch/Dly DNC;121;35;27;0
+Guitar;Real El. Gtr ST1;121;28;27;0
+Guitar;Chorus Guitar;121;3;27;0
+Guitar;Chorus Gtr Pro;121;18;27;0
+Guitar;Single Coil;121;6;27;0
+Guitar;Single Coil Pro;121;14;27;0
+Guitar;Concert Gtr Pro;121;21;24;0
+Guitar;Real Nylon Gtr;121;17;24;0
+Guitar;RealSteel Gtr ST;121;28;25;0
+Guitar;RealFolk GtrST 2;121;30;25;0
+Guitar;Steel Gtr RX;121;35;25;0
+Guitar;Pedal Steel;121;4;26;0
+Guitar;E.Gtr Amp DNC;121;37;27;0
+Guitar;New Stra.Guitar;121;7;27;0
+Guitar;Stra. Vel. Pro;121;16;27;0
+Guitar;Processed E.Gtr;121;5;27;0
+Guitar;Solid Guitar;121;21;27;0
+Guitar;Soft Overdrive;121;2;29;0
+Guitar;5th Mute Gtr;121;21;28;0
+Guitar;Dist. Guitar;121;11;30;0
+Guitar;Disto Mute;121;9;28;0
+Guitar;Mute Monster;121;5;30;0
+Guitar;Power Chords 1;121;15;30;0
+Strings & Vocal;Violin DNC;121;9;40;0
+Strings & Vocal;Real Violin DNC;121;7;40;0
+Strings & Vocal;Violin Expr. DNC;121;5;40;0
+Strings & Vocal;Conc.Violin DNC;121;6;40;0
+Strings & Vocal;Violin Expr. 1;121;4;40;0
+Strings & Vocal;SopranoVox1 DNC;121;4;53;0
+Strings & Vocal;Real Strings 1;121;9;49;0
+Strings & Vocal;Real Strings 2;121;10;49;0
+Strings & Vocal;Movie Str.1 DNC;121;7;49;0
+Strings & Vocal;Movie Str.2 DNC;121;8;49;0
+Strings & Vocal;Strings&Orch.V.;121;24;48;0
+Strings & Vocal;Arabic Strings;121;13;48;0
+Strings & Vocal;Classic Harp;121;2;46;0
+Strings & Vocal;Scat Voices DNC;121;20;52;0
+Strings & Vocal;Cycle Scat 1;121;21;52;0
+Strings & Vocal;Cycle Scat 2;121;22;52;0
+Strings & Vocal;ConcertStrings 1;121;11;49;0
+Strings & Vocal;ConcertStrings 2;121;23;48;0
+Strings & Vocal;Full Strings;121;2;49;0
+Strings & Vocal;i3 Strings;121;5;48;0
+Strings & Vocal;Tremolo Strings;121;1;44;0
+Strings & Vocal;Class.Contrabs;121;1;43;0
+Strings & Vocal;Cello;121;1;42;0
+Strings & Vocal;Viola Expr.;121;1;41;0
+Strings & Vocal;Violin & Viola;121;2;41;0
+Strings & Vocal;Strings Quartet;121;9;48;0
+Strings & Vocal;Chamber Strings;121;12;48;0
+Strings & Vocal;OrchestraTutti 1;121;14;48;0
+Strings & Vocal;Orchestra&Flute;121;20;48;0
+Strings & Vocal;Orch. & Oboe 1;121;16;48;0
+Strings & Vocal;Strings & Horns;121;15;48;0
+Strings & Vocal;Strings & Glock.;121;18;48;0
+Strings & Vocal;Pizz. Ensemble;121;1;45;0
+Strings & Vocal;Pizz. Section;121;2;45;0
+Strings & Vocal;Octave Strings;121;8;48;0
+Strings & Vocal;Symphonic Bows;121;10;48;0
+Strings & Vocal;StrappatoStrings;121;12;49;0
+Strings & Vocal;Spiccato Strings;121;4;49;0
+Strings & Vocal;Analog Strings 1;121;5;50;0
+Strings & Vocal;Synth Strings 1;121;6;50;0
+Strings & Vocal;Scat V.& Bass 1;121;17;52;0
+Strings & Vocal;Scat V.& Bass 2;121;18;52;0
+Strings & Vocal;Wuuh Choir;121;8;52;0
+Strings & Vocal;Oh-Ah Voices;121;9;52;0
+Strings & Vocal;Femal&Male Scat;121;14;52;0
+Strings & Vocal;Little Boy Voice;121;23;52;0
+Strings & Vocal;Take Voices 1;121;4;52;0
+Strings & Vocal;Choir Light;121;12;52;0
+Strings & Vocal;Ooh Choir;121;6;52;0
+Strings & Vocal;Ooh Slow Voice;121;3;52;0
+Strings & Vocal;Ooh Voices;121;2;52;0
+Strings & Vocal;Synth Voices;121;6;54;0
+Strings & Vocal;Full Vox Pad;121;9;91;0
+Strings & Vocal;Vocalesque;121;2;54;0
+Strings & Vocal;Fresh Breath;121;7;91;0
+Strings & Vocal;Vocalscape;121;3;54;0
+Strings & Vocal;Heaven;121;3;91;0
+Strings & Vocal;Airways;121;3;53;0
+trumpet & trbn.;Jazz Trumpet DN1;121;33;56;0
+trumpet & trbn.;Jazz Trumpet DN2;121;34;56;0
+trumpet & trbn.;Jazz Trb. DN1;121;20;57;0
+trumpet & trbn.;Jazz Trb. DN2;121;21;57;0
+trumpet & trbn.;Soft Trb. DN1;121;22;57;0
+trumpet & trbn.;Soft Trb. DN2;121;23;57;0
+trumpet & trbn.;HardTrombone DN1;121;24;57;0
+trumpet & trbn.;HardTrombone DN2;121;25;57;0
+trumpet & trbn.;Jazz Cornet DN1;121;32;56;0
+trumpet & trbn.;Cornet Expr.;121;21;56;0
+trumpet & trbn.;Trumpet Expr.1;121;15;56;0
+trumpet & trbn.;Trumpet Expr.2;121;4;56;0
+trumpet & trbn.;Wah Trumpet;121;2;59;0
+trumpet & trbn.;Mute Trumpet;121;5;59;0
+trumpet & trbn.;Sweet FlugelHorn;121;12;56;0
+trumpet & trbn.;Trombone Expr. 1;121;6;57;0
+trumpet & trbn.;Trumpet Overb.;121;2;56;0
+trumpet & trbn.;Concert Trumpet;121;19;56;0
+trumpet & trbn.;Trombone Vel. 1;121;8;57;0
+trumpet & trbn.;Trombone Vel. 2;121;9;57;0
+trumpet & trbn.;Dual Trumpets;121;6;56;0
+trumpet & trbn.;Alp Trumpet;121;17;56;0
+trumpet & trbn.;TrumpetShake Y+;121;18;56;0
+trumpet & trbn.;Trumpet Pitch;121;5;56;0
+trumpet & trbn.;Alp Tuba;121;6;58;0
+trumpet & trbn.;Tuba Gold;121;2;58;0
+trumpet & trbn.;Oberkr. Tuba;121;1;58;0
+Brass;Big Band Brass 1;121;32;61;0
+Brass;Big Band Brass 2;121;4;61;0
+Brass;Tight Brass 1;121;27;61;0
+Brass;Tight Brass 2;121;29;61;0
+Brass;French Section;121;2;60;0
+Brass;Brass of Power;121;30;61;0
+Brass;Sforzato Brass;121;23;61;0
+Brass;Horns Swell DNC;121;45;61;0
+Brass;Soft Horns 1;121;8;60;0
+Brass;Soft Horns 2;121;7;60;0
+Brass;Soft Horns 3;121;6;60;0
+Brass;Fat Brass;121;13;61;0
+Brass;Movie Brass;121;20;61;0
+Brass;Dyna Brass 1;121;14;61;0
+Brass;Brass Expr.;121;15;61;0
+Brass;Tight Brass 3;121;2;61;0
+Brass;Horns & Ensemble;121;4;60;0
+Brass;Glenn & Friends;121;3;61;0
+Brass;Glenn & Boys;121;6;61;0
+Brass;Trpts & Trombs;121;34;61;0
+Brass;Trpts & Brass;121;7;61;0
+Brass;Trpt. & Horns;121;5;60;0
+Brass;Brass & Sax;121;16;61;0
+Brass;Flute & Muted;121;6;73;0
+Brass;Trumpet Ens.;121;9;61;0
+Brass;Trombone Ens.;121;10;61;0
+Brass;Mute Ensemble 1;121;3;59;0
+Brass;Mute Ensemble 2;121;4;59;0
+Brass;Synth Brass 1;121;5;62;0
+Brass;Electrik Brass;121;4;62;0
+Brass;Brass Fall;121;26;61;0
+Brass;Brass Impact;121;4;55;0
+Brass;Brass Hit;121;25;61;0
+Sax;Tenor Sax DN1;121;16;66;0
+Sax;Tenor Sax DN2;121;17;66;0
+Sax;Jazz Sax DN1;121;20;65;0
+Sax;Jazz Sax DN2;121;21;65;0
+Sax;Tenor Growl DN1;121;18;66;0
+Sax;PopAltoSax DN1;121;22;65;0
+Sax;Alto Sax DN1;121;23;65;0
+Sax;SoftAltoSax DN1;121;24;65;0
+Sax;Soprano Sax DN1;121;6;64;0
+Sax;Baritone Sax DN1;121;6;67;0
+Sax;Jazz Tenor Sax 1;121;9;66;0
+Sax;Tenor Sax Noise1;121;1;66;0
+Sax;Sweet Soprano 1;121;3;64;0
+Sax;Folk Sax;121;5;66;0
+Sax;Baritone Sax Pro;121;3;67;0
+Sax;Reed of Power;121;11;66;0
+Sax;Sax Ensemble;121;2;65;0
+Sax;Real Sax Ens.;121;15;65;0
+Sax;Cool Sax Ens.;121;11;65;0
+Sax;Sax Ens. Legato;121;19;65;0
+Woodwind;RealClarinet DN1;121;21;71;0
+Woodwind;JazzClarinet DN1;121;22;71;0
+Woodwind;Flute;121;9;73;0
+Woodwind;Jazz Flute Expr.;121;1;73;0
+Woodwind;Oboe 1;121;5;68;0
+Woodwind;Classic Oboe;121;2;68;0
+Woodwind;Cool Oboe;121;3;68;0
+Woodwind;Bassoon;121;1;70;0
+Woodwind;Double Reed;121;1;68;0
+Woodwind;Piccolo;121;3;72;0
+Woodwind;Ocarina;121;1;79;0
+Woodwind;Blown Bottle;121;1;76;0
+Woodwind;Pan Flute DN1;121;5;75;0
+Woodwind;Whistle DN1;121;6;78;0
+Woodwind;Whistle Robin;121;7;78;0
+Woodwind;Whistle Sine;121;1;78;0
+Woodwind;Shakuhachi;121;2;77;0
+Woodwind;Shakuhachi Vel.;121;3;77;0
+Woodwind;Clarinet Pro 1;121;8;71;0
+Woodwind;Clarinet Pro 2;121;9;71;0
+Woodwind;Clar & Sax Ens 1;121;17;71;0
+Woodwind;Clar & Sax Ens 2;121;18;71;0
+Woodwind;Clarinet Ens.;121;5;71;0
+Woodwind;Reeds & Saxes;121;10;71;0
+Woodwind;Small Orchestra;121;1;72;0
+Synth Pad;Warm Pad;121;15;89;0
+Synth Pad;Square Pad;121;15;90;0
+Synth Pad;Dark Pad;121;6;89;0
+Synth Pad;Analog Pad 1;121;8;89;0
+Synth Pad;Symphonic Ens.;121;14;89;0
+Synth Pad;Warm Buzz;121;17;89;0
+Synth Pad;The Pad;121;4;89;0
+Synth Pad;Far Memories;121;14;91;0
+Synth Pad;Big Side Attack;121;18;89;0
+Synth Pad;Atmoschoir Pad;121;15;91;0
+Synth Pad;Dark Anna;121;13;89;0
+Synth Pad;Tsunami Wave;121;6;91;0
+Synth Pad;Ravelian Pad;121;8;91;0
+Synth Pad;Motion Ocean;121;1;96;0
+Synth Pad;Moving Bell;121;5;98;0
+Synth Pad;Mixed Echoes;121;16;91;0
+Synth Pad;Space Trailer;121;1;103;0
+Synth Pad;Jurassic Pad;121;3;88;0
+Synth Pad;Pisco Pad;121;2;99;0
+Synth Pad;Tension Scene;121;8;97;0
+Synth Pad;Movie Stack 1;121;4;99;0
+Synth Pad;Movie Stack 2;121;5;99;0
+Synth Pad;Movie Stack 3;121;6;99;0
+Synth Pad;Dronas Pad;121;4;93;0
+Synth Pad;S&H Pad DNC;121;10;96;0
+Synth Pad;Techno Stab DNC;121;3;93;0
+Synth Pad;VCF Modulation;121;3;101;0
+Synth Pad;Rhythmical Synth;121;9;99;0
+Synth Pad;Krystal Bell;121;3;98;0
+Synth Pad;Moon Cycles;121;5;102;0
+Synth Pad;Eastern Depths;121;8;99;0
+Synth Pad;Wave-Sequence;121;4;96;0
+Synth Pad;Pop Synth Pad 1;121;4;91;0
+Synth Pad;Pop Synth Pad 2;121;12;91;0
+Synth Pad;Cosmic;121;1;93;0
+Synth Pad;Aerosonic;121;5;96;0
+Synth Pad;My Sequencer;121;6;96;0
+Synth Pad;Step Sequencer;121;7;96;0
+Synth Pad;Choir-Sequence;121;13;91;0
+Synth Pad;Big Panner;121;4;63;0
+Synth Pad;Digi Ice Pad;121;2;101;0
+Synth Pad;Cinema Pad;121;5;95;0
+Synth Pad;OB Pad;121;12;89;0
+Synth Pad;Future Pad;121;5;91;0
+Synth Pad;Double Sweep;121;9;95;0
+Synth Pad;Vintage Sweep;121;7;95;0
+Synth Pad;Super Sweep;121;4;90;0
+Synth Pad;Wave Sweep;121;5;90;0
+Synth Pad;Fresh Air 1;121;2;91;0
+Synth Pad;Fresh Air 2;121;11;91;0
+Synth Pad;Bell Pad;121;6;98;0
+Synth Pad;80’s Pop Synth;121;2;93;0
+Synth Pad;Next Analog;121;16;89;0
+Synth Pad;Air Clouds;121;1;97;0
+Synth Pad;Meditate;121;2;95;0
+Synth Lead;Next Dance DNC;121;13;87;0
+Synth Lead;Lab Synth DNC;121;8;84;0
+Synth Lead;Trance Filter;121;16;87;0
+Synth Lead;Vintage Monster;121;17;87;0
+Synth Lead;Thin PulSeq DNC;121;21;81;0
+Synth Lead;Deep Modul. DNC;121;10;84;0
+Synth Lead;Summit Pulse;121;13;81;0
+Synth Lead;Bros Buzz Y+;121;14;87;0
+Synth Lead;Noised Lead DNC;121;20;87;0
+Synth Lead;Fast Glide Saw;121;20;81;0
+Synth Lead;Fat Synth;121;15;87;0
+Synth Lead;Parallel Trance;121;9;84;0
+Synth Lead;Dance Syn Perc;121;3;114;0
+Synth Lead;Old Portamento;121;3;80;0
+Synth Lead;Monster & Dist.;121;18;87;0
+Synth Lead;Side Distortion;121;13;84;0
+Synth Lead;Revolution;121;12;84;0
+Synth Lead;Reverse Pulse;121;14;81;0
+Synth Lead;Rave;121;6;97;0
+Synth Lead;Rich Lead;121;3;87;0
+Synth Lead;MonoSaw Detune;121;17;81;0
+Synth Lead;MonoSaw 2 Oct.;121;18;81;0
+Synth Lead;MonoSaw 3 Oct.;121;19;81;0
+Synth Lead;Power Saw;121;5;81;0
+Synth Lead;Bass Phat Saw;121;12;87;0
+Synth Lead;Justified;121;11;84;0
+Synth Lead;Octo Lead;121;6;81;0
+Synth Lead;Dance Lead;121;4;80;0
+Synth Lead;Wave Lead;121;5;80;0
+Synth Lead;Simple Square;121;14;80;0
+Synth Lead;HipHop Lead;121;6;87;0
+Synth Lead;Phat Saw Lead;121;8;81;0
+Synth Lead;Big Sweep Stab;121;12;90;0
+Synth Lead;Noisy Stabb;121;8;90;0
+Synth Lead;A Leadload;121;11;87;0
+Synth Lead;OB Lead;121;10;87;0
+Synth Lead;Big & Raw;121;8;87;0
+Synth Lead;Synth Pianoid;121;12;81;0
+Ethnic;Mandolin DNC;121;40;25;0
+Ethnic;Mandolin UpDw;121;43;25;0
+Ethnic;Mandolin Orch.1;121;41;25;0
+Ethnic;Mandolin Orch.2;121;42;25;0
+Ethnic;Mandolin Trem.;121;11;25;0
+Ethnic;Real Cavaquinho;121;27;24;0
+Ethnic;Cavaquinho 1;121;23;24;0
+Ethnic;Cavaquinho 2;121;24;24;0
+Ethnic;Real Ukulele;121;25;24;0
+Ethnic;Zither;121;9;104;0
+Ethnic;Sitar;121;8;104;0
+Ethnic;Sitar Tambou;121;2;104;0
+Ethnic;Indian Frets;121;4;104;0
+Ethnic;Fiddle;121;1;110;0
+Ethnic;Banjo;121;4;105;0
+Ethnic;Banjo Key Off;121;1;105;0
+Ethnic;Kanoun 1;121;5;107;0
+Ethnic;Kanoun 2;121;2;107;0
+Ethnic;Kanoun Trem. 1;121;6;107;0
+Ethnic;Kanoun Trem. 2;121;3;107;0
+Ethnic;Oud 1;121;5;105;0
+Ethnic;Oud 2;121;2;105;0
+Ethnic;Mandolin Ens. 1;121;26;25;0
+Ethnic;Mandolin Ens. 2;121;27;25;0
+Ethnic;Kanoun Mix;121;4;107;0
+Ethnic;Bouzouki;121;5;104;0
+Ethnic;Nay;121;2;72;0
+Ethnic;Kawala;121;1;75;0
+Ethnic;Klarnet 1;121;11;71;0
+Ethnic;Klarnet 2;121;12;71;0
+Ethnic;Clarinet G;121;2;71;0
+Ethnic;Hichiriki;121;2;111;0
+Ethnic;HighlandBagPipes;121;3;109;0
+Ethnic;Uillean BagPipes;121;2;109;0
+Ethnic;Zurna 1;121;3;111;0
+Ethnic;Zurna 2;121;1;111;0
+Ethnic;Ac. Baglama 1;121;7;107;0
+Ethnic;Ac. Baglama 2;121;8;107;0
+Ethnic;Ac. Baglama Grp.;121;9;107;0
+Ethnic;Gamelan;121;1;112;0
+Ethnic;Jaw Harp;121;3;105;0
+Ethnic;Garbage Mall;121;3;112;0
+Bass;Real Ac. Bass 1;121;13;32;0
+Bass;Acoustic Bass 1;121;14;32;0
+Bass;Acous. Bass Pro1;121;3;32;0
+Bass;Ac. Jazz Bass;121;9;32;0
+Bass;JB Finger BsDN1;121;29;33;0
+Bass;JB Finger BsDN2;121;30;33;0
+Bass;JB Pick Bs DN1;121;18;34;0
+Bass;JB Pick Bs DN2;121;19;34;0
+Bass;Finger Bass DN1;121;16;33;0
+Bass;Dark Bs&Slap DN1;121;7;36;0
+Bass;JB Fing.Slap Bs;121;32;33;0
+Bass;JB Slap Bass;121;8;36;0
+Bass;Basic Saw Bass;121;18;39;0
+Bass;SimplePulse Bass;121;19;39;0
+Bass;Euro Bass;121;4;39;0
+Bass;30303 Square;121;6;38;0
+Bass;Vintage P. Pick;121;12;34;0
+Bass;Vintage P. Bass;121;23;33;0
+Bass;Vintage P.Round;121;17;33;0
+Bass;Vintage P. Flat;121;18;33;0
+Bass;Finger E.Bass 1;121;7;33;0
+Bass;Finger E.Bass 2;121;4;33;0
+Bass;Dark E.Bass 2;121;24;33;0
+Bass;5StringsBass RX;121;19;33;0
+Bass;Synth Bass 1;121;18;38;0
+Bass;Disclosure Bass;121;16;39;0
+Bass;Jungle Bass;121;13;38;0
+Bass;Jungle Reso.;121;5;39;0
+Bass;Fretless Bass 1;121;1;35;0
+Bass;Sweet Fretless;121;3;35;0
+Bass;MM Fretless B.RX;121;8;35;0
+Bass;Woofer Pusher 1;121;9;35;0
+Bass;Picked E. Bass 1;121;2;34;0
+Bass;Picked Jazz Bass;121;13;34;0
+Bass;Super Bass 1;121;2;36;0
+Bass;Thumb Bass;121;1;37;0
+Bass;Digi Bass 1;121;11;38;0
+Bass;Digi Bass 2;121;9;38;0
+Bass;30303 Bass;121;5;38;0
+Bass;Fancy Bass;121;17;39;0
+Bass;Bass & Ride 1;121;6;32;0
+Bass;Bass & Ride 2;121;2;32;0
+Bass;Chorus Fing.Bass;121;8;33;0
+Bass;Stein Bass;121;3;34;0
+Bass;Techno Org.Bass;121;6;17;0
+Bass;Org. Synth Pulse;121;13;17;0
+Bass;Organ Bass;121;10;32;0
+Bass;Syn Bass Reso.;121;8;38;0
+Bass;Willy FM Bass;121;19;38;0
+Bass;Bass&Gtr Double;121;6;34;0
+Bass;FingerB.& Guitar;121;14;33;0
+Bass;Bass & Guitar;121;4;34;0
+Piano;Piano Pad 1;121;2;1;0
+Piano;Piano Pad 2;121;3;1;0
+Piano;G.Piano Stack 2;121;9;2;0
+Piano;90’s Piano;121;3;2;0
+Piano;2000’s Piano;121;4;2;0
+Piano;Chorus Piano;121;5;2;0
+Piano;E. Grand Phaser;121;10;2;0
+Piano;Saloon Piano;121;4;3;0
+Piano;Harpsichord 2;121;6;6;0
+Piano;Harpsi 16’;121;5;6;0
+Piano;Harpsi Korg;121;4;6;0
+Piano;Clav Snap;121;3;7;0
+Piano;Sticky Clav;121;4;7;0
+E. Piano;Pro Dyno EP;121;5;4;0
+E. Piano;Pro Stage EP;121;6;4;0
+E. Piano;Studio EP;121;7;4;0
+E. Piano;Suit Case88 EP2;121;33;4;0
+E. Piano;Dyno Tine EP 1;121;10;4;0
+E. Piano;Dyno Tine EP 2;121;22;4;0
+E. Piano;Bell E. Piano 1;121;23;4;0
+E. Piano;Bell E. Piano 2;121;24;4;0
+E. Piano;Tine E. Piano 2;121;19;4;0
+E. Piano;EP+Damper 2;121;26;4;0
+E. Piano;Vintage EP;121;4;4;0
+E. Piano;Stereo Dig. EP;121;6;5;0
+E. Piano;Hybrid EP;121;8;5;0
+E. Piano;Phantom Tine;121;10;5;0
+E. Piano;Soft Wurly;121;13;4;0
+E. Piano;Hard Wurly;121;14;4;0
+E. Piano;FM Stack EP;121;16;5;0
+E. Piano;Velo Wurly;121;15;4;0
+E. Piano;White Pad EP;121;13;5;0
+E. Piano;FM Pad EP;121;15;5;0
+E. Piano;Sweeping EP;121;12;5;0
+E. Piano;Classic Dig. EP;121;7;5;0
+E. Piano;Syn Piano X;121;5;5;0
+E. Piano;Road Piano;121;11;2;0
+E. Piano;E. Piano Noise;121;35;4;0
+E. Piano;Wurly Noise;121;42;4;0
+Mallet & Bell;Vibraphone 2;121;3;11;0
+Mallet & Bell;Monkey Skuls;121;3;12;0
+Mallet & Bell;Digi Bell;121;4;98;0
+accordion;Sweet Harmonica;121;1;22;0
+accordion;Cassotto NorTune;121;14;21;0
+accordion;Acc. Clarinet NT;121;20;21;0
+accordion;Acc. Piccolo NT;121;22;21;0
+accordion;Sweet Musette;121;11;21;0
+accordion;Musette 2;121;4;21;0
+accordion;Musette Clar.;121;5;21;0
+accordion;Detune Accordion;121;15;21;0
+accordion;Akordeon;121;2;21;0
+accordion;Arabic Accordion;121;10;21;0
+accordion;Cassotto;121;9;21;0
+accordion;Cassotto 16’ DNC;121;30;21;0
+accordion;Cassotto Or.Tune;121;13;21;0
+accordion;Master Accordion;121;23;21;0
+accordion;Steirisch.Akk.3;121;27;21;0
+accordion;Steirisch.Akk.4;121;28;21;0
+accordion;Harmonica 1 DNC;121;5;22;0
+accordion;Harmonica 2 DNC;121;9;22;0
+accordion;Harmonica 3 DNC;121;10;22;0
+accordion;Jazz Harm. DNC;121;6;22;0
+accordion;Sweet Harm. DNC;121;7;22;0
+accordion;Harmonica 1;121;3;22;0
+accordion;Harmonica 2;121;4;22;0
+accordion;Harmonica 3;121;2;22;0
+accordion;Melodica DNC;121;8;22;0
+accordion;Accordion16,8,4’;121;3;23;0
+accordion;Acc.Voice Change;121;6;23;0
+Organ;Classic Click;121;4;18;0
+Organ;Perc. Organ 3;121;10;17;0
+Organ;Perc.Short Deca;121;8;18;0
+Organ;Rock Organ 2;121;11;18;0
+Organ;Jimmy Organ V.;121;10;18;0
+Organ;BX3 Rock 1 V.;121;10;16;0
+Organ;BX3 Rock 2 V.;121;1;18;0
+Organ;BX3 Rock 3 V.;121;5;18;0
+Organ;BX3 Rock 4 V.;121;12;18;0
+Organ;Dirty B;121;3;18;0
+Organ;Killer B;121;2;18;0
+Organ;BX3 Short Decay;121;7;17;0
+Organ;Super BX Perc.;121;6;18;0
+Organ;Gospel Organ 2;121;9;16;0
+Organ;Gospel Organ V.;121;13;16;0
+Organ;BX3 Gospel V.;121;21;16;0
+Organ;Drawbars Organ;121;14;16;0
+Organ;Organ Mid V.;121;16;16;0
+Organ;Organ Hi V.;121;17;16;0
+Organ;Drawbars Slow V.;121;19;16;0
+Organ;Drawbars Fast V.;121;18;16;0
+Organ;Organ Low+1’V.;121;33;16;0
+Organ;Organ HiMix1 V.;121;34;16;0
+Organ;Organ HiMix2 V.;121;35;16;0
+Organ;Organ 16+51/3 V.;121;36;16;0
+Organ;Organ Low V.;121;4;16;0
+Organ;Old Wheels;121;3;17;0
+Organ;Dark Organ 1;121;7;16;0
+Organ;Dark Organ 2;121;5;16;0
+Organ;Rotary Organ;121;8;17;0
+Organ;M1 Organ;121;5;17;0
+Organ;Dirty JazzOrgan;121;7;18;0
+Organ;Arabian Organ;121;12;16;0
+Organ;Theatre Organ 3;121;24;16;0
+Organ;Theatre Organ 4;121;25;16;0
+Organ;Tibia;121;26;16;0
+Organ;Tibia 16+8+4’;121;27;16;0
+Organ;Tibia & Vox;121;28;16;0
+Organ;Tibia & Kinura;121;31;16;0
+Organ;Tibia Vox Glock;121;32;16;0
+Organ;Post Horn Trem.;121;29;16;0
+Guitar;Nylon Bossa;121;4;24;0
+Guitar;Nylon Vel. Harm.;121;10;24;0
+Guitar;Nylon Guitar;121;15;24;0
+Guitar;Nylon Gtr Pro1;121;8;24;0
+Guitar;Nylon Gtr Pro2;121;11;24;0
+Guitar;Nylon Slide Pro;121;14;24;0
+Guitar;Natural Nylon;121;19;24;0
+Guitar;Spanish Guitar;121;6;24;0
+Guitar;Brazilian Guitar;121;9;24;0
+Guitar;Real Steel Gtr;121;31;25;0
+Guitar;Real Folk Gtr;121;32;25;0
+Guitar;RealFolk GtrST 1;121;29;25;0
+Guitar;Steel Folk Gtr;121;9;25;0
+Guitar;Guitar & Strings;121;7;24;0
+Guitar;Finger Tips;121;8;25;0
+Guitar;Finger Key Off;121;7;25;0
+Guitar;Jazz Gtr 2 DNC;121;7;26;0
+Guitar;Club Jazz Gtr 2;121;3;26;0
+Guitar;Pop Steel Slide;121;23;25;0
+Guitar;Reso Guitar;121;12;25;0
+Guitar;Tel. Midddle;121;26;27;0
+Guitar;Clean Mute Gtr;121;6;28;0
+Guitar;Clean Funk;121;8;28;0
+Guitar;Country Nu;121;11;27;0
+Guitar;Hackbrett;121;6;25;0
+Guitar;Tel. Bridge;121;27;27;0
+Guitar;Guitarish;121;8;27;0
+Guitar;Stra. Gtr Slide;121;17;27;0
+Guitar;Stra. Chime;121;5;28;0
+Guitar;L&R E.Guitar 1;121;9;27;0
+Guitar;L&R E.Guitar 2;121;10;27;0
+Guitar;Rhythm E.Guitar;121;7;28;0
+Guitar;Chorus Gtr DNC;121;34;27;0
+Guitar;Muted Guitar;121;19;28;0
+Guitar;E.Gtr Harmonics;121;2;31;0
+Guitar;Solo Dist.Guitar;121;7;30;0
+Guitar;Lead Guitar DNC;121;4;29;0
+Guitar;Dist. Steel Gtr;121;12;30;0
+Guitar;Joystick Gtr Y-;121;3;30;0
+Guitar;Nylon Gtr RX1;121;12;24;0
+Guitar;Nylon Gtr RX2;121;13;24;0
+Guitar;RealNylon Gtr ST;121;16;24;0
+Guitar;Ac.Guitar KeyOff;121;5;24;0
+Guitar;Steel Slide Pro1;121;13;25;0
+Guitar;Steel Slide Pro2;121;14;25;0
+Guitar;Steel Guitar 1;121;4;25;0
+Guitar;Steel Guitar 2;121;20;25;0
+Guitar;Steel 12 Strings;121;5;25;0
+Guitar;Concert 12 Str;121;22;24;0
+Guitar;Steel Gtr DNC;121;44;25;0
+Guitar;Classic12Str DNC;121;38;25;0
+Guitar;Classic12Str Pro;121;37;25;0
+Guitar;Classic12Strings;121;39;25;0
+Guitar;12 Strings Pro;121;17;25;0
+Guitar;12 Strings RX;121;18;25;0
+Guitar;Pop Steel Gtr 1;121;21;25;0
+Guitar;Pop Steel Gtr 2;121;22;25;0
+Guitar;Steel Guitar RX1;121;15;25;0
+Guitar;Steel Guitar RX2;121;16;25;0
+Guitar;Pop SteelGtr RX1;121;24;25;0
+Guitar;Pop SteelGtr RX2;121;25;25;0
+Guitar;Clean Funk RX1;121;10;28;0
+Guitar;Clean Funk RX3;121;11;28;0
+Guitar;Funk Stein RX1;121;12;28;0
+Guitar;Funk Stein RX2;121;13;28;0
+Guitar;Clean Guitar RX1;121;14;28;0
+Guitar;Clean Guitar RX2;121;15;28;0
+Guitar;Clean Guitar RX3;121;16;28;0
+Guitar;Clean Guitar RX4;121;17;28;0
+Guitar;Clean Guitar RX5;121;18;28;0
+Guitar;Clean Guitar RX6;121;20;28;0
+Guitar;Club Jazz Gtr 1;121;2;26;0
+Guitar;JazzGtr SlidePro;121;6;26;0
+Guitar;Vintage S. 1;121;19;27;0
+Guitar;Vintage S. 2;121;4;27;0
+Guitar;Clean Jazz 2;121;22;27;0
+Guitar;R&R Guitar;121;4;28;0
+Guitar;Real El. Guitar1;121;30;27;0
+Guitar;Real El. Guitar2;121;31;27;0
+Guitar;Real El. Gtr ST2;121;29;27;0
+Guitar;Funky Wah RX;121;12;27;0
+Guitar;Clean Gtr Pro 1;121;13;27;0
+Guitar;Clean Gtr Pro 2;121;15;27;0
+Guitar;Clean Guitar 1;121;20;27;0
+Guitar;Clean Guitar 2;121;25;27;0
+Guitar;Dist. Guitar RX1;121;9;30;0
+Guitar;Dist. Guitar RX2;121;10;30;0
+Guitar;Dist. Gtr 2 DNC;121;13;30;0
+Guitar;Power Chords 2;121;4;30;0
+Guitar;Stra. Gtr 1 DNC;121;32;27;0
+Guitar;Clean Funk RX2;121;36;27;0
+Guitar;‘54 E. Guitar;121;24;27;0
+Guitar;Wet Dist. Guitar;121;6;30;0
+Guitar;Vox Wah Chick;121;3;120;0
+Strings & Vocal;Violin Expr. 2;121;2;40;0
+Strings & Vocal;Violin Expr. 3;121;8;40;0
+Strings & Vocal;Strings Ens. 1;121;21;48;0
+Strings & Vocal;Strings Ens. 2;121;3;49;0
+Strings & Vocal;Strings Ens. 3;121;22;48;0
+Strings & Vocal;Movie Strings 1;121;5;49;0
+Strings & Vocal;Movie Strings 2;121;6;49;0
+Strings & Vocal;OrchestraTutti 2;121;19;48;0
+Strings & Vocal;SopranoChoirDNC;121;6;53;0
+Strings & Vocal;Stereo Strings;121;3;48;0
+Strings & Vocal;Master Pad;121;2;89;0
+Strings & Vocal;N Strings;121;6;48;0
+Strings & Vocal;Arco Strings;121;7;48;0
+Strings & Vocal;Legato Strings;121;4;48;0
+Strings & Vocal;Double Strings;121;3;45;0
+Strings & Vocal;Ensemble & Solo;121;11;48;0
+Strings & Vocal;Analog Strings 2;121;2;50;0
+Strings & Vocal;Sweeper Strings;121;1;49;0
+Strings & Vocal;Synth Strings 2;121;1;51;0
+Strings & Vocal;SopranoVox2 DNC;121;5;53;0
+Strings & Vocal;Take Voices 2;121;5;52;0
+Strings & Vocal;Aah Choir;121;7;52;0
+Strings & Vocal;Femal Scat;121;15;52;0
+Strings & Vocal;Male Scat;121;16;52;0
+Strings & Vocal;Scat Voices;121;19;52;0
+Strings & Vocal;Grand Choir;121;11;52;0
+Strings & Vocal;Cyber Choir;121;2;85;0
+Strings & Vocal;Strings Choir;121;13;52;0
+Strings & Vocal;Slow Choir;121;10;52;0
+Strings & Vocal;Slow Violin;121;3;40;0
+Strings & Vocal;Odissey;121;4;50;0
+Strings & Vocal;Analog Velve;121;3;50;0
+Strings & Vocal;Ether Voices;121;1;85;0
+Strings & Vocal;Dream Voice;121;5;54;0
+Strings & Vocal;Classic Vox;121;4;54;0
+Strings & Vocal;Orch. & Oboe 2;121;17;48;0
+Strings & Vocal;Doolally;121;2;53;0
+trumpet & trbn.;JazzTrumpet1 DNC;121;24;56;0
+trumpet & trbn.;JazzTrumpet2 DNC;121;27;56;0
+trumpet & trbn.;JazzTrumpet3 DNC;121;28;56;0
+trumpet & trbn.;JazzTrumpet4 DNC;121;30;56;0
+trumpet & trbn.;JazzTrumpet5 DNC;121;35;56;0
+trumpet & trbn.;Trumpet Expr.DNC;121;26;56;0
+trumpet & trbn.;JazzCornet 1 DNC;121;25;56;0
+trumpet & trbn.;JazzCornet 2 DNC;121;29;56;0
+trumpet & trbn.;Jazz Trb. 1 DNC;121;15;57;0
+trumpet & trbn.;Jazz Trb. 2 DNC;121;14;57;0
+trumpet & trbn.;Jazz Trb. 3 DNC;121;18;57;0
+trumpet & trbn.;Trombone DNC;121;13;57;0
+trumpet & trbn.;HardTrombone DNC;121;19;57;0
+trumpet & trbn.;Soft Trb. DNC;121;16;57;0
+trumpet & trbn.;Cornet Pro 1;121;22;56;0
+trumpet & trbn.;Cornet Pro 2;121;23;56;0
+trumpet & trbn.;Trb. Expr. DNC;121;17;57;0
+trumpet & trbn.;Trombone Expr. 2;121;7;57;0
+trumpet & trbn.;Trombone Vel. 3;121;10;57;0
+trumpet & trbn.;Mono Trumpet;121;3;56;0
+trumpet & trbn.;Trumpet Pro 1;121;10;56;0
+trumpet & trbn.;Trumpet Pro 2;121;11;56;0
+trumpet & trbn.;Trumpet Pro 3;121;16;56;0
+trumpet & trbn.;Trumpet;121;14;56;0
+trumpet & trbn.;Cornet Legato;121;31;56;0
+trumpet & trbn.;Warm Flugel;121;8;56;0
+trumpet & trbn.;Flugel Horn Pro;121;13;56;0
+trumpet & trbn.;Flugel Horn;121;7;56;0
+trumpet & trbn.;Hard Trombone;121;3;57;0
+trumpet & trbn.;Soft Trombone;121;4;57;0
+trumpet & trbn.;Pitch Trombone;121;5;57;0
+trumpet & trbn.;Trombone Pro Vel;121;11;57;0
+trumpet & trbn.;Ob.Tuba&E.Bass 1;121;4;58;0
+trumpet & trbn.;Ob.Tuba&E.Bass 2;121;5;58;0
+trumpet & trbn.;Concert Trp. Pro;121;20;56;0
+trumpet & trbn.;BeBop Cornet;121;9;56;0
+trumpet & trbn.;Trombone;121;12;57;0
+trumpet & trbn.;Dynabone;121;3;58;0
+Brass;Tight Brass 4;121;12;61;0
+Brass;Tight Brass Pro;121;28;61;0
+Brass;Attack Brass;121;8;61;0
+Brass;Big BandShake Y+;121;33;61;0
+Brass;Film Brass;121;17;61;0
+Brass;Brass Section;121;31;61;0
+Brass;Power Brass;121;21;61;0
+Brass;Dyna Brass 2;121;22;61;0
+Brass;Trumpet Ens1 Y+;121;35;61;0
+Brass;Trumpet Ens2 Y+;121;36;61;0
+Brass;Trombones;121;11;61;0
+Brass;Double Brass;121;24;61;0
+Brass;Brass Slow;121;18;61;0
+Brass;Sax & Brass;121;5;61;0
+Brass;Classic Horns;121;3;60;0
+Brass;Fanfare;121;19;61;0
+Brass;Synth Brass 2;121;5;63;0
+Brass;Brass Pad;121;3;63;0
+Brass;MorphAttackBrass;121;37;61;0
+Brass;Netherland Hit;121;8;55;0
+Sax;Tenor Sax 1 DNC;121;12;66;0
+Sax;Tenor Sax 2 DNC;121;13;66;0
+Sax;Tenor Sax 3 DNC;121;14;66;0
+Sax;Tenor Sax 4 DNC;121;15;66;0
+Sax;Jazz Sax 1 DNC;121;13;65;0
+Sax;Jazz Sax 2 DNC;121;14;65;0
+Sax;Jazz Sax 3 DNC;121;16;65;0
+Sax;Soprano Sax DNC;121;5;64;0
+Sax;Alto Sax 1 DNC;121;12;65;0
+Sax;Alto Sax 2 DNC;121;17;65;0
+Sax;SoftLatinSax DNC;121;18;65;0
+Sax;Baritone Sax DNC;121;5;67;0
+Sax;Jazz Tenor Sax 2;121;10;66;0
+Sax;Tenor Sax Noise2;121;6;66;0
+Sax;Tenor Sax Expr.1;121;7;66;0
+Sax;Tenor Sax Expr.2;121;8;66;0
+Sax;Breathy Tenor;121;3;66;0
+Sax;Soft Tenor;121;2;66;0
+Sax;Tenor Growl;121;4;66;0
+Sax;Alto Sax Pro;121;8;65;0
+Sax;Alto Sax Expr.;121;9;65;0
+Sax;Breathy Alto 1;121;1;65;0
+Sax;Breathy Alto 2;121;3;65;0
+Sax;Alto Sax Growl;121;4;65;0
+Sax;Sweet Alto Sax 1;121;5;65;0
+Sax;Sweet Alto Sax 2;121;6;65;0
+Sax;Soft Alto Sax;121;7;65;0
+Sax;Alto Sax;121;10;65;0
+Sax;Sweet Soprano 2;121;4;64;0
+Sax;Sweet Soprano 3;121;1;64;0
+Sax;Soprano Pro;121;2;64;0
+Sax;Baritone Sax;121;4;67;0
+Sax;Breathy Baritone;121;2;67;0
+Sax;Baritone Growl;121;1;67;0
+Sax;Sax Breath & Key;121;2;121;0
+Woodwind;RealClarinet DNC;121;14;71;0
+Woodwind;JazzClarinet DNC;121;15;71;0
+Woodwind;Folk Clarinet;121;7;71;0
+Woodwind;Jazz Clarinet;121;1;71;0
+Woodwind;Clarinet 1 DNC;121;13;71;0
+Woodwind;SoloClarinet DNC;121;16;71;0
+Woodwind;Clarinet 2 DNC;121;19;71;0
+Woodwind;Clarinet 3 DNC;121;20;71;0
+Woodwind;Jazz Flute 1 DNC;121;13;73;0
+Woodwind;Jazz Flute 2 DNC;121;14;73;0
+Woodwind;Orch. Flute DNC;121;12;73;0
+Woodwind;Jazz Flute;121;10;73;0
+Woodwind;Flute DNC;121;11;73;0
+Woodwind;Orchestra Flute;121;5;73;0
+Woodwind;Flute Switch;121;2;73;0
+Woodwind;Flute Dyn. 5th;121;3;73;0
+Woodwind;Flute Frullato;121;4;73;0
+Woodwind;Wooden Flute;121;7;73;0
+Woodwind;Oboe 2;121;4;68;0
+Woodwind;English Horn;121;1;69;0
+Woodwind;Pan Flute 1 DNC;121;2;75;0
+Woodwind;Pan Flute 2 DNC;121;3;75;0
+Woodwind;Pan Flute Y-;121;4;75;0
+Woodwind;Bambu Flute;121;8;73;0
+Woodwind;Whistle 1;121;3;78;0
+Woodwind;Whistle 2;121;4;78;0
+Woodwind;Whistle 2 DNC;121;5;78;0
+Woodwind;Breathy Whistle;121;2;78;0
+Woodwind;Recorder 1;121;1;74;0
+Woodwind;Recorder 2;121;2;74;0
+Woodwind;Old Shakuhachi;121;1;77;0
+Woodwind;Woodwinds;121;6;71;0
+Woodwind;Section Winds 1;121;3;71;0
+Woodwind;Section Winds 2;121;4;71;0
+Synth Pad;Sky Watcher;121;2;90;0
+Synth Pad;Vintage Pad;121;11;89;0
+Synth Pad;You Decide;121;8;95;0
+Synth Pad;Korgmatose;121;13;90;0
+Synth Pad;Reoccuring Astra;121;6;95;0
+Synth Pad;Astral Dream;121;1;95;0
+Synth Pad;Reso Down;121;2;97;0
+Synth Pad;Crimson 5ths;121;1;86;0
+Synth Pad;Freedom Pad;121;7;89;0
+Synth Pad;Noble Pad;121;5;97;0
+Synth Pad;Mellow Pad;121;4;95;0
+Synth Pad;Elastick Pad;121;7;97;0
+Synth Pad;Lonely Spin;121;1;100;0
+Synth Pad;Synth Ghostly;121;2;100;0
+Synth Pad;Farluce;121;11;90;0
+Synth Pad;Dark Element;121;3;95;0
+Synth Pad;Bell Choir;121;7;98;0
+Synth Pad;Wide Attack;121;10;99;0
+Synth Pad;Wave Cycle;121;3;96;0
+Synth Pad;Movie Stack 4;121;7;99;0
+Synth Pad;Bengione;121;1;99;0
+Synth Pad;Cross Sweep;121;6;90;0
+Synth Pad;Virtual Traveler;121;1;88;0
+Synth Pad;Dreaming Coil;121;3;99;0
+Synth Pad;Analog Pad 2;121;9;89;0
+Synth Pad;Analog Pad 3;121;10;89;0
+Synth Pad;Money Pad;121;5;89;0
+Synth Pad;Pods In Pad;121;4;97;0
+Synth Pad;Chiff Touch Pad;121;1;83;0
+Synth Pad;Tinklin Pad;121;3;97;0
+Synth Pad;Dance ReMix;121;10;91;0
+Synth Pad;Organ Stab DNC;121;4;101;0
+Synth Lead;Synchro City;121;2;84;0
+Synth Lead;Wild Arp;121;6;55;0
+Synth Lead;Seq Lead;121;7;81;0
+Synth Lead;Electro Lead;121;2;87;0
+Synth Lead;Thin Analog Lead;121;4;87;0
+Synth Lead;Glide Lead;121;9;81;0
+Synth Lead;Fire Wave;121;10;81;0
+Synth Lead;Old & Analog;121;8;80;0
+Synth Lead;Power Synth;121;3;89;0
+Synth Lead;Mega Synth;121;9;90;0
+Synth Lead;Digital PolySix;121;7;90;0
+Synth Lead;Flip Blip;121;7;55;0
+Synth Lead;Reso Sweep;121;1;90;0
+Synth Lead;Synth Sweeper;121;3;90;0
+Synth Lead;Sync Kron;121;3;84;0
+Synth Lead;Tecno Phonic;121;10;90;0
+Synth Lead;Band Passed;121;3;102;0
+Synth Lead;Cat Lead;121;9;87;0
+Synth Lead;Pan Reso;121;4;102;0
+Synth Lead;Metallic Rez;121;4;84;0
+Synth Lead;Square Rez;121;11;80;0
+Synth Lead;Rezbo;121;11;81;0
+Synth Lead;Express. Lead;121;5;87;0
+Synth Lead;Port Whine;121;12;80;0
+Synth Lead;Auto Pilot 1;121;14;38;0
+Synth Lead;Arp Angeles;121;2;88;0
+Synth Lead;Brian Sync;121;5;84;0
+Synth Lead;Arp Twins;121;6;84;0
+Synth Lead;LoFi Ethnic;121;7;84;0
+Synth Lead;Caribbean;121;2;96;0
+Synth Lead;Sine Wave;121;6;80;0
+Synth Lead;Analog Lead;121;7;80;0
+Synth Lead;Gliding Square;121;9;80;0
+Synth Lead;Sine Switch;121;10;80;0
+Synth Lead;Cycle Seq. 1;121;8;96;0
+Synth Lead;Cycle Seq. 2;121;9;96;0
+Synth Lead;2VCO Planet Lead;121;13;80;0
+Synth Lead;Motion Raver;121;1;101;0
+Ethnic;Mandolin Key Off;121;10;25;0
+Ethnic;War Pipes;121;1;109;0
+Ethnic;Sitar Sitar;121;7;104;0
+Ethnic;Hit in India;121;5;55;0
+Ethnic;Tambra;121;6;104;0
+Ethnic;Indian Stars;121;3;104;0
+Ethnic;Bali Gamelan;121;2;112;0
+Ethnic;Ukulele Gtr;121;26;24;0
+Bass;Acous. Bass Pro2;121;4;32;0
+Bass;Acous. Bass RX;121;7;32;0
+Bass;Acoustic Bass 2;121;8;32;0
+Bass;Real Ac. Bass 2;121;12;32;0
+Bass;Ac. Bass Buzz;121;1;32;0
+Bass;Finger E.Bass 3;121;2;33;0
+Bass;Finger E.Bass 4;121;3;33;0
+Bass;Finger E.Bass 5;121;6;33;0
+Bass;Bright Finger B.;121;9;33;0
+Bass;FingerE.Bass1 RX;121;10;33;0
+Bass;Finger Slap;121;12;33;0
+Bass;FingerE.Bass2 RX;121;13;33;0
+Bass;Finger E.Bass 6;121;15;33;0
+Bass;Dark E.Bass 1;121;20;33;0
+Bass;FingerE.Bass3 RX;121;21;33;0
+Bass;Dark E.Bass DNC;121;22;33;0
+Bass;Picked E. Bass 2;121;1;34;0
+Bass;Bass Mute;121;5;34;0
+Bass;Picked E. Bass 4;121;7;34;0
+Bass;Picked E. Bass 5;121;8;34;0
+Bass;Picked E.Bass RX;121;10;34;0
+Bass;Picked E. Bass 3;121;11;34;0
+Bass;Fretless Bass 2;121;2;35;0
+Bass;Dark R&B Bass2;121;5;35;0
+Bass;Slap Bass 1;121;6;36;0
+Bass;Slap Bass 2;121;6;37;0
+Bass;Slap Bass 3;121;7;37;0
+Bass;DynaSlapBass RX;121;3;37;0
+Bass;Super Bass 2;121;1;36;0
+Bass;FunkSlapBass RX;121;3;36;0
+Bass;The Other Slap;121;5;37;0
+Bass;SlapFingerBassRX;121;4;36;0
+Bass;SlapPickedBassRX;121;5;36;0
+Bass;Chorus Slap Bass;121;4;37;0
+Bass;DarkWoody A.Bass;121;5;32;0
+Bass;More Mid Bass;121;11;33;0
+Bass;Woofer Pusher 2;121;6;35;0
+Bass;Dark R&B Bass1;121;4;35;0
+Bass;Dyna Bass;121;2;37;0
+Bass;Ticktacing Bass;121;9;34;0
+Bass;Fretless Bass 3;121;7;35;0
+Bass;Stick Bass;121;5;33;0
+Bass;Auto Pilot 2;121;13;39;0
+Bass;Phunk Synth Bass;121;14;39;0
+Bass;Digi Bass 3;121;10;38;0
+Bass;Dr. Octave;121;16;38;0
+Bass;Monofilter Bass;121;11;39;0
+Bass;Autofilter Bass;121;10;39;0
+Bass;Hybrid Bass;121;15;38;0
+Bass;Synth Bass 80ish;121;9;39;0
+Bass;Synth Bass 2;121;15;39;0
+Bass;Reso Bass;121;12;39;0
+Bass;Drive Bass;121;17;38;0
+Bass;Nasty Bass;121;6;39;0
+Bass;Bass Square;121;7;38;0
+Bass;Square Bass;121;7;87;0
+Bass;Phat Bass;121;7;39;0
+Bass;Blind As A Bat;121;12;38;0
+Bass;Poinker Bass;121;8;39;0
+XG/Piano;AcousticPiano GM;121;0;0;0
+XG/Piano;Ac. Piano Wide;121;1;0;0
+XG/Piano;Ac. Piano Dark;121;2;0;0
+XG/Piano;Bright Piano GM;121;0;1;0
+XG/Piano;Bright PianoWide;121;1;1;0
+XG/Piano;E.Grand Piano GM;121;0;2;0
+XG/Piano;E. Grand Wide;121;1;2;0
+XG/Piano;Honky-Tonk GM;121;0;3;0
+XG/Piano;Honky Wide;121;1;3;0
+XG/Piano;E. Piano 1 GM;121;0;4;0
+XG/Piano;Detuned EP 1;121;1;4;0
+XG/Piano;EP 1 Veloc. Mix;121;2;4;0
+XG/Piano;60’s E. Piano;121;3;4;0
+XG/Piano;E. Piano 2 GM;121;0;5;0
+XG/Piano;Detuned EP 2;121;1;5;0
+XG/Piano;EP 2 Veloc. Mix;121;2;5;0
+XG/Piano;EP Legend;121;3;5;0
+XG/Piano;EP Phase;121;4;5;0
+XG/Piano;Harpsichord GM;121;0;6;0
+XG/Piano;Harpsi OctaveMix;121;1;6;0
+XG/Piano;Harpsi Wide;121;2;6;0
+XG/Piano;Harpsi Key Off;121;3;6;0
+XG/Piano;Clav GM;121;0;7;0
+XG/Piano;Pulse Clav;121;1;7;0
+XG/Piano;AcousticPiano XG;0;0;0;0
+XG/Piano;AcousticPiano KP;0;1;0;0
+XG/Piano;Mellow Gr. Piano;0;18;0;0
+XG/Piano;Piano Strings;0;40;0;0
+XG/Piano;Piano Dream;0;41;0;0
+XG/Piano;Bright Piano XG;0;0;1;0
+XG/Piano;Bright Piano KP;0;1;1;0
+XG/Piano;E.Grand Piano XG;0;0;2;0
+XG/Piano;E.Grand Piano KP;0;1;2;0
+XG/Piano;E. Grand Detuned;0;32;2;0
+XG/Piano;Layered E.Grand1;0;40;2;0
+XG/Piano;Layered E.Grand2;0;41;2;0
+XG/Piano;Honky-Tonk XG;0;0;3;0
+XG/Piano;Honky-Tonk KP;0;1;3;0
+XG/Piano;E. Piano 1 XG;0;0;4;0
+XG/Piano;E. Piano 1 KP;0;1;4;0
+XG/Piano;Mellow EP1;0;18;4;0
+XG/Piano;Chorus EP 1;0;32;4;0
+XG/Piano;Hard El. Piano;0;40;4;0
+XG/Piano;Vel. X-Fade EP 1;0;45;4;0
+XG/Piano;60’s El. Piano 1;0;64;4;0
+XG/Piano;E. Piano 2 XG;0;0;5;0
+XG/Piano;E. Piano 2 KP;0;1;5;0
+XG/Piano;Chorus EP 2;0;32;5;0
+XG/Piano;FM EP Hard;0;33;5;0
+XG/Piano;FM Legend EP;0;34;5;0
+XG/Piano;FM Phase EP;0;40;5;0
+XG/Piano;Dx & Analog;0;41;5;0
+XG/Piano;FM Koto EP;0;42;5;0
+XG/Piano;Vel. X-Fade EP 2;0;45;5;0
+XG/Piano;Harpsichord XG;0;0;6;0
+XG/Piano;Harpsichord KP;0;1;6;0
+XG/Piano;Harpsichord HP;0;25;6;0
+XG/Piano;Harpsi Octave;0;35;6;0
+XG/Piano;Clav XG;0;0;7;0
+XG/Piano;Clav KP;0;1;7;0
+XG/Piano;Clav. Wah Dyn.;0;27;7;0
+XG/Piano;Pulse Clav X;0;64;7;0
+XG/Piano;Pierce Clav;0;65;7;0
+XG/Chrom. Perc.;Celesta GM;121;0;8;0
+XG/Chrom. Perc.;Glockenspiel GM;121;0;9;0
+XG/Chrom. Perc.;Music Box GM;121;0;10;0
+XG/Chrom. Perc.;Vibraphone GM;121;0;11;0
+XG/Chrom. Perc.;Vibraphone Wide;121;1;11;0
+XG/Chrom. Perc.;Marimba GM;121;0;12;0
+XG/Chrom. Perc.;Marimba Wide;121;1;12;0
+XG/Chrom. Perc.;Xylophone GM;121;0;13;0
+XG/Chrom. Perc.;Tubular Bell GM;121;0;14;0
+XG/Chrom. Perc.;Church Bell;121;1;14;0
+XG/Chrom. Perc.;Carillon;121;2;14;0
+XG/Chrom. Perc.;Dulcimer GM;121;0;15;0
+XG/Chrom. Perc.;Celesta XG;0;0;8;0
+XG/Chrom. Perc.;Glockenspiel XG;0;0;9;0
+XG/Chrom. Perc.;Music Box XG;0;0;10;0
+XG/Chrom. Perc.;Orgel Bell;0;64;10;0
+XG/Chrom. Perc.;Vibraphone XG;0;0;11;0
+XG/Chrom. Perc.;Vibraphone KP;0;1;11;0
+XG/Chrom. Perc.;Hard Vibraphone;0;45;11;0
+XG/Chrom. Perc.;Marimba XG;0;0;12;0
+XG/Chrom. Perc.;Marimba KP;0;1;12;0
+XG/Chrom. Perc.;Sin Marimba;0;64;12;0
+XG/Chrom. Perc.;Balimba;0;97;12;0
+XG/Chrom. Perc.;Log Drum X;0;98;12;0
+XG/Chrom. Perc.;Xylophone XG;0;0;13;0
+XG/Chrom. Perc.;Tubular Bell XG;0;0;14;0
+XG/Chrom. Perc.;Church Bells;0;96;14;0
+XG/Chrom. Perc.;Carillonx;0;97;14;0
+XG/Chrom. Perc.;Dulcimer XG;0;0;15;0
+XG/Chrom. Perc.;Dulcimer Octave;0;35;15;0
+XG/Chrom. Perc.;Cimbalom;0;96;15;0
+XG/Chrom. Perc.;Santur 2;0;97;15;0
+XG/Organ;Drawbar Org GM;121;0;16;0
+XG/Organ;Det. Drawbar Org;121;1;16;0
+XG/Organ;It. 60’s Organ;121;2;16;0
+XG/Organ;Drawbar Org. 2;121;3;16;0
+XG/Organ;Perc.Organ GM;121;0;17;0
+XG/Organ;Det. Perc. Organ;121;1;17;0
+XG/Organ;Percussive Org 2;121;2;17;0
+XG/Organ;Rock Organ GM;121;0;18;0
+XG/Organ;Church Organ GM;121;0;19;0
+XG/Organ;Church Oct. Mix;121;1;19;0
+XG/Organ;Detuned Church;121;2;19;0
+XG/Organ;Reed Organ GM;121;0;20;0
+XG/Organ;Puff Organ;121;1;20;0
+XG/Organ;Accordion GM;121;0;21;0
+XG/Organ;Accordion 2;121;1;21;0
+XG/Organ;Harmonica GM;121;0;22;0
+XG/Organ;Tango Accord.GM;121;0;23;0
+XG/Organ;Drawbar Org XG;0;0;16;0
+XG/Organ;Detuned Drawbar;0;32;16;0
+XG/Organ;60’s Draw.Org. 1;0;33;16;0
+XG/Organ;60’s Organ X;0;34;16;0
+XG/Organ;70’s DB Org. 1;0;35;16;0
+XG/Organ;Drawbar Org. 3;0;36;16;0
+XG/Organ;Drawbar 5th;0;37;16;0
+XG/Organ;Even Bar Org.;0;38;16;0
+XG/Organ;Organ 16+2’2/3;0;40;16;0
+XG/Organ;Organ Bass Dance;0;64;16;0
+XG/Organ;70’s DB Org. 2;0;65;16;0
+XG/Organ;Cheezy Organ;0;66;16;0
+XG/Organ;Drawbar Org Perc;0;67;16;0
+XG/Organ;Perc.Organ XG;0;0;17;0
+XG/Organ;70’s Perc. Organ;0;24;17;0
+XG/Organ;ChorusPerc.Organ;0;32;17;0
+XG/Organ;Lite Organ;0;33;17;0
+XG/Organ;Percussive Org X;0;37;17;0
+XG/Organ;Rock Organ XG;0;0;18;0
+XG/Organ;Rotary Organ V.;0;64;18;0
+XG/Organ;Slow Rotary;0;65;18;0
+XG/Organ;Fast Rotary;0;66;18;0
+XG/Organ;Church Organ XG;0;0;19;0
+XG/Organ;Church Organ 3;0;32;19;0
+XG/Organ;Church Organ 2;0;35;19;0
+XG/Organ;Notre Dame;0;40;19;0
+XG/Organ;Organ Flute;0;64;19;0
+XG/Organ;Trem. Org. Flute;0;65;19;0
+XG/Organ;Reed Organ XG;0;0;20;0
+XG/Organ;Puff Organx;0;40;20;0
+XG/Organ;Accordion XG;0;0;21;0
+XG/Organ;Accord. It.;0;32;21;0
+XG/Organ;Harmonica XG;0;0;22;0
+XG/Organ;Soft Harmonica;0;32;22;0
+XG/Organ;Tango Accord.XG;0;0;23;0
+XG/Organ;TangoAccordion 2;0;64;23;0
+XG/Guitar;Nylon Guitar GM;121;0;24;0
+XG/Guitar;Ukulele;121;1;24;0
+XG/Guitar;Nylon Key Off;121;2;24;0
+XG/Guitar;Nylon Guitar 2;121;3;24;0
+XG/Guitar;Steel Guitar GM;121;0;25;0
+XG/Guitar;12 Strings Gtr;121;1;25;0
+XG/Guitar;Mandolin;121;2;25;0
+XG/Guitar;Steel Gtr & Body;121;3;25;0
+XG/Guitar;Jazz Guitar GM;121;0;26;0
+XG/Guitar;Pedal Steel Gtr;121;1;26;0
+XG/Guitar;Clean Guitar GM;121;0;27;0
+XG/Guitar;Det.Clean El.Gtr;121;1;27;0
+XG/Guitar;Mid Tone Gtr;121;2;27;0
+XG/Guitar;Muted Guitar GM;121;0;28;0
+XG/Guitar;Funky Cut El.Gtr;121;1;28;0
+XG/Guitar;Mute Vel. El.Gtr;121;2;28;0
+XG/Guitar;Jazz Man;121;3;28;0
+XG/Guitar;Overdrive Gtr GM;121;0;29;0
+XG/Guitar;Guitar Pinch;121;1;29;0
+XG/Guitar;DistortionGtr GM;121;0;30;0
+XG/Guitar;Feedback DistGtr;121;1;30;0
+XG/Guitar;Dist. Rhythm Gtr;121;2;30;0
+XG/Guitar;Gtr Harmonic GM;121;0;31;0
+XG/Guitar;Guitar Feedback;121;1;31;0
+XG/Guitar;Nylon Guitar XG;0;0;24;0
+XG/Guitar;Nylon Guitar 2X;0;16;24;0
+XG/Guitar;Nylon Guitar 3X;0;25;24;0
+XG/Guitar;Nylon & Harm. V.;0;43;24;0
+XG/Guitar;Ukulele X;0;96;24;0
+XG/Guitar;Steel Guitar XG;0;0;25;0
+XG/Guitar;Steel Guitar X;0;16;25;0
+XG/Guitar;12 Strings Gtr X;0;35;25;0
+XG/Guitar;Nylon plus Steel;0;40;25;0
+XG/Guitar;SteelGtrWithBody;0;41;25;0
+XG/Guitar;Mandolin X;0;96;25;0
+XG/Guitar;Jazz Guitar XG;0;0;26;0
+XG/Guitar;Mellow Guitar;0;18;26;0
+XG/Guitar;Jazz Man Amp;0;32;26;0
+XG/Guitar;Clean Guitar XG;0;0;27;0
+XG/Guitar;Chorus El.Gtr;0;32;27;0
+XG/Guitar;Muted Guitar XG;0;0;28;0
+XG/Guitar;Funk Cut Guitar;0;40;28;0
+XG/Guitar;Muted Steel Gtr;0;41;28;0
+XG/Guitar;Funk Guitar 2;0;43;28;0
+XG/Guitar;Jazz Boy;0;45;28;0
+XG/Guitar;Overdrive Gtr XG;0;0;29;0
+XG/Guitar;Guitar Nip;0;43;29;0
+XG/Guitar;DistortionGtr XG;0;0;30;0
+XG/Guitar;Feedback DistGt1;0;40;30;0
+XG/Guitar;Feedback DistGt2;0;41;30;0
+XG/Guitar;Gtr Harmonic XG;0;0;31;0
+XG/Guitar;Gtr Feedback;0;65;31;0
+XG/Guitar;Gtr Harmonic;0;66;31;0
+XG/Bass;Acoustic Bass GM;121;0;32;0
+XG/Bass;Finger Bass GM;121;0;33;0
+XG/Bass;Finger Slap Bass;121;1;33;0
+XG/Bass;Picked E.Bass GM;121;0;34;0
+XG/Bass;Fretless Bass GM;121;0;35;0
+XG/Bass;Slap Bass 1 GM;121;0;36;0
+XG/Bass;Slap Bass 2 GM;121;0;37;0
+XG/Bass;Synth Bass 1 GM;121;0;38;0
+XG/Bass;Synth Bass Warm;121;1;38;0
+XG/Bass;Synth Bass Reso;121;2;38;0
+XG/Bass;Clavi Bass;121;3;38;0
+XG/Bass;Hammer;121;4;38;0
+XG/Bass;Synth Bass 2 GM;121;0;39;0
+XG/Bass;SynthBass Attack;121;1;39;0
+XG/Bass;SynthBass Rubber;121;2;39;0
+XG/Bass;Attack Pulse;121;3;39;0
+XG/Bass;Acoustic Bass XG;0;0;32;0
+XG/Bass;Jazz Rhythm;0;40;32;0
+XG/Bass;Ac. Bass V.;0;45;32;0
+XG/Bass;Finger Bass XG;0;0;33;0
+XG/Bass;Finger Dark;0;18;33;0
+XG/Bass;Flange Bass;0;27;33;0
+XG/Bass;FngBass&DstGuit.;0;40;33;0
+XG/Bass;FingerSlapBass V;0;43;33;0
+XG/Bass;Finger Bass X;0;45;33;0
+XG/Bass;Modulated Bass;0;65;33;0
+XG/Bass;Picked E.Bass XG;0;0;34;0
+XG/Bass;Muted Pick Bass;0;28;34;0
+XG/Bass;Fretless Bass XG;0;0;35;0
+XG/Bass;Fretless Bass B;0;32;35;0
+XG/Bass;Fretless Det.;0;33;35;0
+XG/Bass;Fretless Soft;0;34;35;0
+XG/Bass;Synth Fretless;0;96;35;0
+XG/Bass;Smooth Fretless;0;97;35;0
+XG/Bass;Slap Bass 1 XG;0;0;36;0
+XG/Bass;Resonant Slap;0;27;36;0
+XG/Bass;Punch Thumb Bass;0;32;36;0
+XG/Bass;Slap Bass 2 XG;0;0;37;0
+XG/Bass;Velo. Sw. Slap;0;43;37;0
+XG/Bass;Synth Bass 1 XG;0;0;38;0
+XG/Bass;Syn. Bass Dark;0;18;38;0
+XG/Bass;Fast Reso. Bass;0;20;38;0
+XG/Bass;Acid Bass;0;24;38;0
+XG/Bass;Clav. Bass;0;35;38;0
+XG/Bass;Techno Bass;0;40;38;0
+XG/Bass;Orbiter Bass;0;64;38;0
+XG/Bass;Xquare Bass;0;65;38;0
+XG/Bass;Rubber Bass;0;66;38;0
+XG/Bass;Hammer Bass;0;96;38;0
+XG/Bass;Synth Bass 2 XG;0;0;39;0
+XG/Bass;Mellow Syn Bass;0;6;39;0
+XG/Bass;Sequenced Bass;0;12;39;0
+XG/Bass;Click Synth Bass;0;18;39;0
+XG/Bass;Synth Bass Dark;0;19;39;0
+XG/Bass;Smooth Syn. Bass;0;32;39;0
+XG/Bass;Modular Syn Bass;0;40;39;0
+XG/Bass;DX Bass;0;41;39;0
+XG/Bass;X Wire Bass;0;64;39;0
+XG/Strings;Violin GM;121;0;40;0
+XG/Strings;Slow Att. Violin;121;1;40;0
+XG/Strings;Viola GM;121;0;41;0
+XG/Strings;Cello GM;121;0;42;0
+XG/Strings;Contrabass GM;121;0;43;0
+XG/Strings;Tremolo Str. GM;121;0;44;0
+XG/Strings;Pizzicato Str.GM;121;0;45;0
+XG/Strings;Harp GM;121;0;46;0
+XG/Strings;Yang Chin;121;1;46;0
+XG/Strings;Timpani GM;121;0;47;0
+XG/Strings;Violin XG;0;0;40;0
+XG/Strings;Slow Atk Violin;0;8;40;0
+XG/Strings;Viola XG;0;0;41;0
+XG/Strings;Cello XG;0;0;42;0
+XG/Strings;Contrabass XG;0;0;43;0
+XG/Strings;Tremolo Str. XG;0;0;44;0
+XG/Strings;Slw Tremolo Str.;0;8;44;0
+XG/Strings;Suspense Strings;0;40;44;0
+XG/Strings;Pizzicato Str.XG;0;0;45;0
+XG/Strings;Harp XG;0;0;46;0
+XG/Strings;Yang Chin X;0;40;46;0
+XG/Strings;Timpani XG;0;0;47;0
+XG/Ensemble;Strings Ens.1 GM;121;0;48;0
+XG/Ensemble;Strings & Brass;121;1;48;0
+XG/Ensemble;60’s Strings;121;2;48;0
+XG/Ensemble;Strings Ens.2 GM;121;0;49;0
+XG/Ensemble;Synth Strings1GM;121;0;50;0
+XG/Ensemble;Synth Strings 3;121;1;50;0
+XG/Ensemble;Synth Strings2GM;121;0;51;0
+XG/Ensemble;Choir Aahs GM;121;0;52;0
+XG/Ensemble;Choir Aahs 2;121;1;52;0
+XG/Ensemble;Voice Oohs GM;121;0;53;0
+XG/Ensemble;Humming;121;1;53;0
+XG/Ensemble;Synth Voice GM;121;0;54;0
+XG/Ensemble;Analog Voice;121;1;54;0
+XG/Ensemble;Orchestra Hit GM;121;0;55;0
+XG/Ensemble;Bass Hit Plus;121;1;55;0
+XG/Ensemble;6th Hit;121;2;55;0
+XG/Ensemble;Euro Hit;121;3;55;0
+XG/Ensemble;Strings Ens.1 XG;0;0;48;0
+XG/Ensemble;Stereo Stringx;0;3;48;0
+XG/Ensemble;Slw Atk Strings;0;8;48;0
+XG/Ensemble;Arco Stringx;0;24;48;0
+XG/Ensemble;60’s Strings X;0;35;48;0
+XG/Ensemble;Orchestra;0;40;48;0
+XG/Ensemble;Orchestra 2;0;41;48;0
+XG/Ensemble;TremoloOrchestra;0;42;48;0
+XG/Ensemble;Velocity Strings;0;45;48;0
+XG/Ensemble;Strings Ens.2 XG;0;0;49;0
+XG/Ensemble;StereoSlwStrings;0;3;49;0
+XG/Ensemble;SlwLegatoStrings;0;8;49;0
+XG/Ensemble;Warm Strings;0;40;49;0
+XG/Ensemble;Kingdom;0;41;49;0
+XG/Ensemble;70’s Strings;0;64;49;0
+XG/Ensemble;Strings 3;0;65;49;0
+XG/Ensemble;Synth Strings1XG;0;0;50;0
+XG/Ensemble;Reso Strings;0;27;50;0
+XG/Ensemble;Synth Strings 4;0;64;50;0
+XG/Ensemble;Synth Strings 5;0;65;50;0
+XG/Ensemble;Synth Strings2XG;0;0;51;0
+XG/Ensemble;Choir Aahs XG;0;0;52;0
+XG/Ensemble;Stereo Choir;0;3;52;0
+XG/Ensemble;Choir Aahs 3;0;16;52;0
+XG/Ensemble;Mellow Choir;0;32;52;0
+XG/Ensemble;Choir Strings;0;40;52;0
+XG/Ensemble;Voice Oohs XG;0;0;53;0
+XG/Ensemble;Synth Voice XG;0;0;54;0
+XG/Ensemble;Synth Voix;0;40;54;0
+XG/Ensemble;Choral;0;41;54;0
+XG/Ensemble;Analog Voix;0;64;54;0
+XG/Ensemble;Orchestra Hit XG;0;0;55;0
+XG/Ensemble;Orchestra Hitx;0;35;55;0
+XG/Ensemble;Impact;0;64;55;0
+XG/Brass;Trumpet GM;121;0;56;0
+XG/Brass;Dark Trumpet;121;1;56;0
+XG/Brass;Trombone GM;121;0;57;0
+XG/Brass;Trombone 2;121;1;57;0
+XG/Brass;Bright Trombone;121;2;57;0
+XG/Brass;Tuba GM;121;0;58;0
+XG/Brass;Muted Trumpet GM;121;0;59;0
+XG/Brass;Muted Trumpet 2;121;1;59;0
+XG/Brass;French Horn GM;121;0;60;0
+XG/Brass;FrenchHorn Warm;121;1;60;0
+XG/Brass;Brass Section GM;121;0;61;0
+XG/Brass;Brass Section 2;121;1;61;0
+XG/Brass;Synth Brass 1 GM;121;0;62;0
+XG/Brass;Synth Brass 3;121;1;62;0
+XG/Brass;Analog Brass 1;121;2;62;0
+XG/Brass;Jump Brass;121;3;62;0
+XG/Brass;Synth Brass 2 GM;121;0;63;0
+XG/Brass;Synth Brass 4;121;1;63;0
+XG/Brass;Analog Brass 2;121;2;63;0
+XG/Brass;Trumpet XG;0;0;56;0
+XG/Brass;Trumpet 2;0;16;56;0
+XG/Brass;Brite Trumpet;0;17;56;0
+XG/Brass;Trombone XG;0;0;57;0
+XG/Brass;Warm Trombone;0;18;57;0
+XG/Brass;Tuba XG;0;0;58;0
+XG/Brass;Tuba 2;0;16;58;0
+XG/Brass;Muted Trumpet XG;0;0;59;0
+XG/Brass;French Horn XG;0;0;60;0
+XG/Brass;French Horn Solo;0;6;60;0
+XG/Brass;Warm French Horn;0;32;60;0
+XG/Brass;Horn Orchestra;0;37;60;0
+XG/Brass;Brass Section XG;0;0;61;0
+XG/Brass;Tpt&Tbn Section;0;35;61;0
+XG/Brass;Brass Section 3;0;40;61;0
+XG/Brass;Hit Brass;0;41;61;0
+XG/Brass;Mellow Brass;0;42;61;0
+XG/Brass;Synth Brass 1 XG;0;0;62;0
+XG/Brass;Quack Brass;0;12;62;0
+XG/Brass;Res. Synth Brass;0;20;62;0
+XG/Brass;Poly Brass;0;24;62;0
+XG/Brass;Synth Brass 4 X;0;27;62;0
+XG/Brass;Jump Brass X;0;32;62;0
+XG/Brass;AnaVel Brass 1;0;45;62;0
+XG/Brass;AnaLog Brass 1;0;64;62;0
+XG/Brass;Synth Brass 2 XG;0;0;63;0
+XG/Brass;Soft Brass;0;18;63;0
+XG/Brass;Synth Brass X;0;40;63;0
+XG/Brass;Choir Brass;0;41;63;0
+XG/Brass;AnaVel Brass 2;0;45;63;0
+XG/Brass;AnaLog Brass 2;0;64;63;0
+XG/reed;Soprano Sax GM;121;0;64;0
+XG/reed;Alto Sax GM;121;0;65;0
+XG/reed;Tenor Sax GM;121;0;66;0
+XG/reed;Baritone Sax GM;121;0;67;0
+XG/reed;Oboe GM;121;0;68;0
+XG/reed;English Horn GM;121;0;69;0
+XG/reed;Bassoon GM;121;0;70;0
+XG/reed;Clarinet GM;121;0;71;0
+XG/reed;Soprano Sax XG;0;0;64;0
+XG/reed;Alto Sax XG;0;0;65;0
+XG/reed;Sax Section;0;40;65;0
+XG/reed;HyperAltoSax;0;43;65;0
+XG/reed;Tenor Sax XG;0;0;66;0
+XG/reed;BreathyTenorSax;0;40;66;0
+XG/reed;Soft Tenor Sax;0;41;66;0
+XG/reed;Tenor Sax 2;0;64;66;0
+XG/reed;Baritone Sax XG;0;0;67;0
+XG/reed;Oboe XG;0;0;68;0
+XG/reed;English Horn XG;0;0;69;0
+XG/reed;Bassoon XG;0;0;70;0
+XG/reed;Clarinet XG;0;0;71;0
+XG/Pipe;Piccolo GM;121;0;72;0
+XG/Pipe;Flute GM;121;0;73;0
+XG/Pipe;Recorder GM;121;0;74;0
+XG/Pipe;Pan Flute GM;121;0;75;0
+XG/Pipe;Blown Bottle GM;121;0;76;0
+XG/Pipe;Shakuhachi GM;121;0;77;0
+XG/Pipe;Whistle GM;121;0;78;0
+XG/Pipe;Ocarina GM;121;0;79;0
+XG/Pipe;Piccolo XG;0;0;72;0
+XG/Pipe;Flute XG;0;0;73;0
+XG/Pipe;Recorder XG;0;0;74;0
+XG/Pipe;Pan Flute XG;0;0;75;0
+XG/Pipe;Blown Bottle XG;0;0;76;0
+XG/Pipe;Shakuhachi XG;0;0;77;0
+XG/Pipe;Whistle XG;0;0;78;0
+XG/Pipe;Ocarina XG;0;0;79;0
+XG/Syn Lead Syn Pad;Lead Square GM;121;0;80;0
+XG/Syn Lead Syn Pad;Lead Square 2;121;1;80;0
+XG/Syn Lead Syn Pad;Lead Sine;121;2;80;0
+XG/Syn Lead Syn Pad;Lead Saw GM;121;0;81;0
+XG/Syn Lead Syn Pad;Lead Saw 2;121;1;81;0
+XG/Syn Lead Syn Pad;Lead Saw & Pulse;121;2;81;0
+XG/Syn Lead Syn Pad;Lead Double Saw;121;3;81;0
+XG/Syn Lead Syn Pad;Lead Seq. Analog;121;4;81;0
+XG/Syn Lead Syn Pad;Calliope GM;121;0;82;0
+XG/Syn Lead Syn Pad;Chiff GM;121;0;83;0
+XG/Syn Lead Syn Pad;Charang GM;121;0;84;0
+XG/Syn Lead Syn Pad;Wire Lead;121;1;84;0
+XG/Syn Lead Syn Pad;Voice Lead GM;121;0;85;0
+XG/Syn Lead Syn Pad;Fifths Lead GM;121;0;86;0
+XG/Syn Lead Syn Pad;Bass & Lead GM;121;0;87;0
+XG/Syn Lead Syn Pad;Lead Soft Wrl;121;1;87;0
+XG/Syn Lead Syn Pad;New Age Pad GM;121;0;88;0
+XG/Syn Lead Syn Pad;Warm Pad GM;121;0;89;0
+XG/Syn Lead Syn Pad;Sine Pad;121;1;89;0
+XG/Syn Lead Syn Pad;Polysynth GM;121;0;90;0
+XG/Syn Lead Syn Pad;Choir Pad GM;121;0;91;0
+XG/Syn Lead Syn Pad;Itopia Pad;121;1;91;0
+XG/Syn Lead Syn Pad;Bowed Glass GM;121;0;92;0
+XG/Syn Lead Syn Pad;Metallic Pad GM;121;0;93;0
+XG/Syn Lead Syn Pad;Halo Pad GM;121;0;94;0
+XG/Syn Lead Syn Pad;Sweep Pad GM;121;0;95;0
+XG/Syn Lead Syn Pad;Lead Square XG;0;0;80;0
+XG/Syn Lead Syn Pad;Square Lead;0;6;80;0
+XG/Syn Lead Syn Pad;LM Square;0;8;80;0
+XG/Syn Lead Syn Pad;Hollow;0;18;80;0
+XG/Syn Lead Syn Pad;Shroud;0;19;80;0
+XG/Syn Lead Syn Pad;Mellow;0;64;80;0
+XG/Syn Lead Syn Pad;Solo Sine;0;65;80;0
+XG/Syn Lead Syn Pad;Sine Lead;0;66;80;0
+XG/Syn Lead Syn Pad;Lead Saw XG;0;0;81;0
+XG/Syn Lead Syn Pad;Sawtooth Lead;0;6;81;0
+XG/Syn Lead Syn Pad;Thick Sawtooth;0;8;81;0
+XG/Syn Lead Syn Pad;Dynamic Sawtooth;0;18;81;0
+XG/Syn Lead Syn Pad;Digital Saw;0;19;81;0
+XG/Syn Lead Syn Pad;Big Lead;0;20;81;0
+XG/Syn Lead Syn Pad;Heavy Synth;0;24;81;0
+XG/Syn Lead Syn Pad;Wasp Synth;0;25;81;0
+XG/Syn Lead Syn Pad;Pulse Saw;0;40;81;0
+XG/Syn Lead Syn Pad;Dr. Lead;0;41;81;0
+XG/Syn Lead Syn Pad;Velocity Lead;0;45;81;0
+XG/Syn Lead Syn Pad;Sequenced Analog;0;96;81;0
+XG/Syn Lead Syn Pad;Calliope XG;0;0;82;0
+XG/Syn Lead Syn Pad;Pure Lead;0;65;82;0
+XG/Syn Lead Syn Pad;Chiff XG;0;0;83;0
+XG/Syn Lead Syn Pad;Rubby;0;64;83;0
+XG/Syn Lead Syn Pad;Charang XG;0;0;84;0
+XG/Syn Lead Syn Pad;Distorted Lead;0;64;84;0
+XG/Syn Lead Syn Pad;Wire Lead X;0;65;84;0
+XG/Syn Lead Syn Pad;Voice Lead XG;0;0;85;0
+XG/Syn Lead Syn Pad;Synth Aahs;0;24;85;0
+XG/Syn Lead Syn Pad;Vox Lead;0;64;85;0
+XG/Syn Lead Syn Pad;Fifths Lead XG;0;0;86;0
+XG/Syn Lead Syn Pad;Big Five;0;35;86;0
+XG/Syn Lead Syn Pad;Bass & Lead XG;0;0;87;0
+XG/Syn Lead Syn Pad;Big & Low;0;16;87;0
+XG/Syn Lead Syn Pad;Fat & Perky;0;64;87;0
+XG/Syn Lead Syn Pad;Soft Whirl;0;65;87;0
+XG/Syn Lead Syn Pad;New Age Pad XG;0;0;88;0
+XG/Syn Lead Syn Pad;Fantasy;0;64;88;0
+XG/Syn Lead Syn Pad;Warm Pad XG;0;0;89;0
+XG/Syn Lead Syn Pad;Thick Pad;0;16;89;0
+XG/Syn Lead Syn Pad;Soft Pad;0;17;89;0
+XG/Syn Lead Syn Pad;Sine Pad X;0;18;89;0
+XG/Syn Lead Syn Pad;Horn Pad;0;64;89;0
+XG/Syn Lead Syn Pad;Rotary Strings;0;65;89;0
+XG/Syn Lead Syn Pad;Polysynth XG;0;0;90;0
+XG/Syn Lead Syn Pad;Poly Pad 800;0;64;90;0
+XG/Syn Lead Syn Pad;Click Pad;0;65;90;0
+XG/Syn Lead Syn Pad;Analog Pad;0;66;90;0
+XG/Syn Lead Syn Pad;Square Pad X;0;67;90;0
+XG/Syn Lead Syn Pad;Choir Pad XG;0;0;91;0
+XG/Syn Lead Syn Pad;Heaven Mod;0;64;91;0
+XG/Syn Lead Syn Pad;Itopia;0;66;91;0
+XG/Syn Lead Syn Pad;C.C. Pad;0;67;91;0
+XG/Syn Lead Syn Pad;Bowed Glass XG;0;0;92;0
+XG/Syn Lead Syn Pad;Glacier;0;64;92;0
+XG/Syn Lead Syn Pad;Metallic Pad XG;0;0;93;0
+XG/Syn Lead Syn Pad;Tine Pad;0;64;93;0
+XG/Syn Lead Syn Pad;Pan Pad;0;65;93;0
+XG/Syn Lead Syn Pad;Halo Pad XG;0;0;94;0
+XG/Syn Lead Syn Pad;Sweep Pad XG;0;0;95;0
+XG/Syn Lead Syn Pad;Shwimmer;0;20;95;0
+XG/Syn Lead Syn Pad;Converge;0;27;95;0
+XG/Syn Lead Syn Pad;Polar Pad;0;64;95;0
+XG/Syn Lead Syn Pad;Celestial;0;66;95;0
+XG/Synth SFX;Ice Rain GM;121;0;96;0
+XG/Synth SFX;Soundtrack GM;121;0;97;0
+XG/Synth SFX;Crystal GM;121;0;98;0
+XG/Synth SFX;Synth Mallet;121;1;98;0
+XG/Synth SFX;Atmosphere GM;121;0;99;0
+XG/Synth SFX;Brightness GM;121;0;100;0
+XG/Synth SFX;Goblins GM;121;0;101;0
+XG/Synth SFX;Echo Drops GM;121;0;102;0
+XG/Synth SFX;Echo Bell;121;1;102;0
+XG/Synth SFX;Echo Pan;121;2;102;0
+XG/Synth SFX;Star Theme GM;121;0;103;0
+XG/Synth SFX;Ice Rain XG;0;0;96;0
+XG/Synth SFX;Clav. Pad;0;45;96;0
+XG/Synth SFX;Harmo. Rain;0;64;96;0
+XG/Synth SFX;African Wind;0;65;96;0
+XG/Synth SFX;Carib;0;66;96;0
+XG/Synth SFX;Soundtrack XG;0;0;97;0
+XG/Synth SFX;Prologue;0;27;97;0
+XG/Synth SFX;Ancestral Clouds;0;64;97;0
+XG/Synth SFX;Crystal XG;0;0;98;0
+XG/Synth SFX;Synth Drum Comp.;0;12;98;0
+XG/Synth SFX;Popcorn;0;14;98;0
+XG/Synth SFX;Tiny Bells;0;18;98;0
+XG/Synth SFX;Round Glocken.;0;35;98;0
+XG/Synth SFX;Glocken. Chimes;0;40;98;0
+XG/Synth SFX;Clear Bells;0;41;98;0
+XG/Synth SFX;Chorus Bells;0;42;98;0
+XG/Synth SFX;Synth Mallet X;0;64;98;0
+XG/Synth SFX;Soft Crystal;0;65;98;0
+XG/Synth SFX;LoudGlockenspiel;0;66;98;0
+XG/Synth SFX;Xmas Bell;0;67;98;0
+XG/Synth SFX;Vibe Bells;0;68;98;0
+XG/Synth SFX;Digital Bells;0;69;98;0
+XG/Synth SFX;Air Bells;0;70;98;0
+XG/Synth SFX;Bell Harp;0;71;98;0
+XG/Synth SFX;Gamelimba;0;72;98;0
+XG/Synth SFX;Atmosphere XG;0;0;99;0
+XG/Synth SFX;Warm Atmosph.;0;18;99;0
+XG/Synth SFX;Hollow Release;0;19;99;0
+XG/Synth SFX;Nylon El. Piano;0;40;99;0
+XG/Synth SFX;Nylon Harp;0;64;99;0
+XG/Synth SFX;Harp Vox;0;65;99;0
+XG/Synth SFX;Atmosphere Pad;0;66;99;0
+XG/Synth SFX;Planet;0;67;99;0
+XG/Synth SFX;Brightness XG;0;0;100;0
+XG/Synth SFX;Fantasy Bells;0;64;100;0
+XG/Synth SFX;Smokey;0;96;100;0
+XG/Synth SFX;Goblins XG;0;0;101;0
+XG/Synth SFX;Goblin Synth;0;64;101;0
+XG/Synth SFX;Creeper;0;65;101;0
+XG/Synth SFX;Ring Pad;0;66;101;0
+XG/Synth SFX;Ritual;0;67;101;0
+XG/Synth SFX;To Heaven;0;68;101;0
+XG/Synth SFX;Night;0;70;101;0
+XG/Synth SFX;Glisten;0;71;101;0
+XG/Synth SFX;Bell Choir X;0;96;101;0
+XG/Synth SFX;Echo Drops XG;0;0;102;0
+XG/Synth SFX;Echoes;0;8;102;0
+XG/Synth SFX;Echo Pan X;0;14;102;0
+XG/Synth SFX;Echo Bell X;0;64;102;0
+XG/Synth SFX;Big Pan;0;65;102;0
+XG/Synth SFX;Synth Piano;0;66;102;0
+XG/Synth SFX;Creation;0;67;102;0
+XG/Synth SFX;Star Dust;0;68;102;0
+XG/Synth SFX;Pan Reso X;0;69;102;0
+XG/Synth SFX;Star Theme XG;0;0;103;0
+XG/Synth SFX;Starz;0;64;103;0
+XG/Ethnic;Sitar GM;121;0;104;0
+XG/Ethnic;Sitar 2;121;1;104;0
+XG/Ethnic;Banjo GM;121;0;105;0
+XG/Ethnic;Shamisen GM;121;0;106;0
+XG/Ethnic;Koto GM;121;0;107;0
+XG/Ethnic;Taisho Koto;121;1;107;0
+XG/Ethnic;Kalimba GM;121;0;108;0
+XG/Ethnic;Bag Pipes GM;121;0;109;0
+XG/Ethnic;Fiddle GM;121;0;110;0
+XG/Ethnic;Shanai GM;121;0;111;0
+XG/Ethnic;Sitar XG;0;0;104;0
+XG/Ethnic;Detuned Sitar;0;32;104;0
+XG/Ethnic;Octave Sitar;0;35;104;0
+XG/Ethnic;Tamboura;0;97;104;0
+XG/Ethnic;Banjo XG;0;0;105;0
+XG/Ethnic;Muted Banjo;0;28;105;0
+XG/Ethnic;Rabab;0;96;105;0
+XG/Ethnic;Gopichant;0;97;105;0
+XG/Ethnic;Oud 3;0;98;105;0
+XG/Ethnic;Shamisen XG;0;0;106;0
+XG/Ethnic;Koto XG;0;0;107;0
+XG/Ethnic;Taisho-Kin;0;96;107;0
+XG/Ethnic;Kanoun X;0;97;107;0
+XG/Ethnic;Kalimba XG;0;0;108;0
+XG/Ethnic;Bag Pipes XG;0;0;109;0
+XG/Ethnic;Fiddle XG;0;0;110;0
+XG/Ethnic;Shanai XG;0;0;111;0
+XG/Percussive;Tinkle Bell GM;121;0;112;0
+XG/Percussive;Agogo GM;121;0;113;0
+XG/Percussive;Steel Drums GM;121;0;114;0
+XG/Percussive;Woodblock GM;121;0;115;0
+XG/Percussive;Castanets;121;1;115;0
+XG/Percussive;Taiko Drum GM;121;0;116;0
+XG/Percussive;Concert BassDrum;121;1;116;0
+XG/Percussive;Melodic Tom GM;121;0;117;0
+XG/Percussive;Melodic Tom 2;121;1;117;0
+XG/Percussive;Synth Drum GM;121;0;118;0
+XG/Percussive;Rhythm Box Tom;121;1;118;0
+XG/Percussive;Electric Drum;121;2;118;0
+XG/Percussive;ReverseCymbalGM;121;0;119;0
+XG/Percussive;Tinkle Bell XG;0;0;112;0
+XG/Percussive;Bonang;0;96;112;0
+XG/Percussive;Altair;0;97;112;0
+XG/Percussive;Gamelal Gongs;0;98;112;0
+XG/Percussive;St.GamelanGongs;0;99;112;0
+XG/Percussive;Rama Cymbal;0;100;112;0
+XG/Percussive;Asian Bells;0;101;112;0
+XG/Percussive;Agogo XG;0;0;113;0
+XG/Percussive;Steel Drums XG;0;0;114;0
+XG/Percussive;Glass Percussion;0;97;114;0
+XG/Percussive;Thai Bells;0;98;114;0
+XG/Percussive;Woodblock XG;0;0;115;0
+XG/Percussive;Castanex;0;96;115;0
+XG/Percussive;Taiko Drum XG;0;0;116;0
+XG/Percussive;Gran Cassa;0;96;116;0
+XG/Percussive;Melodic Tom XG;0;0;117;0
+XG/Percussive;Melodic Tom 3;0;64;117;0
+XG/Percussive;Real Tom;0;65;117;0
+XG/Percussive;Rock Tom;0;66;117;0
+XG/Percussive;Synth Drum XG;0;0;118;0
+XG/Percussive;Analog Tom;0;64;118;0
+XG/Percussive;Electric Perc.;0;65;118;0
+XG/Percussive;ReverseCymbalXG;0;0;119;0
+XG/SFX;Gtr FretNoise GM;121;0;120;0
+XG/SFX;Guitar Cut Noise;121;1;120;0
+XG/SFX;Ac. Bass String;121;2;120;0
+XG/SFX;Breath Noise GM;121;0;121;0
+XG/SFX;Flute Key Click;121;1;121;0
+XG/SFX;Seashore GM;121;0;122;0
+XG/SFX;Rain;121;1;122;0
+XG/SFX;Thunder;121;2;122;0
+XG/SFX;Wind;121;3;122;0
+XG/SFX;Stream;121;4;122;0
+XG/SFX;Bubble;121;5;122;0
+XG/SFX;Bird Tweet GM;121;0;123;0
+XG/SFX;Dog;121;1;123;0
+XG/SFX;Horse Gallop;121;2;123;0
+XG/SFX;Bird Tweet 2;121;3;123;0
+XG/SFX;Telephone GM;121;0;124;0
+XG/SFX;Telephone 2;121;1;124;0
+XG/SFX;Door Creaking;121;2;124;0
+XG/SFX;Door;121;3;124;0
+XG/SFX;Scratch;121;4;124;0
+XG/SFX;Wind Chime;121;5;124;0
+XG/SFX;Helicopter GM;121;0;125;0
+XG/SFX;Car Engine;121;1;125;0
+XG/SFX;Car Stop;121;2;125;0
+XG/SFX;Car Pass;121;3;125;0
+XG/SFX;Car Crash;121;4;125;0
+XG/SFX;Siren;121;5;125;0
+XG/SFX;Train;121;6;125;0
+XG/SFX;Jetplane;121;7;125;0
+XG/SFX;Starship;121;8;125;0
+XG/SFX;Burst Noise;121;9;125;0
+XG/SFX;Applause GM;121;0;126;0
+XG/SFX;Laughing;121;1;126;0
+XG/SFX;Screaming;121;2;126;0
+XG/SFX;Punch;121;3;126;0
+XG/SFX;Heart Beat;121;4;126;0
+XG/SFX;Footsteps;121;5;126;0
+XG/SFX;Gun Shot GM;121;0;127;0
+XG/SFX;Machine Gun;121;1;127;0
+XG/SFX;Laser Gun;121;2;127;0
+XG/SFX;Explosion;121;3;127;0
+XG/SFX;Gtr FretNoise XG;0;0;120;0
+XG/SFX;Breath Noise XG;0;0;121;0
+XG/SFX;Seashore XG;0;0;122;0
+XG/SFX;Bird Tweet XG;0;0;123;0
+XG/SFX;Telephone XG;0;0;124;0
+XG/SFX;Helicopter XG;0;0;125;0
+XG/SFX;Applause XG;0;0;126;0
+XG/SFX;Gun Shot XG;0;0;127;0

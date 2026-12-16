@@ -1,0 +1,28 @@
+
+1. Como obter os timbres reais do seu Korg (Fábrica e USER)
+
+
+A) Timbres de Fábrica (Pa700 e Pa4X)
+
+Você não precisa copiar do PDF manual:
+• Na internet (em fóruns da Korg, GitHub ou pacotes de definição MIDI para Cakewalk/Cubase/Reaper), existem arquivos prontos chamados Korg_Pa700.ins e Korg_Pa4X.ins (ou .midnam / .reabank).
+• O seu SoundCatalog já tem a base JSON/CSV pronta; basta adicionarmos um parser de .ins (que é um arquivo de texto simples) para o ProSound Arranger importar todos os 1.900+ timbres em milissegundos.
+
+B) Timbres USER e Sampling (Os seus sons personalizados)
+
+Para puxar os sons que você mesmo carregou no seu Pa700/Pa4X (USER 01 a USER 04 e USER DK):
+• Forma 1 (Via Korg Pa Manager ou Editor): Se você usa o Korg Pa Manager para organizar seu .SET, ele exporta a lista completa de Sounds/DrumKits do seu .SET em texto/CSV.
+• Forma 2 (Padrão Fixo de Endereçamento Korg USER): Nos teclados Korg Pa, os bancos USER seguem uma regra matemática fixa de MIDI:
+	• USER 1: MSB = 121, LSB = 64, PC = 0 a 127
+	• USER 2: MSB = 121, LSB = 65, PC = 0 a 127
+	• USER 3: MSB = 121, LSB = 66, PC = 0 a 127
+	• USER 4: MSB = 121, LSB = 67, PC = 0 a 127
+	• USER DK (Baterias): MSB = 120, LSB = 64, PC = 0 a 127
+• Forma 3 (Rastreamento ao Vivo / MIDI Learn de Timbre): Como o seu MidiInputManager já lê Control Change (CC 0 e CC 32) e Program Change, podemos adicionar um botão "Capturar Som do Korg" no PresetPickerDialog: você escolhe o som USER direto na tela touch do seu Pa700/Pa4X, digita o nome no PC e salva no catálogo com 1 clique!
+
+2. Como isso fica dentro do ProSound Arranger
+
+Para você não precisar mexer em arquivos na pasta toda vez, adicionamos no PresetPickerDialog (e na aba Portas MIDI da AudioView):
+1. Botão Importar Lista (.csv / .ins): Abre o explorador de arquivos do Windows para você selecionar uma tabela de timbres do Pa700, Pa4X ou seus bancos USER, mesclando e salvando automaticamente no catálogo persistente do sistema.
+2. Seletor de Modelo / Banco (Fábrica Pa700/Pa4X | Bancos USER): Para separar os sons originais dos seus timbres personalizados de sanfona, violão, metais ou kits de bateria.
+3. Botão Capturar Timbre do Teclado: Lê o último MSB + LSB + PC enviado pelo Korg via USB e cadastra o som na hora no seu banco USER.

@@ -1,0 +1,57 @@
+---
+description: Padrão visual, paleta de cores, medidas de botões/faders e regras de layout da UI do ProSound Arranger.
+globs:
+  - src/ui/**
+  - assets/styles/**
+alwaysApply: true
+---
+
+# ProSound Arranger — Guia de Estilo de UI
+
+## 1. Regra de Ouro de Estilização
+- **NUNCA** escreva CSS/QSS inline (`setStyleSheet(...)`) em novos widgets ou telas de `MainWindow`, `MixerPanel`, `ChannelStrip`, `LcdPanel`, `RhythmStrip`, `PadsAuxPanel` ou `RegistrationBar`.
+- Todo estilo visual deve residir em `assets/styles/prosound_dark.qss` utilizando os tokens declarados no topo do arquivo (`@token = valor;`).
+- Nos widgets C++, use apenas `setObjectName("...")` e propriedades dinâmicas (`setProperty("...", ...)`, com `style()->unpolish(w); style()->polish(w);` ao alterar estado em tempo de execução).
+- Pressione **F5** com o app em execução para recarregar `assets/styles/prosound_dark.qss` via `ThemeLoader::applyDarkTheme()` sem recompilar.
+
+## 2. Paleta de Cores (Tokens)
+- **Fundos principais**:
+  - `@bg-main`: `#16181d` (janela principal / `QGraphicsView`)
+  - `@bg-workspace`: `#1b1e24` (`#centerArea`)
+  - `@bg-card`: `#20232a` (cards de painéis `#panelCard`, `#bottomStrip`)
+  - `@bg-strip`: `#14181f` (cards de canal `ChannelStrip`)
+  - `@bg-lcd`: `#0b1118` (fundo do visor `#lcdPanel` e diálogos)
+  - `@bg-control`: `#2b303a` (botões padrão, `QSpinBox`, `S`/`M`)
+- **Bordas**:
+  - `@border-card`: `#2e333d` | `@border-strip`: `#262e3d` | `@border-lcd`: `#263244` | `@border-control`: `#3e4552`
+- **Destaques e Funções**:
+  - Laranja Korg (LCD / MIDI 16 / Pads): `@accent-orange` (`#d85a00`), `@accent-orange-lite` (`#ef6c00`), `@accent-orange-bdr` (`#ffb74d`)
+  - Azul Ciano Ativo (Mixer 24 / Seleção): `@active-cyan` (`#1976d2`), `@active-cyan-bdr` (`#42a5f5`), `@active-sky` (`#4fc3f7`)
+  - Cores por papel de canal (`stripRole`):
+    - `mixer24`: `#90caf9`
+    - `midi16`: `#4fc3f7`
+    - `voice`: `#69f0ae`
+    - `pads`: `#ffcc80`
+    - `master`: `#ffffff`
+  - Solo ativo: `#f9a825` (`@solo-active-bg`) | Mute ativo: `#c62828` (`@mute-active-bg`) | Verde ativo: `#2e7d32` (`@green-active-bg`)
+- **Tipografia**: `"Segoe UI", sans-serif` (`@font-main`), texto primário `#e6e8ec`, texto secundário `#b0bec5` / `#78909c`.
+
+## 3. Medidas Padrão de Controles
+- **Canvas lógico da `MainWindow`**: `1440 x 810` dentro de `QGraphicsScene` escalada com `fitInView(..., Qt::IgnoreAspectRatio)`; `minimumSize(640, 360)`.
+- **Cards (`#panelCard`)**: `border-radius: 8px`, margens internas típicas `10px 8px`.
+- **ChannelStrip**:
+  - VU meter (`#channelMeter`): `height: 8px`, `border-radius: 4px`.
+  - Fader (`#channelFader`): groove `8px`, handle `12x16px` (`border-radius: 6px`).
+  - Clip LED (`#clipLed`): `8x16px`.
+  - Botões `S` / `M`: `24x18px`, `font-size: 10px`, `border-radius: 3px`.
+- **Botões de Hardware**:
+  - `RhythmStrip` (`#hwStripBtn`): `minimumHeight: 34px`, LED interno `height: 5px`, label `9px bold`.
+  - `RegistrationBar` (`#hwRegBtn`): `minimumHeight: 28px`, LED interno `height: 4px`, label `10px bold`.
+  - Compactos OCT/TR (`#hwCompactBtn`): `42x18px`, LED interno `height: 4px`, label `9px bold`.
+  - Pads (`#sidePadBtn`): `minimumHeight: 30px`, `font-size: 10px bold`, alinhamento à esquerda.
+
+## 4. Regras de Layout
+- **Coluna Esquerda**: `MixerPanel` (peso 5) + `PadsAuxPanel` (peso 4).
+- **Coluna Direita**: `LcdPanel` (stretch 1) + `RegistrationBar` (stretch 0).
+- **Rodapé**: `RhythmStrip` ocupando toda a largura (`stretch 0`).
+- **Botões fixos**: nunca altere o tamanho de botões ao trocar texto/estado; use `QSizePolicy::Expanding` ou `setFixedSize(...)` e `setMinimumWidth` baseado em `sizeHint()`.

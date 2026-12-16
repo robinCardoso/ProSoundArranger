@@ -1,0 +1,239 @@
+#include "ui/lcd/BrowserView.hpp"
+
+#include <QButtonGroup>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QPushButton>
+#include <QVBoxLayout>
+#include <algorithm>
+
+namespace prosound::ui {
+
+BrowserView::BrowserView(const QStringList& topTabs,
+                         const QStringList& sideNames16,
+                         const QStringList& initialItems,
+                         const QString& accentColor,
+                         const QString& bankTextColor,
+                         QWidget* parent)
+    : QWidget(parent), allItems_(initialItems) {
+    auto* mainLayout = new QVBoxLayout(this);
+    mainLayout->setContentsMargins(4, 4, 4, 4);
+    mainLayout->setSpacing(6);
+
+    targetContextLabel_ = new QLabel("Destino: Geral", this);
+    targetContextLabel_->setObjectName("browserContextLabel");
+    mainLayout->addWidget(targetContextLabel_);
+
+    // Top: 10 Tabs (e.g. U1..U10 or Style Categories)
+    auto* catRow = new QHBoxLayout();
+    catRow->setSpacing(3);
+    auto* catGroup = new QButtonGroup(this);
+    catGroup->setExclusive(true);
+    for (int i = 0; i < topTabs.size(); ++i) {
+        auto* cBtn = new QPushButton(topTabs[i], this);
+        cBtn->setCheckable(true);
+        cBtn->setChecked(i == 0);
+        cBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        cBtn->setStyleSheet(QString(
+            "QPushButton { background-color: #1c222b; border: 1px solid #2e3746; border-radius: 3px; font-size: 10px; font-weight: bold; padding: 4px 2px; color: #b0bec5; }"
+            "QPushButton:checked { background-color: %1; color: #ffffff; border-color: %1; }").arg(accentColor));
+        catGroup->addButton(cBtn, i);
+        catRow->addWidget(cBtn);
+        connect(cBtn, &QPushButton::clicked, this, [this, i]() {
+            currentCategory_ = i;
+            currentPage_ = 0;
+            emit categorySelected(currentCategory_);
+        });
+    }
+    mainLayout->addLayout(catRow);
+
+    // Center: 8 left | 8-slot paginated list (< 1 2 3 4 >) | 8 right
+    auto* centerRow = new QHBoxLayout();
+    centerRow->setSpacing(6);
+
+    auto* leftBanks = new QVBoxLayout();
+    leftBanks->setSpacing(3);
+    auto* rightBanks = new QVBoxLayout();
+    rightBanks->setSpacing(3);
+    auto* bankGroup = new QButtonGroup(this);
+    bankGroup->setExclusive(true);
+
+    for (int b = 0; b < 16; ++b) {
+        const QString bName = b < sideNames16.size() ? sideNames16[b] : QString("Bank %1").arg(b + 1);
+        auto* bBtn = new QPushButton(bName, this);
+        bBtn->setCheckable(true);
+        bBtn->setChecked(b == 0);
+        bBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        bBtn->setStyleSheet(QString(
+            "QPushButton { background-color: #141d26; border: 1px solid #2e3f52; border-radius: 4px; font-size: 11px; font-weight: bold; color: %1; padding: 3px 6px; text-align: left; }"
+            "QPushButton:checked { background-color: #1976d2; border-color: #42a5f5; color: #ffffff; }").arg(bankTextColor));
+        bankGroup->addButton(bBtn, b);
+        connect(bBtn, &QPushButton::clicked, this, [this, b]() {
+            currentBank_ = b;
+            currentPage_ = 0;
+            emit bankSelected(currentBank_);
+        });
+        if (b < 8) {
+            leftBanks->addWidget(bBtn);
+        } else {
+            rightBanks->addWidget(bBtn);
+        }
+    }
+
+    auto* centerFrame = new QFrame(this);
+    centerFrame->setStyleSheet("QFrame { background-color: #14181f; border: 1px solid #262e3d; border-radius: 6px; }");
+    auto* centerLayout = new QVBoxLayout(centerFrame);
+    centerLayout->setContentsMargins(6, 6, 6, 6);
+    centerLayout->setSpacing(4);
+
+    // Compact Pagination Bar: <  1  2  3  4  >  (Page X/Y)
+    auto* partBar = new QHBoxLayout();
+    partBar->setSpacing(3);
+    const QString pageBtnStyle = QString(
+        "QPushButton { background-color: #1c222b; border: 1px solid #2e3746; border-radius: 3px; font-size: 10px; font-weight: bold; padding: 2px 6px; color: #b0bec5; min-width: 22px; }"
+        "QPushButton:checked { background-color: %1; color: #ffffff; border-color: %1; }").arg(accentColor);
+
+    auto* prevBtn = new QPushButton("<", centerFrame);
+    prevBtn->setStyleSheet(pageBtnStyle);
+    partBar->addWidget(prevBtn);
+
+    for (int p = 0; p < 4; ++p) {
+        pageButtons_[p] = new QPushButton(QString::number(p + 1), centerFrame);
+        pageButtons_[p]->setCheckable(true);
+        pageButtons_[p]->setStyleSheet(pageBtnStyle);
+        partBar->addWidget(pageButtons_[p]);
+        connect(pageButtons_[p], &QPushButton::clicked, this, [this, p]() {
+            const int windowStart = (currentPage_ / 4) * 4;
+            currentPage_ = windowStart + p;
+            updatePageDisplay();
+        });
+    }
+
+    auto* nextBtn = new QPushButton(">", centerFrame);
+    nextBtn->setStyleSheet(pageBtnStyle);
+    partBar->addWidget(nextBtn);
+
+    partBar->addStretch(1);
+    pageInfoLabel_ = new QLabel("1/1", centerFrame);
+    pageInfoLabel_->setStyleSheet("font-size: 10px; color: #90a4ae; border: none;");
+    partBar->addWidget(pageInfoLabel_);
+    centerLayout->addLayout(partBar);
+
+    connect(prevBtn, &QPushButton::clicked, this, [this]() {
+        if (currentPage_ > 0) {
+            --currentPage_;
+            updatePageDisplay();
+        }
+    });
+    connect(nextBtn, &QPushButton::clicked, this, [this]() {
+        const int totalPages = std::max(1, (static_cast<int>(allItems_.size()) + 7) / 8);
+        if (currentPage_ + 1 < totalPages) {
+            ++currentPage_;
+            updatePageDisplay();
+        }
+    });
+
+    // 8 visible slots per page
+    auto* slotGroup = new QButtonGroup(centerFrame);
+    slotGroup->setExclusive(true);
+    for (int i = 0; i < 8; ++i) {
+        auto* sSlot = new QPushButton(centerFrame);
+        sSlot->setCheckable(true);
+        sSlot->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        sSlot->setStyleSheet(QString(
+            "QPushButton { background-color: #141d26; border: 1px solid #2e3f52; border-radius: 4px; font-size: 11px; font-weight: bold; color: %1; padding: 2px 8px; text-align: left; }"
+            "QPushButton:checked { background-color: %2; border-color: %2; color: #ffffff; }").arg(bankTextColor, accentColor));
+        slotButtons_[i] = sSlot;
+        slotGroup->addButton(sSlot, i);
+        centerLayout->addWidget(sSlot);
+        connect(sSlot, &QPushButton::clicked, this, [this, i]() {
+            const int absIdx = currentPage_ * 8 + i;
+            emit itemSelected(currentBank_, absIdx);
+        });
+    }
+
+    centerRow->addLayout(leftBanks, 1);
+    centerRow->addWidget(centerFrame, 3);
+    centerRow->addLayout(rightBanks, 1);
+    mainLayout->addLayout(centerRow, 1);
+
+    // Bottom: Criar, Editar, Renomear, Excluir, Salvar, Voltar
+    auto* actionsRow = new QHBoxLayout();
+    actionsRow->setSpacing(6);
+    for (const QString& act : {"Criar", "Editar", "Renomear", "Excluir", "Salvar"}) {
+        auto* actBtn = new QPushButton(act, this);
+        actBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        actBtn->setStyleSheet("QPushButton { background-color: #23262d; border: 1px solid #3e4552; border-radius: 4px; font-size: 11px; font-weight: bold; padding: 5px; color: #e6e8ec; } QPushButton:hover { background-color: #323741; }");
+        if (act == "Criar") {
+            connect(actBtn, &QPushButton::clicked, this, [this]() {
+                emit createRequested(currentBank_, currentPage_ * 8);
+            });
+        } else if (act == "Editar") {
+            connect(actBtn, &QPushButton::clicked, this, [this]() {
+                emit editRequested(currentBank_, selectedAbsSlot_);
+            });
+        } else if (act == "Renomear") {
+            connect(actBtn, &QPushButton::clicked, this, [this]() {
+                emit renameRequested(currentBank_, selectedAbsSlot_);
+            });
+        } else if (act == "Excluir") {
+            connect(actBtn, &QPushButton::clicked, this, [this]() {
+                emit deleteRequested(currentBank_, selectedAbsSlot_);
+            });
+        } else if (act == "Salvar") {
+            connect(actBtn, &QPushButton::clicked, this, &BrowserView::saveRequested);
+        }
+        actionsRow->addWidget(actBtn);
+    }
+    auto* backBtn = new QPushButton("Voltar", this);
+    backBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    backBtn->setStyleSheet("QPushButton { background-color: #1976d2; border: 1px solid #42a5f5; border-radius: 4px; font-size: 11px; font-weight: bold; padding: 5px; color: #ffffff; }");
+    connect(backBtn, &QPushButton::clicked, this, &BrowserView::backRequested);
+    actionsRow->addWidget(backBtn);
+    mainLayout->addLayout(actionsRow);
+
+    updatePageDisplay();
+}
+
+void BrowserView::setItems(const QStringList& allItems) {
+    allItems_ = allItems;
+    currentPage_ = 0;
+    selectedAbsSlot_ = 0;
+    updatePageDisplay();
+}
+
+void BrowserView::setTargetContextLabel(const QString& label) {
+    if (targetContextLabel_) {
+        targetContextLabel_->setText(label);
+    }
+}
+
+void BrowserView::updatePageDisplay() {
+    const int totalPages = std::max(1, (static_cast<int>(allItems_.size()) + 7) / 8);
+    currentPage_ = std::clamp(currentPage_, 0, totalPages - 1);
+
+    const int windowStart = (currentPage_ / 4) * 4;
+    for (int p = 0; p < 4; ++p) {
+        const int pageNum = windowStart + p;
+        pageButtons_[p]->setText(QString::number(pageNum + 1));
+        pageButtons_[p]->setEnabled(pageNum < totalPages);
+        pageButtons_[p]->setChecked(pageNum == currentPage_);
+    }
+    if (pageInfoLabel_) {
+        pageInfoLabel_->setText(QString("%1/%2").arg(currentPage_ + 1).arg(totalPages));
+    }
+
+    for (int i = 0; i < 8; ++i) {
+        const int absIdx = currentPage_ * 8 + i;
+        if (absIdx < allItems_.size()) {
+            slotButtons_[i]->setText(QString("%1: %2").arg(absIdx + 1).arg(allItems_[absIdx]));
+            slotButtons_[i]->setEnabled(true);
+        } else {
+            slotButtons_[i]->setText(QString("%1: Vazio").arg(absIdx + 1));
+            slotButtons_[i]->setEnabled(false);
+        }
+    }
+}
+
+} // namespace prosound::ui

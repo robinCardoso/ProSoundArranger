@@ -1,0 +1,909 @@
+/* ============================================================================
+ * ProSound Arranger — Dark Hardware Theme (prosound_dark.qss)
+ * Pressione F5 na janela principal para recarregar este arquivo em tempo real.
+ * ============================================================================ */
+
+/* === TOKENS === */
+@font-main          = "Segoe UI", sans-serif;
+
+/* Superfícies e Fundos */
+@bg-main            = #16181d;
+@bg-workspace       = #1b1e24;
+@bg-card            = #20232a;
+@bg-strip           = #14181f;
+@bg-lcd             = #0b1118;
+@bg-control         = #2b303a;
+@bg-control-hover   = #353b47;
+@bg-control-alt     = #23262d;
+@bg-tab             = #1c222b;
+@bg-tab-midi        = #1c2026;
+@bg-meter           = #111318;
+@bg-pad             = #3a2b1c;
+@bg-stop            = #3a1f1f;
+@bg-bank-btn        = #141d26;
+@bg-clip-off        = #2a1818;
+@bg-led-off         = #3a3f4a;
+@bg-midi-btn        = #1e3a5f;
+@bg-midi-btn-hover  = #284b7a;
+
+/* Bordas */
+@border-workspace   = #282c34;
+@border-card        = #2e333d;
+@border-strip       = #262e3d;
+@border-lcd         = #263244;
+@border-control     = #3e4552;
+@border-tab         = #2e3746;
+@border-meter       = #262a33;
+@border-pad         = #6d4c2f;
+@border-stop        = #8e3a3a;
+@border-bank-btn    = #2e3f52;
+@border-clip-off    = #4a2020;
+@border-hw          = #0b0c0f;
+@border-hw-bottom   = #050608;
+
+/* Texto */
+@text-primary       = #e6e8ec;
+@text-white         = #ffffff;
+@text-muted         = #b0bec5;
+@text-label-hw      = #c5cbd6;
+@text-bank-btn      = #cfd8dc;
+@text-telemetry     = #78909c;
+@text-reset         = #ef9a9a;
+@text-solo          = #ffe082;
+@text-stop          = #ffcdd2;
+
+/* Destaques e Cores Funcionais */
+@accent-orange      = #d85a00;
+@accent-orange-lite = #ef6c00;
+@accent-orange-bdr  = #ffb74d;
+@accent-orange-tab  = #ff9800;
+@active-cyan        = #1976d2;
+@active-cyan-bdr    = #42a5f5;
+@active-sky         = #4fc3f7;
+@role-mixer24       = #90caf9;
+@role-midi16        = #4fc3f7;
+@role-voice         = #69f0ae;
+@role-pads          = #ffcc80;
+@solo-active-bg     = #f9a825;
+@solo-active-bdr    = #ffd54f;
+@mute-active-bg     = #c62828;
+@mute-active-bdr    = #ef5350;
+@green-active-bg    = #2e7d32;
+@green-active-bdr   = #66bb6a;
+@led-cyan           = #80deea;
+@led-blue           = #29b6f6;
+@led-amber          = #ffa726;
+@led-red            = #ef5350;
+@led-green          = #66bb6a;
+@led-yellow         = #ffee58;
+@led-teal           = #80cbc4;
+
+/* === BASE / MAIN WINDOW === */
+QMainWindow, QWidget#centralWidget {
+    background-color: @bg-main;
+    color: @text-primary;
+    font-family: @font-main;
+}
+
+QGraphicsView#mainGraphicsView {
+    background-color: @bg-main;
+    border: none;
+}
+
+QFrame#centerArea {
+    background-color: @bg-workspace;
+    border: 1px solid @border-workspace;
+    border-radius: 8px;
+}
+
+QFrame#bottomStrip {
+    background-color: @bg-card;
+    border: 1px solid @border-card;
+    border-radius: 8px;
+}
+
+QFrame#lcdPanel {
+    background-color: @bg-lcd;
+    border: 2px solid @border-lcd;
+    border-radius: 10px;
+}
+
+QFrame#panelCard {
+    background-color: @bg-card;
+    border: 1px solid @border-card;
+    border-radius: 8px;
+}
+
+QPushButton {
+    background-color: @bg-control;
+    color: @text-primary;
+    border: 1px solid @border-control;
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 14px;
+    font-weight: 600;
+}
+QPushButton:hover {
+    background-color: @bg-control-hover;
+}
+QPushButton:checked {
+    background-color: @active-cyan;
+    border-color: @active-cyan-bdr;
+    color: @text-white;
+}
+
+QSpinBox {
+    background-color: @bg-control;
+    color: @text-white;
+    border: 1px solid @border-control;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 15px;
+    font-weight: bold;
+}
+
+/* === CHANNEL STRIP === */
+QFrame#channelStripCard {
+    background-color: @bg-strip;
+    border: 1px solid @border-strip;
+    border-radius: 5px;
+}
+QFrame#channelStripPlain {
+    background-color: transparent;
+    border: none;
+}
+
+QLabel#channelStripTitle {
+    font-size: 10px;
+    font-weight: bold;
+    border: none;
+    color: @text-white;
+}
+QLabel#channelStripTitle[stripRole="mixer24"] { color: @role-mixer24; }
+QLabel#channelStripTitle[stripRole="midi16"]  { color: @role-midi16; }
+QLabel#channelStripTitle[stripRole="voice"]   { color: @role-voice; }
+QLabel#channelStripTitle[stripRole="pads"]    { color: @role-pads; }
+QLabel#channelStripTitle[stripRole="master"]  { color: @text-white; }
+
+QProgressBar#channelMeter {
+    background-color: @bg-meter;
+    border: 1px solid @border-meter;
+    border-radius: 4px;
+}
+QProgressBar#channelMeter::chunk {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #2e7d32, stop:0.75 #fbc02d, stop:1 #e53935);
+    border-radius: 3px;
+}
+
+QSlider#channelFader::groove:horizontal {
+    background: transparent;
+    height: 8px;
+}
+QSlider#channelFader::sub-page:horizontal {
+    background: rgba(25, 118, 210, 90);
+    border-radius: 4px;
+}
+QSlider#channelFader::handle:horizontal {
+    background: @text-primary;
+    border: 1px solid @active-cyan;
+    width: 12px;
+    height: 16px;
+    margin: -4px 0;
+    border-radius: 6px;
+}
+
+QFrame#clipLed {
+    background-color: @bg-clip-off;
+    border: 1px solid @border-clip-off;
+    border-radius: 2px;
+}
+
+QPushButton#soloBtn {
+    background-color: @bg-control;
+    border: 1px solid @border-control;
+    border-radius: 3px;
+    font-size: 10px;
+    padding: 0px;
+    color: @text-solo;
+}
+QPushButton#soloBtn:checked {
+    background-color: @solo-active-bg;
+    border-color: @solo-active-bdr;
+    color: #000000;
+    font-weight: bold;
+}
+
+QPushButton#muteBtn {
+    background-color: @bg-control;
+    border: 1px solid @border-control;
+    border-radius: 3px;
+    font-size: 10px;
+    padding: 0px;
+}
+QPushButton#muteBtn:checked {
+    background-color: @mute-active-bg;
+    border-color: @mute-active-bdr;
+    color: @text-white;
+}
+
+/* === MIXER PANEL === */
+QLabel#mixer24Title {
+    font-size: 11px;
+    font-weight: bold;
+    color: @role-mixer24;
+    border: none;
+}
+QLabel#mixerVoiceTitle {
+    font-size: 11px;
+    font-weight: bold;
+    color: @role-voice;
+    border: none;
+}
+
+QPushButton#midiModeBtn {
+    background-color: @bg-midi-btn;
+    border: 1px solid @active-sky;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: bold;
+    padding: 3px 10px;
+    color: @text-white;
+}
+QPushButton#midiModeBtn:checked {
+    background-color: @accent-orange-lite;
+    border: 1px solid @accent-orange-bdr;
+}
+QPushButton#midiModeBtn:hover {
+    background-color: @bg-midi-btn-hover;
+}
+
+QPushButton#mixerResetBtn {
+    background-color: @bg-control;
+    border: 1px solid @border-control;
+    border-radius: 4px;
+    font-size: 10px;
+    padding: 3px 8px;
+    color: @text-reset;
+}
+QPushButton#voiceResetBtn {
+    background-color: @bg-control;
+    border: 1px solid @border-control;
+    border-radius: 4px;
+    font-size: 10px;
+    padding: 3px 6px;
+    color: @text-reset;
+}
+
+QPushButton#mixerPageBtn {
+    background-color: @bg-control-alt;
+    border: 1px solid @border-control;
+    border-radius: 4px;
+    font-size: 10px;
+    padding: 3px 4px;
+}
+QPushButton#mixerPageBtn:checked {
+    background-color: @active-cyan;
+    border-color: @active-cyan-bdr;
+    color: @text-white;
+}
+
+QPushButton#midiPageBtn {
+    background-color: @bg-tab-midi;
+    border: 1px solid @border-card;
+    border-radius: 4px;
+    font-size: 10px;
+    padding: 4px;
+    color: @text-muted;
+}
+QPushButton#midiPageBtn:checked {
+    background-color: @accent-orange-lite;
+    border: 1px solid @accent-orange-bdr;
+    color: @text-white;
+    font-weight: bold;
+}
+
+QPushButton#voiceSetBtn {
+    background-color: @bg-control-alt;
+    border: 1px solid @border-control;
+    border-radius: 4px;
+    font-size: 10px;
+    padding: 3px 6px;
+}
+QPushButton#voiceSetBtn:checked {
+    background-color: @green-active-bg;
+    border-color: @green-active-bdr;
+    color: @text-white;
+}
+
+/* === PADS & AUX PANEL === */
+QPushButton#padPartBtn {
+    background-color: @bg-tab;
+    border: 1px solid @border-tab;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: bold;
+    padding: 3px 6px;
+    color: @text-muted;
+}
+QPushButton#padPartBtn:checked {
+    background-color: @accent-orange-lite;
+    color: @text-white;
+    border-color: @accent-orange-bdr;
+}
+
+QPushButton#sidePadBtn {
+    background-color: @bg-pad;
+    border: 1px solid @border-pad;
+    border-radius: 4px;
+    color: @role-pads;
+    font-size: 10px;
+    font-weight: bold;
+    padding: 2px 6px;
+    text-align: left;
+}
+QPushButton#sidePadBtn:checked {
+    background-color: @accent-orange-lite;
+    border-color: @accent-orange-bdr;
+    color: @text-white;
+}
+
+QPushButton#stopPadsBtn {
+    background-color: @bg-stop;
+    border: 1px solid @border-stop;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: bold;
+    color: @text-stop;
+    padding: 0px;
+}
+
+QLabel#auxTitle {
+    font-size: 10px;
+    font-weight: 700;
+    color: @text-label-hw;
+    border: none;
+}
+QLabel#hwCompactLabel {
+    font-size: 9px;
+    font-weight: 700;
+    color: @text-label-hw;
+    border: none;
+}
+QLabel#octaveLabel {
+    font-size: 11px;
+    font-weight: bold;
+    color: @role-mixer24;
+    border: none;
+}
+QLabel#transposeLabel {
+    font-size: 11px;
+    font-weight: bold;
+    color: @role-pads;
+    border: none;
+}
+QLabel#balanceLabel {
+    font-size: 10px;
+    font-weight: bold;
+    color: @role-voice;
+    border: none;
+}
+QLabel#balanceLabel[balState="center"] { color: @role-voice; }
+QLabel#balanceLabel[balState="style"]  { color: @active-sky; }
+QLabel#balanceLabel[balState="kbd"]    { color: @role-pads; }
+
+QPushButton#balCenterBtn {
+    background-color: @bg-control;
+    border: 1px solid @border-control;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: bold;
+    color: @role-voice;
+    padding: 0px;
+}
+
+QSlider#balanceSlider::groove:horizontal {
+    background: @bg-meter;
+    border: 1px solid @border-meter;
+    height: 8px;
+    border-radius: 4px;
+}
+QSlider#balanceSlider::sub-page:horizontal,
+QSlider#balanceSlider::add-page:horizontal {
+    background: transparent;
+}
+QSlider#balanceSlider::handle:horizontal {
+    background: @text-primary;
+    border: 1px solid @active-cyan;
+    width: 12px;
+    height: 16px;
+    margin: -4px 0;
+    border-radius: 6px;
+}
+
+/* === HARDWARE BUTTONS & LEDS (RhythmStrip, RegistrationBar, PadsAuxPanel) === */
+QLabel#hwStripLabel {
+    font-size: 9px;
+    font-weight: 700;
+    color: @text-label-hw;
+}
+QLabel#regBarLabel {
+    font-size: 10px;
+    font-weight: 700;
+    color: @text-label-hw;
+    border: none;
+}
+
+QPushButton#hwStripBtn {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #2f333b, stop:0.15 #23262d, stop:1 #15171c);
+    border: 1px solid @border-hw;
+    border-bottom: 2px solid @border-hw-bottom;
+    border-radius: 5px;
+    padding: 0px 10px;
+}
+QPushButton#hwStripBtn:hover {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #3a3f49, stop:0.15 #2a2e36, stop:1 #1a1d23);
+}
+QPushButton#hwStripBtn:pressed {
+    background: #14161a;
+}
+
+QPushButton#hwRegBtn {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #2f333b, stop:0.15 #23262d, stop:1 #15171c);
+    border: 1px solid @border-hw;
+    border-bottom: 2px solid @border-hw-bottom;
+    border-radius: 5px;
+    padding: 0px 4px;
+}
+QPushButton#hwRegBtn:hover {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #3a3f49, stop:0.15 #2a2e36, stop:1 #1a1d23);
+}
+QPushButton#hwRegBtn:pressed {
+    background: #14161a;
+}
+
+QPushButton#hwCompactBtn {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #2f333b, stop:0.15 #23262d, stop:1 #15171c);
+    border: 1px solid @border-hw;
+    border-bottom: 2px solid @border-hw-bottom;
+    border-radius: 5px;
+    padding: 0px;
+}
+QPushButton#hwCompactBtn:hover {
+    background: #3a3f49;
+}
+QPushButton#hwCompactBtn:pressed {
+    background: #14161a;
+}
+
+QFrame#hwLed {
+    background-color: @bg-led-off;
+    border-radius: 2px;
+    border: none;
+}
+QFrame#hwLed[ledOn="true"][ledRole="cyan"]   { background-color: @led-cyan; }
+QFrame#hwLed[ledOn="true"][ledRole="blue"]   { background-color: @led-blue; }
+QFrame#hwLed[ledOn="true"][ledRole="amber"]  { background-color: @led-amber; }
+QFrame#hwLed[ledOn="true"][ledRole="red"]    { background-color: @led-red; }
+QFrame#hwLed[ledOn="true"][ledRole="green"]  { background-color: @led-green; }
+QFrame#hwLed[ledOn="true"][ledRole="ice"]    { background-color: @role-mixer24; }
+QFrame#hwLed[ledOn="true"][ledRole="sky"]    { background-color: @active-sky; }
+QFrame#hwLed[ledOn="true"][ledRole="orange"] { background-color: @accent-orange-bdr; }
+QFrame#hwLed[ledOn="true"][ledRole="yellow"] { background-color: @led-yellow; }
+QFrame#hwLed[ledOn="true"][ledRole="teal"]   { background-color: @led-teal; }
+
+/* === REGISTRATION BANK DIALOG === */
+QDialog#regBankDialog {
+    background-color: @bg-lcd;
+    color: @text-primary;
+}
+QPushButton#regBankSlotBtn {
+    background-color: @bg-bank-btn;
+    border: 1px solid @border-bank-btn;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: bold;
+    color: @text-bank-btn;
+    padding: 10px;
+    text-align: left;
+}
+QPushButton#regBankSlotBtn:checked {
+    background-color: @active-cyan;
+    border-color: @active-cyan-bdr;
+    color: @text-white;
+}
+
+/* === LCD PANEL === */
+QFrame#lcdTopBar {
+    background-color: @accent-orange;
+    border-radius: 4px;
+}
+QFrame#lcdTopBar QLabel {
+    color: @text-white;
+    font-weight: bold;
+}
+QLabel#lcdModeLabel,
+QLabel#lcdOctTrLabel {
+    font-size: 13px;
+}
+QLabel#lcdChordLabel {
+    font-size: 14px;
+}
+QSpinBox#lcdBpmSpin {
+    background-color: #1b222c;
+    color: @text-white;
+    border: 1px solid #444;
+    border-radius: 3px;
+    padding: 2px 6px;
+    font-size: 12px;
+}
+QPushButton#lcdTestToneBtn {
+    background-color: #1b222c;
+    color: @text-white;
+    border: 1px solid #444;
+    border-radius: 3px;
+    padding: 3px 8px;
+    font-size: 11px;
+}
+QPushButton#lcdTestToneBtn:checked {
+    background-color: @green-active-bg;
+}
+
+QPushButton#lcdTabBtn {
+    background-color: @bg-tab;
+    border: 1px solid @border-tab;
+    border-radius: 3px;
+    font-size: 11px;
+    padding: 5px 8px;
+    color: @text-muted;
+}
+QPushButton#lcdTabBtn:checked {
+    background-color: @accent-orange;
+    color: @text-white;
+    border-color: @accent-orange-tab;
+}
+
+QLabel#lcdStatusLabel,
+QLabel#lcdTelemetryLabel {
+    font-size: 11px;
+    color: @text-telemetry;
+}
+
+/* === AUDIO VIEW === */
+QPushButton#audioSubTabBtn {
+    background-color: @bg-tab;
+    border: 1px solid @border-tab;
+    border-radius: 3px;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 5px 8px;
+    color: @text-muted;
+}
+QPushButton#audioSubTabBtn:hover {
+    background-color: @bg-control-hover;
+}
+QPushButton#audioSubTabBtn:checked {
+    background-color: @accent-orange;
+    color: @text-white;
+    border-color: @accent-orange-tab;
+}
+
+QFrame#audioCard {
+    background-color: @bg-strip;
+    border: 1px solid @border-strip;
+    border-radius: 6px;
+}
+
+QLabel#audioCardTitle {
+    font-size: 13px;
+    font-weight: bold;
+    border: none;
+    color: @text-primary;
+}
+QLabel#audioCardTitle[accent="orange"] { color: @accent-orange-bdr; }
+QLabel#audioCardTitle[accent="green"]  { color: @role-voice; }
+QLabel#audioCardTitle[accent="sky"]    { color: @active-sky; }
+QLabel#audioCardTitle[accent="teal"]   { color: @led-teal; }
+
+QLabel#audioFieldLabel {
+    font-size: 11px;
+    font-weight: 600;
+    color: @text-muted;
+    border: none;
+}
+
+QLabel#audioStatusLabel {
+    font-size: 11px;
+    border: none;
+    color: @text-telemetry;
+}
+QLabel#audioStatusLabel[statusState="ok"]    { color: @role-voice; }
+QLabel#audioStatusLabel[statusState="warn"]  { color: @accent-orange-bdr; }
+QLabel#audioStatusLabel[statusState="error"] { color: @led-red; }
+QLabel#audioStatusLabel[statusState="idle"]  { color: #90a4ae; }
+
+QLabel#audioLatencyLabel {
+    font-size: 11px;
+    color: @role-mixer24;
+    border: none;
+}
+
+QComboBox#audioCombo {
+    background-color: @bg-tab;
+    color: @text-primary;
+    border: 1px solid @border-control;
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-size: 11px;
+}
+
+QPushButton#audioSecondaryBtn {
+    background-color: @bg-control-alt;
+    border: 1px solid @border-control;
+    border-radius: 4px;
+    font-size: 11px;
+    padding: 4px 10px;
+    color: @text-primary;
+}
+QPushButton#audioSecondaryBtn:hover {
+    background-color: @bg-control-hover;
+}
+
+QPushButton#audioApplyBtn {
+    background-color: @accent-orange-lite;
+    border: 1px solid @accent-orange-bdr;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 4px 14px;
+    color: @text-white;
+}
+QPushButton#audioApplyBtn:hover {
+    background-color: @accent-orange;
+}
+
+QPushButton#audioConnectBtn {
+    background-color: @green-active-bg;
+    border: 1px solid @green-active-bdr;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 4px 12px;
+    color: @text-white;
+}
+QPushButton#audioConnectBtn:checked {
+    background-color: @mute-active-bg;
+    border-color: @mute-active-bdr;
+}
+
+QPushButton#audioToggleBtn {
+    background-color: @bg-tab;
+    border: 1px solid @border-control;
+    border-radius: 4px;
+    font-size: 11px;
+    padding: 5px 14px;
+    min-width: 145px;
+    color: @text-muted;
+}
+QPushButton#audioToggleBtn:checked {
+    background-color: @bg-midi-btn;
+    border: 1px solid @active-sky;
+    color: @text-white;
+    font-weight: bold;
+}
+QPushButton#audioToggleBtn:disabled {
+    color: #546e7a;
+    border-color: @border-strip;
+}
+
+QPushButton#audioLearnBtn {
+    background-color: @bg-control;
+    border: 1px solid @border-control;
+    border-radius: 4px;
+    font-size: 11px;
+    padding: 4px 10px;
+    color: @text-primary;
+}
+QPushButton#audioLearnBtn:checked {
+    background-color: @accent-orange-lite;
+    border-color: @accent-orange-bdr;
+    color: @text-white;
+    font-weight: bold;
+}
+
+QPushButton#audioDangerBtn {
+    background-color: @bg-stop;
+    border: 1px solid @border-stop;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 3px 10px;
+    color: @text-stop;
+}
+
+QPushButton#audioBackBtn {
+    background-color: @active-cyan;
+    border: 1px solid @active-cyan-bdr;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 5px 14px;
+    color: @text-white;
+}
+
+QPlainTextEdit#midiMonitorLog {
+    background-color: @bg-lcd;
+    color: @text-muted;
+    border: 1px solid @border-lcd;
+    border-radius: 4px;
+    font-family: Consolas, monospace;
+    font-size: 11px;
+    padding: 4px;
+}
+
+QListWidget#sysExMappingsList {
+    background-color: @bg-lcd;
+    color: @text-primary;
+    border: 1px solid @border-lcd;
+    border-radius: 4px;
+    font-family: Consolas, monospace;
+    font-size: 11px;
+    padding: 2px;
+}
+
+/* === PRESET PICKER DIALOG === */
+QDialog#presetPickerDialog {
+    background-color: @bg-strip;
+    color: @text-primary;
+}
+
+QPushButton#pickerFilterBtn {
+    background-color: @bg-tab;
+    border: 1px solid @border-tab;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 5px 8px;
+    color: @text-muted;
+}
+QPushButton#pickerFilterBtn:checked {
+    background-color: @accent-orange;
+    border-color: @accent-orange-tab;
+    color: @text-white;
+}
+
+QComboBox#pickerCombo {
+    background-color: @bg-tab-midi;
+    border: 1px solid @border-control;
+    border-radius: 4px;
+    padding: 6px;
+    color: @text-primary;
+    font-size: 12px;
+}
+
+QTreeWidget#presetPickerTree {
+    background-color: #11141b;
+    alternate-background-color: #151922;
+    border: 1px solid @border-strip;
+    color: @text-primary;
+    font-size: 12px;
+}
+QTreeWidget#presetPickerTree::item:selected {
+    background-color: @bg-midi-btn;
+    color: @text-white;
+}
+QHeaderView::section {
+    background-color: @bg-card;
+    color: @text-muted;
+    border: none;
+    border-bottom: 1px solid @border-strip;
+    padding: 4px 6px;
+    font-size: 11px;
+    font-weight: bold;
+}
+
+QPushButton#pickerCancelBtn {
+    background-color: @bg-control-alt;
+    border: 1px solid @border-control;
+    border-radius: 4px;
+    padding: 6px 14px;
+    font-size: 12px;
+    color: @text-primary;
+}
+QPushButton#pickerOkBtn {
+    background-color: @green-active-bg;
+    border: 1px solid @green-active-bdr;
+    border-radius: 4px;
+    padding: 6px 14px;
+    font-size: 12px;
+    color: @text-white;
+    font-weight: bold;
+}
+QPushButton#pickerActionBtn {
+    background-color: @bg-midi-btn;
+    border: 1px solid @active-sky;
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 11px;
+    color: @text-white;
+    font-weight: bold;
+}
+QPushButton#pickerCaptureBtn {
+    background-color: @accent-orange-lite;
+    border: 1px solid @accent-orange-bdr;
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 11px;
+    color: @text-white;
+    font-weight: bold;
+}
+
+/* === MIDI PLAYER TARGET SELECTOR === */
+QLabel#playerTargetLabel {
+    font-size: 11px;
+    font-weight: bold;
+    color: @accent-orange-bdr;
+    border: none;
+}
+QPushButton#playerTargetBtn {
+    background-color: @bg-tab;
+    border: 1px solid @border-control;
+    border-radius: 4px;
+    font-size: 11px;
+    padding: 5px 10px;
+    color: @text-muted;
+}
+QPushButton#playerTargetBtn:checked {
+    background-color: @bg-midi-btn;
+    border: 1px solid @active-sky;
+    color: @text-white;
+    font-weight: bold;
+}
+
+QMenu#audioComboMenu {
+    background-color: @bg-tab;
+    color: @text-primary;
+    border: 1px solid @border-control;
+    padding: 4px;
+    font-size: 11px;
+}
+QMenu#audioComboMenu::item {
+    padding: 5px 18px 5px 10px;
+    border-radius: 3px;
+}
+QMenu#audioComboMenu::item:selected {
+    background-color: @active-cyan;
+    color: @text-white;
+}
+
+QPushButton#menuKorgImportBtn {
+    background-color: @accent-orange-lite;
+    border: 1px solid @accent-orange-bdr;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 8px 12px;
+    color: @text-white;
+}
+QPushButton#menuKorgImportBtn:hover {
+    background-color: @accent-orange;
+}
+
+QLabel#browserContextLabel {
+    font-size: 11px;
+    font-weight: bold;
+    color: @accent-orange-bdr;
+    border: none;
+    padding: 0px 4px;
+}
+
+
+
+
+
+

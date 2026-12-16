@@ -1,0 +1,22 @@
+18 Passo — Categorias Reais no Sound Browser e Estado Inicial "Vazio"
+
+1. Diagnóstico (Por que todas as categorias mostram os mesmos sons hoje):
+   - No `BrowserView`, os botões de categoria (`Piano`, `E.Piano`, `Organ`, `Guitar`, `Bass`, `Strings`, `Brass`, `Synth`, `User 1`, `User 2`) ainda não emitem sinal `categorySelected(int)` para trocar os bancos exibidos.
+   - No `SoundCatalog`, existe apenas 1 lista de 16 bancos compartilhada, e antes de importar um `.sf2` o `LcdPanel` inicializa o `Sound Browser` com nomes fictícios de protótipo em vez de `"Vazio"`.
+
+2. Objetivo:
+   - Iniciar todas as categorias, bancos e slots como **"Vazio"** quando nenhuma biblioteca estiver carregada, deixando claro o que tem som real e o que está vazio.
+   - Separar o catálogo visual por **Categoria (10) × Banco (16) × Slot (16)**, mantendo o endereçamento MIDI global (`MSB:LSB:Program`) intacto para MIDI e Estilos.
+
+3. Plano de Implementação:
+   - `BrowserView`: adicionar sinal `categorySelected(int categoryIndex)` e `currentCategoryIndex()`; inicializar os 16 slots do `Sound Browser` como `"Vazio"`.
+   - `SoundCatalog`: estruturar `categories_[10][16][16]` (ou mapear `categoryIndex` + `bankIndex` + `slotIndex`) para que cada categoria tenha seus próprios bancos.
+   - Importação de `.sf2` GM (ex.: `OmegaGMGS2.sf2`): distribuir automaticamente os presets nas categorias corretas pelo número `Program` (`0–3, 6–7` -> `Piano`; `4–5` -> `E.Piano`; `16–23` -> `Organ`; `24–31` -> `Guitar`; `32–39` -> `Bass`; `40–55` -> `Strings`; `56–79` -> `Brass`; `80–103` -> `Synth`; extras/customizados -> `User 1` / `User 2`), deixando os demais slots como `"Vazio"`.
+   - Atualizar `KbdSetView` (`UP1–3` / `LOW`) para refletir o timbre real selecionado ou `"Vazio"` quando não houver som atribuído.
+
+---
+### Status Implementado (Etapa 18 - Concluída)
+- **Catálogo Visual por Categoria (`SoundCatalog.hpp/.cpp`):** 10 Categorias × 16 Bancos × 16 Slots (`std::optional<SoundPatchEntry>`), `classifyGmCategory()` e `addPatchToCategoryAuto()` distribuindo >16 presets em sequência sem truncar.
+- **BrowserView e LcdPanel (`BrowserView.hpp/.cpp`, `LcdPanel.cpp`):** Sinal `categorySelected(int)` conectado e inicialização padrão com `"Vazio"`.
+- **Orquestração (`MainWindow.cpp`):** Atualização por `(categoria, banco)` ao importar `.sf2` e proteção contra seleção de slots `"Vazio"`.
+- **Testes:** `ctest --test-dir build/debug --output-on-failure` (`6/6` passaram, incluindo novos casos em `SoundCatalogTests`).

@@ -1,0 +1,176 @@
+## Tarefa: auditar e aprimorar a reprodução de arquivos SF2
+
+Quero que você investigue e melhore o suporte a SoundFont 2 no sintetizador. O objetivo é reproduzir corretamente os dados do SF2 e os eventos MIDI, evitando notas presas, presets incorretos, falhas de fila e diferenças causadas por erros de implementação.
+
+**Não altere o comportamento às cegas.** Primeiro inspecione a arquitetura e os testes existentes. Depois implemente melhorias em etapas, acrescente testes automatizados e apresente evidências do resultado.
+
+### 1. Verifique a correção recente da fila
+
+Foi feito o seguinte ajuste:
+
+- `cmdQueue_` passou de capacidade 512 para 4096;
+- `applyChannelMixerState()` passou a enviar CC 7 apenas para canais cujo volume efetivo mudou;
+- o objetivo é evitar overflow e descarte de `NoteOff`.
+
+Audite essa implementação e confirme:
+
+1. Qual é a capacidade real da `SpscQueue` e se ela usa um espaço reservado — por exemplo, se uma fila com tamanho 4096 comporta apenas 4095 itens.
+2. Se a fila é realmente SPSC: há exatamente um produtor e um consumidor? Se houver mais produtores, corrija a arquitetura ou use uma fila adequada; não presuma que aumentar a capacidade resolve uma violação de thread-safety.
+3. Se `lastSentVolume_` é atualizado somente quando o CC 7 é efetivamente enfileirado.
+4. Se o estado do volume é consistente quando a fila está cheia, quando um canal é silenciado ou reativado e quando Mute/Solo é alterado rapidamente.
+5. Se comandos importantes, especialmente `NoteOff`, podem ser descartados silenciosamente.
+6. Se a fila cheia é observável por telemetria ou logs seguros para a thread de áudio. Não faça alocação, I/O ou logging bloqueante no callback de áudio.
+7. Se a política em caso de fila cheia preserva a consistência. Considere coalescer controles substituíveis, como CC 7, sem descartar eventos críticos de nota.
+
+**Importante:** não trate 4096 como garantia contra overflow. Verifique também a taxa de produção, a frequência de consumo e o comportamento sob carga.
+
+### 2. Audite o caminho MIDI e o estado dos canais
+
+Revise o processamento e a ordem dos eventos MIDI, incluindo:
+
+- `NoteOn` com velocity 0 tratado como `NoteOff`;
+- `NoteOff` com canal e nota corretos;
+- sustain pedal (CC 64), incluindo liberação correta das notas sustentadas;
+- All Sound Off (CC 120), All Notes Off (CC 123) e Reset All Controllers (CC 121);
+- volume (CC 7), expression (CC 11), pan (CC 10), sustain e demais controles implementados;
+- Program Change, Bank Select (CC 0 e CC 32) e combinação correta de banco e preset;
+- pitch bend, faixa configurada de bend e reset;
+- eventos simultâneos, eventos no mesmo tick e mudança de estado entre canais;
+- tratamento de mensagens MIDI inválidas ou incompletas;
+- estado correto ao pausar, parar, reiniciar ou trocar de arquivo.
+
+Garanta que Mute/Solo não deixe notas presas. Documente se Mute apenas zera o ganho ou se envia comandos de liberação de notas; escolha o comportamento conscientemente e teste-o.
+
+### 3. Audite a leitura e a seleção de presets SF2
+
+Inspecione o parser e o carregamento do arquivo. Valide:
+
+- cabeçalhos RIFF/SFBK e limites de chunks;
+- chunks obrigatórios e opcionais;
+- índices de presets, instrumentos, zonas e amostras;
+- limites de índices e referências inválidas;
+- presets com várias zonas e faixas de key/velocity;
+- zonas globais e locais;
+- seleção correta de preset, banco e canal;
+- presets de bateria e convenções de canal/banco adotadas pelo projeto;
+- arquivos truncados, malformados, grandes ou com valores extremos;
+- tratamento de versão SF2 não suportada.
+
+Nenhum arquivo inválido deve causar leitura fora dos limites, overflow numérico, travamento ou corrupção de estado. Prefira erro explícito e diagnóstico útil a continuar com dados parcialmente inválidos.
+
+### 4. Confira os geradores e moduladores SF2
+
+Compare a implementação com a especificação SF2 usada pelo projeto, registrando o que é suportado e o que ainda não é. Revise especialmente os geradores usados pelo sintetizador, conforme aplicável:
+
+- faixa de teclas e velocidades;
+- ajustes de transposição e afinação;
+- coarse/fine tune;
+- escala por nota;
+- envelopes de volume e modulação;
+- filtro e sua frequência de corte e ressonância;
+- LFOs e modulações;
+- atenuação;
+- pan;
+- ajuste de início e fim da amostra;
+- loop start/end e modos de loop;
+- sample rate e pitch da amostra;
+- limites de instrumentos e zonas.
+
+Verifique a combinação entre valores globais e locais, valores padrão e faixas permitidas. Não ignore moduladores padrão previstos pela especificação. Se algum recurso não estiver implementado, documente-o e crie testes para impedir que pareça suportado quando não está.
+
+### 5. Confira áudio, vozes e efeitos
+
+Audite:
+
+- interpolação de amostras;
+- reprodução de loops sem clique;
+- envelopes de ataque, decaimento, sustain e release;
+- término de vozes e liberação após `NoteOff`;
+- alocação e roubo de vozes, com política previsível;
+- clipping, saturação e valores NaN/Inf;
+- limites de ganho e estabilidade numérica;
+- saída estéreo, pan e taxa de amostragem;
+- efeitos SF2 implementados, como chorus e reverb, caso existam;
+- comportamento quando não há preset ou instrumento carregado.
+
+O callback de áudio deve evitar locks, alocações dinâmicas, I/O e operações potencialmente bloqueantes. Se o código atual fizer alguma delas, proponha uma correção compatível com a arquitetura existente.
+
+### 6. Crie testes de regressão
+
+Acrescente testes automatizados, sem depender exclusivamente da audição. Inclua pelo menos:
+
+1. `NoteOn` seguido de `NoteOff`: a voz termina dentro do tempo esperado.
+2. `NoteOn` com velocity 0.
+3. Sustain ligado, `NoteOff`, sustain desligado: a nota é liberada.
+4. Flood de CC 7/Mute/Solo junto com notas: nenhum `NoteOff` se perde.
+5. Fila cheia: falha detectável e estado recuperável.
+6. Mudanças rápidas de volume, Mute e Solo: valor efetivo final correto.
+7. Troca de banco e preset: instrumento esperado é selecionado.
+8. Zona com key range e velocity range: seleção correta.
+9. Loop de amostra: reprodução contínua e saída finita.
+10. Arquivo SF2 truncado ou malformado: rejeição segura.
+11. Renderização com valores finitos: nenhuma amostra NaN/Inf.
+12. Troca de arquivo, parada e reinicialização: nenhuma nota ou estado antigo persiste.
+
+Use fixtures pequenas e determinísticas, incluindo SF2 sintéticos quando possível. Não faça testes frágeis baseados em igualdade exata de áudio entre plataformas.
+
+### 7. Faça testes de renderização e comparação
+
+Crie ou documente um procedimento reproduzível para renderizar MIDI com SF2 em WAV:
+
+- mesmas versões dos arquivos de entrada;
+- mesma taxa de amostragem, número de canais e duração;
+- mesma configuração de ganho, efeitos e controles;
+- logs dos presets e bancos selecionados;
+- registro de erros e de comandos rejeitados pela fila.
+
+Compare com uma implementação de referência, como FluidSynth, **apenas quando a configuração equivalente puder ser estabelecida**. Diferenças de interpolação, filtros, efeitos e implementação podem produzir áudio diferente sem indicar erro. Portanto:
+
+- compare eventos, duração das notas, seleção de presets, canais, picos e RMS;
+- use métricas de áudio com tolerâncias justificadas;
+- não exija igualdade bit a bit;
+- inclua `Mexebom.mid` como caso de regressão, se os arquivos puderem ser redistribuídos e testados no projeto;
+- se não puderem, crie um caso mínimo que reproduza a sobrecarga da fila e as notas presas.
+
+### 8. Entrega e relatório
+
+Ao terminar:
+
+1. Liste os arquivos alterados e o motivo de cada mudança.
+2. Explique a causa de cada problema encontrado, separando fatos de hipóteses.
+3. Informe exatamente quais partes da especificação SF2 são suportadas e quais não são.
+4. Mostre os comandos de build e teste executados e seus resultados.
+5. Informe eventuais avisos, limitações e testes que não puderam ser feitos.
+6. Não declare “SF2 perfeitamente fiel” sem uma definição objetiva e evidências. Descreva o nível de compatibilidade demonstrado.
+
+**Critério de conclusão:** build e testes passam; a sobrecarga de comandos não perde `NoteOff` silenciosamente; os casos de MIDI e SF2 acima têm testes; e as limitações conhecidas estão documentadas.
+
+---
+
+### 9. Roadmap para Compatibilidade 100% com a Especificação SF2
+
+O `TinySoundFont` (`tsf.h`) atual é excelente para prototipagem rápida e baixo peso, mas **não implementa 100% da especificação SoundFont 2.01 / 2.04** porque omite intencionalmente:
+1. **Moduladores SF2** (padrão e customizados: ex. `Mod Wheel → Vibrato`, `Velocity → Filtro Cutoff`, `CCs → Geradores`).
+2. **Efeitos integrados por envio:** `ChorusEffectsSend` (gerador 15) e `ReverbEffectsSend` (gerador 16).
+3. **Amostras 24-bit (`sm24` do SF2.04)** e **interpolação de alta ordem** (cúbica/sinc, evitando aliasing em transposições grandes).
+
+#### O que o sistema precisa para respeitar 100% do que foi colocado no `.sf2`:
+- **1. Trocar ou adicionar backend completo via `ISoundSource` (Recomendado: `FluidSynth` / `libfluidsynth`):**
+  - Como o sistema já usa a interface desacoplada `ISoundSource`, basta criar uma implementação `FluidSynthSource : public ISoundSource` (ou substituir `SoundFontSource`) mantendo `SoundCatalog`, `SoundBankManager` e `AudioEngine` intactos.
+  - O `FluidSynth` implementa nativamente todos os geradores SF2, moduladores padrão e customizados, Chorus, Reverb, amostras 24-bit, *Exclusive Class* (ex.: chimbal aberto/fechado) e interpolação de 4ª/7ª ordem. *(Observação: validar compatibilidade da licença LGPL-2.1 na distribuição do app).*
+- **2. Garantia absoluta contra perda de `NoteOff`:**
+  - Separar ou coalescer CCs contínuos (`CC 7`, `CC 11`, `PitchBend`) para que rajadas de controle nunca causem overflow e nunca descartem `NoteOn`/`NoteOff`.
+- **3. Teste de validação cruzada (WAV de referência):**
+  - Renderizar os mesmos `.mid` + `.sf2` (ex.: `Mexebom.mid` + `OmegaGMGS2.sf2`) offline em WAV e comparar picos, RMS, duração das notas e presença de Reverb/Chorus contra a saída de referência do FluidSynth.
+
+---
+
+### 10. Status da Implementação do Backend (Validação Parcial)
+- **`ISoundSource` (`src/audio/ISoundSource.hpp`):** Estendida com métodos MIDI/mixer polimórficos para suportar múltiplos backends.
+- **`FluidSynthSource` (`src/audio/FluidSynthSource.hpp/.cpp`):** Backend FluidSynth `2.5.1` (linking dinâmico via `libfluidsynth-3.dll`, opção `PROSOUND_ENABLE_FLUIDSYNTH=ON`), com Reverb, Chorus e interpolação de 7ª ordem configurados.
+- **Coalescência de Controles Contínuos (`SoundFontSource` e `FluidSynthSource`):** `CC 7`, `CC 11` e `PitchBend` usam slots atômicos coalescidos por canal, deixando a `SpscQueue<..., 4096>` exclusiva para comandos críticos (`NoteOn`, `NoteOff`, `SelectPreset`, `CC 0/32/64/120/121/123`).
+- **`OfflineMidiRenderer` (`src/audio/OfflineMidiRenderer.hpp/.cpp`):** Renderizador determinístico offline MIDI+SF2 para WAV (16-bit PCM estéreo).
+- **Análise de Licença:** FluidSynth `2.5.1` é **LGPL-2.1** (linking dinâmico `libfluidsynth-3.dll` permite redistribuição com aviso LGPL-2.1 e possibilidade de substituição da DLL pelo usuário). **Ressalva crítica:** a build MSYS2 de `libfluidsynth-3.dll` depende de `libreadline8.dll` (**GPL-3.0**), exigindo recompilar o FluidSynth sem `readline` antes de qualquer distribuição comercial fechada.
+- **Testes (`tests/FluidSynthTests.cpp`):** `ctest` executado após a última compilação — **11/11 testes passaram**, incluindo fixture sintética SF2.04 para `sm24` (24-bit), modulador customizado (`CC 1 → Initial Attenuation`) e *Exclusive Class*. Comparação offline `Mexebom.mid` (3.0s): `TSF peak=0.229287 rms=0.0331068 | FluidSynth peak=0.116935 rms=0.016502`.
+- **Seletor Visual (`AudioView` / `SoundLibraryController` / `MainWindow`):** Adicionado seletor `Motor SF2` (`TinySoundFont (MIT)` / `FluidSynth (LGPL-2.1)`) na aba `Audio`.
+- **Pendência para distribuição comercial fechada:** recompilar `libfluidsynth-3.dll` sem `readline` (para remover a dependência transitiva `libreadline8.dll` GPL-3.0 do MSYS2).

@@ -1,0 +1,9 @@
+Minha sugestão de ordem:
+
+Entrada MIDI e detecção de acordes — validar o fluxo do teclado controlador e reconhecer acordes.
+Motor de áudio — escolher SoundFont, samples ou síntese e substituir o tom de teste de 440 Hz.
+Sequenciador e estilos — definir como INTRO, MAIN, FILL, BREAK e END disparam e acompanham os acordes.
+Conectar mixer e controles — faders, mute/solo, VU e clip ao áudio.
+Registration Memory persistente — salvar e restaurar configurações, com FREEZE.
+
+Se você quer seguir pelo caminho mais seguro, começamos pela entrada MIDI e detecção de acordes; isso estabelece uma base para o acompanhamento e para as partes UP/LOW.

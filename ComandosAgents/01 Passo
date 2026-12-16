@@ -1,0 +1,33 @@
+Quero criar um programa arranjador musical inspirado no funcionamento de arranjadores Ketron, usando C++ e Qt. Antes de instalar ferramentas ou criar o projeto, faça uma análise do computador e verifique o que já está disponível.
+
+Objetivo desta etapa:
+1. Identificar sistema operacional e versão, arquitetura (x64/ARM), processador, memória RAM e espaço em disco.
+2. Verificar se estão instalados:
+   - compilador C++ e respectivo ambiente (por exemplo, MSVC/Visual Studio no Windows);
+   - Qt e versão, incluindo módulos disponíveis;
+   - CMake;
+   - Ninja ou outro gerador de build;
+   - Git;
+   - SDKs e runtimes relevantes;
+   - bibliotecas e dispositivos de áudio disponíveis.
+3. Não instale, não atualize, não remova nem altere nada nesta etapa.
+4. Não presuma o sistema operacional. Detecte-o primeiro.
+5. Execute apenas comandos de leitura/diagnóstico. Não exponha senhas, tokens ou outros dados pessoais.
+6. Apresente os resultados em uma tabela com: componente, encontrado?, versão/localização e observações.
+7. Separe claramente:
+   - o que já está pronto;
+   - o que está faltando;
+   - possíveis incompatibilidades;
+   - o que precisaremos instalar para uma configuração mínima de desenvolvimento C++/Qt.
+8. Antes de qualquer instalação, mostre um plano com os pacotes e versões recomendados, explique por que cada item é necessário e peça minha confirmação.
+
+Contexto do produto:
+- Será um arranjador musical em tempo real, inspirado em Ketron.
+- A interface será feita com Qt.
+- O núcleo será em C++.
+- A aplicação deverá tocar padrões de acompanhamento sincronizados com os acordes e permitir mudanças de variação durante a execução.
+- Ainda não defini o formato dos estilos nem o motor de áudio. Não escolha nem baixe samples, SoundFonts ou bibliotecas sem antes explicar as opções e pedir minha aprovação.
+- Considere desde o início baixa latência e estabilidade: evitar alocações, bloqueios, operações de disco e processamento pesado no thread de áudio.
+- Não implemente o programa ainda. Nesta fase, apenas inspecione o computador, relate o diagnóstico e proponha os próximos passos.
+
+Comece informando qual sistema operacional foi detectado e quais comandos de diagnóstico pretende executar. Em seguida, execute-os de forma segura e apresente o relatório.

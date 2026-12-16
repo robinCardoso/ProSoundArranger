@@ -1,0 +1,135 @@
+Para fazer o Korg Pa700 / Pa4X funcionar com Local Control = Off usando os timbres internos do próprio teclado (e não os .sf2 do PC), o plano de implementação se divide em 4 passos cirúrgicos dentro da sua estrutura atual.
+
+Passo 1: Criar o MidiOutputManager em src/midi/
+
+Como você já usa RtMidi, basta espelhar a estrutura do seu MidiInputManager criando MidiOutputManager.hpp e MidiOutputManager.cpp usando RtMidiOut.
+Ele deve expor métodos diretos e thread-safe para envio:
+• sendNoteOn(int channel, int note, int velocity)
+• sendNoteOff(int channel, int note)
+• sendControlChange(int channel, int cc, int value)
+• sendProgramChange(int channel, int program)
+• sendKorgSound(int channel, int msb, int lsb, int program): envia em sequência CC 0 (msb), CC 32 (lsb) e Program Change (program). É isso que faz o Pa700/Pa4X carregar o timbre interno exato (ex: Grand Piano RX, Musette, etc.).
+• sendSysEx(const std::vector<unsigned char>& bytes)
+
+Passo 2: Expandir o MidiInputManager::handleRawBytes()
+
+Hoje o seu MidiInputManager só extrai NoteOn e NoteOff. Você precisa:
+
+1. Desativar o filtro de SysEx do RtMidi: Na inicialização do RtMidiIn, garanta que midiIn\_->ignoreTypes(false, true, true); seja chamado (por padrão, o RtMidi ignora mensagens SysEx 0xF0...0xF7 e Clock!).
+2. Adicionar novos sinais:
+   • controlChangeReceived(int channel, int cc, int value) (para capturar pedal de sustain CC64, Modulation CC1, Expression CC11 e faders/knobs).
+   • pitchBendReceived(int channel, int value) (para o joystick da Korg).
+   • sysExReceived(const QByteArray& data) (essencial para rastrear os botões físicos Start/Stop, Variation 1-4, Fill e Kbd Set do painel do Pa700/Pa4X).
+
+Passo 3: Criar o Roteador MIDI e Mapa de Canais Korg (Pa700 / Pa4X)
+
+Para não misturar os canais do ritmo com os canais que você toca ao vivo nas mãos, configure no teclado (Global > MIDI > MIDI In Channels) e no seu código um mapa fixo padrão Korg:
+
+Parte no ProSound Canal MIDI (1–16) Função no Korg Pa700/Pa4X
+CH 1 – 8 (Mixer MIDI) Canais 1 a 8 Trilhas do Ritmo (Bateria no CH 10, Baixo no CH 9, Acordes nos CH 11–16)
+UP 1 (Mixer Voice) Canal 1 (ou 4) Timbre principal da mão direita
+UP 2 (Mixer Voice) Canal 2 (ou 5) Segunda camada da mão direita
+UP 3 (Mixer Voice) Canal 3 (ou 6) Terceira camada da mão direita
+LOW (Mixer Voice) Canal 4 (ou 7) Timbre da mão esquerda (abaixo do Split)
+
+Nota sobre canais: Na linha Korg Pa, o padrão de fábrica do MIDI In costuma atribuir Canais 1 a 4 para Upper 1–3 e Lower, e Canais 9 a 16 para o Style (9=Bass, 10=Drum, 11=Perc, 12–16=Acc1–5). Recomendo adotar esse padrão exato no seu MidiRouter para evitar conflito de canais entre as mãos e o ritmo!
+
+Como o Roteamento de Notas (Local Control Off) vai funcionar:
+
+Quando você tocar uma tecla no Korg:
+
+1. O Korg envia NoteOn no canal global configurado no teclado (ex: Canal 1).
+2. O MainWindow (ou uma nova classe MidiRouter) verifica o ponto de Split (do SplitView):
+   • Se a nota < SplitPoint: Envia para core*.handleMidiNoteOn() (para reconhecer o acorde) E, se o botão LOW estiver ativo (não mutado) no Mixer Voice, envia midiOut*->sendNoteOn(CANAL*LOW, note, vel) de volta para o Korg tocar o som da mão esquerda.
+   • Se a nota >= SplitPoint: Para cada camada ativa (UP1, UP2, UP3) no Mixer Voice, envia midiOut*->sendNoteOn(CANAL_UPx, note + octaveShift, vel) de volta para o Korg.
+3. Pedal Sustain / Pitch Bend: Repassa automaticamente os CCs recebidos do Korg para todos os canais ativos (UP1, UP2, UP3, LOW).
+
+Passo 4: Direcionar o MidiFilePlayer / Motor de Ritmos para o MidiOutputManager
+
+Hoje a sua midiSchedulerThread\* avança o MidiFilePlayer::advanceFrames() e toca os eventos no sampler interno (SoundBankManager).
+Para tocar nos sons internos do Korg:
+• Adicione um modo de saída (Internal SF2 vs External Hardware MIDI) no AudioView ou MenuView.
+• Quando estiver em modo External MIDI, em vez de mandar o NoteOn/NoteOff/CC do MidiFilePlayer para o SoundBankManager, o agendador envia direto para midiOut\_->sendNoteOn(...), aplicando a transposição do acorde detectado pelo ChordRecognizer.
+
+Arquitetura do Passo 03: KorgMidiRouter + Rastreamento
+
+1. Mapa de Canais Padrão Korg Pa (Evitando conflitos)
+
+Para que o teclado não misture as notas das suas mãos com as trilhas do ritmo, padronize assim no código (e configure igual em Global > MIDI > MIDI In Channels no Pa700/Pa4X):
+• Canais 1 a 4 (0..3 em 0-indexed): Camadas em tempo real (UP1 = Ch 1, UP2 = Ch 2, UP3 = Ch 3, LOW = Ch 4).
+• Canais 9 a 16 (8..15 em 0-indexed): Trilhas do Ritmo / Style (CH 9 = Bass, CH 10 = Drum, CH 11 = Perc, CH 12–16 = Acc 1–5).
+
+2. Como o KorgMidiRouter vai trabalhar
+
+Criaremos uma classe src/midi/KorgMidiRouter.hpp/.cpp que fica entre o MidiInputManager, o ArrangerCore e o MidiOutputManager:
+• Modo de Saída (OutputTarget): Alterna entre InternalSF2 (comportamento atual) e ExternalKorgMidi (envia tudo via MidiOutputManager e silencia o sampler interno para não dobrar som).
+• Roteamento de Teclado (Local Control Off):
+• Recebe NoteOn/NoteOff do Korg.
+• Se nota < splitPoint (ex: < 60 / C3): envia para o ChordRecognizer (ArrangerCore) e, se LOW estiver ativo no MixerPanel, reenvia o NoteOn/NoteOff no Canal 4 para o Korg tocar o timbre LOW.
+• Se nota >= splitPoint: para cada camada ativa (UP1, UP2, UP3), aplica o deslocamento de oitava (OCT) e envia no respectivo canal (Canais 1, 2 ou 3) de volta para o Korg.
+• Controles Expressivos: Repassa ControlChange (Sustain CC 64, Modulation CC 1, Expression CC 11) e PitchBend recebidos do teclado para todos os canais ativos (UP1–3 e LOW).
+• Sincronização de Mixer e Timbres:
+• Quando você mexer no Volume, Mute ou Solo no MixerPanel (tanto no Mixer Voice quanto no Mixer MIDI), o roteador dispara sendControlChange(ch, 7, volume) para o Korg.
+• Quando você selecionar um timbre no PresetPickerDialog (com MSB, LSB e PC), ele chama midiOut\_->sendBankAndProgram(ch, msb, lsb, prog).
+
+3. Monitor / Rastreador de Controles e SysEx na MenuView (ou MidiPlayerView)
+
+Como você pediu que o sistema rastreie os sons e controles MIDI do teclado, vamos incluir um Log Hexadecimal ao Vivo na UI que exibe cada CC, Program Change e SysEx (F0 ... F7) recebido quando você aperta Start/Stop, Variation 1-4, Fill ou gira um knob no Pa700/Pa4X, com um botão "Mapear / MIDI Learn" para vincular o código capturado diretamente aos botões do seu RhythmStrip.
+
+Essa visão conecta perfeitamente todas as peças do seu projeto: se você unificar a representação de timbres agora (tratando um timbre do Korg e um preset SF2 sob a mesma estrutura de catálogo), tanto o Criador de Ritmos (Style Creator) quanto o Tocador de MIDI (MidiFilePlayer) e o Modo Ao Vivo (KbdSetView / MixerPanel) vão funcionar sem gambiarras.
+Aqui está o planejamento completo da arquitetura para integrar o Catálogo Korg (MSB/LSB/PC), o MidiFilePlayer via Korg e preparar o terreno para o Style Creator.
+
+1. Como funciona o Endereçamento de Timbres no Korg Pa700 / Pa4X
+
+Diferente do padrão GM simples (que usa só Program Change de 0 a 127), os timbres internos e de expansão (USER / DK) do Pa700 e Pa4X são identificados por 4 dados:
+
+1. Categoria / Família: Piano, E.Piano, Organ, Accordion, Guitar, Strings, Brass, Synth, Drum/SFX, User / Sampling.
+2. Bank Select MSB (CC 0): Geralmente 121 (sons de fábrica Korg/GM2) ou 120 (kits de bateria).
+3. Bank Select LSB (CC 32): Define a variação/banco específico dentro da família (ex: 0, 1, 2... até 64+ para bancos User e Legacy).
+4. Program Change (PC): Número de 0 a 127.
+
+5. Arquitetura Unificada no SoundCatalog e PresetPickerDialog
+
+Hoje o seu SoundCatalog provavelmente guarda bank e program para arquivos .sf2. Para suportar o Korg sem quebrar os .sf2:
+• No SoundCatalog (Modelo de Dados):
+• Adicione suporte a fontes do tipo HardwareKorg (ex: korg*pa700_pa4x.json), onde cada entrada armazena: name, category, msb, lsb, program e isDrumKit (bool).
+• No PresetPickerDialog (UI):
+• Adicione um filtro de fonte no topo ou na barra lateral: Todos | SF2 Interno | Korg Pa700/Pa4X.
+• Ao selecionar um timbre do Korg na lista:
+• Se o destino atual for ExternalKorgMidi, o sistema chama imediatamente korgRouter*->sendBankAndProgram(canal, msb, lsb, program) para você ouvir o som no teclado na hora (preview ao vivo).
+• Retorna os metadados (msb, lsb, program, name, sourceType) para o slot que chamou (UP1–3, LOW, CH 1–16 ou futuramente uma trilha do Style Creator).
+
+3. Como isso alimenta os seus 3 Módulos
+
+Módulo Como vai usar o Catálogo Korg (MSB/LSB/PC)
+
+1. Modo Ao Vivo (KbdSetView & MixerPanel) Ao clicar em UP1 ou CH 1, você escolhe o timbre Korg no PresetPickerDialog. O nome aparece no visor (PadPiano, KR-TubeSetGuitar) e ao salvar um Kbd Set ou Registration Memory (1–10), o JSON grava msb, lsb e program para restaurar todos os sons do Korg com 1 clique.
+2. Tocador de Músicas MIDI (MidiFilePlayer) Na tela MidiPlayerView (e respeitando o seletor OutputTarget), quando a saída estiver em External Korg MIDI, o midiSchedulerThread\_ desvia os eventos NoteOn, NoteOff, CC, PitchBend e ProgramChange do arquivo .mid direto para o KorgMidiRouter → MidiOutputManager, mutando o sampler SF2.
+3. Futuro Editor/Criador de Ritmos (Style Creator) Cada variação (Intro 1–3, Main A–D, Fill 1–4, Ending 1–3) e cada trilha (Drum, Perc, Bass, Acc 1–5) guardará no seu arquivo de projeto (.psstyle em JSON + trilhas MIDI) o par msb / lsb / program escolhido no PresetPickerDialog. Ao carregar o ritmo, o motor envia os 8 BankAndProgram de uma vez para os canais 9–16 do Korg antes de dar o Start.
+
+4. De onde tirar a lista completa de timbres do Pa700 / Pa4X?
+
+Você não precisa digitar milhares de timbres na mão:
+• Opção A (Base Inicial Rápida): O agente pode gerar agora um assets/catalogs/korg_pa_factory.json com todos os bancos padrão GM2 / Korg Pa Series organizados por categorias (Piano, E.Piano, Organ, Accordion, Guitar, Bass, Strings, Brass, Sax/Woodwind, Synth, Drum Kits) já com os valores reais de MSB, LSB e PC documentados no Voice Name List da Korg.
+• Opção B (Importador de .ins / .midnam / CSV): Podemos criar um pequeno importador no SoundCatalog que lê arquivos de definição de instrumento do Cakewalk (.ins) ou planilhas CSV exportadas do Korg Pa Manager, permitindo importar inclusive seus bancos USER e Sampler personalizados.
+
+Ordem Recomendada de Execução
+
+Para não misturar tudo em um único passo gigante, sugiro dividirmos em 2 etapas curtas:
+
+1. Etapa A (Agora): Estender o SoundCatalog e o PresetPickerDialog para suportar catálogos de hardware (msb, lsb, program), criar o arquivo base korg_pa_factory.json e conectar o preview/seleção ao KorgMidiRouter (para UP1–3, LOW e CH 1–16).
+2. Etapa B (Logo em seguida): Conectar o MidiFilePlayer e o MidiPlayerView ao KorgMidiRouter para tocar músicas .mid diretamente nos timbres internos do Korg (sem usar SF2) e permitir trocar os timbres de cada pista do .mid pelo PresetPickerDialog.
+   Para começarmos a Etapa A agora mesmo, me confirme:
+   • Você já aplicou a refatoração das 3 sub-abas na AudioView ou prefere fazer isso antes de mexer no PresetPickerDialog?
+   • Você tem algum arquivo .ins (Cakewalk) ou lista de timbres User do seu Pa700/Pa4X que queira importar junto com o banco de fábrica?
+
+---
+
+### Status da Implementação
+
+- **Passos 1 e 2 (Concluídos):**
+  - Criado `MidiOutputManager` (`src/midi/MidiOutputManager.hpp/.cpp`) com `RtMidiOut`, `sendNoteOn`, `sendNoteOff`, `sendControlChange`, `sendProgramChange`, `sendPitchBend`, `sendBankAndProgram` e `sendSysEx`.
+  - Expandido `MidiInputManager` (`src/midi/MidiInputManager.hpp/.cpp`) com `ignoreTypes(false, true, true)` e sinais `controlChangeReceived`, `pitchBendReceived`, `sysExReceived`.
+  - Adicionado seletor `Saída MIDI (Korg / Externo — MIDI Out)` na `AudioView` conectado em `MainWindow.cpp`.
+  - Validado via `ctest` (**11/11 testes passaram**).
+- **Pendentes:** Passo 3 (`MidiRouter` + mapa de canais Korg + Split) e Passo 4 (modo External Hardware MIDI no `MidiFilePlayer`).

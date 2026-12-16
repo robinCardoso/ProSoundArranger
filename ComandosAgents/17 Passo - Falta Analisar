@@ -1,0 +1,87 @@
+Para um motor profissional, eu separaria roteamento MIDI, estado de cada canal e renderização do SoundFont. E há uma distinção importante: respeitar um .sf2 não significa apenas selecionar o preset. O banco contém presets, instrumentos, zonas e amostras; os controles MIDI e de áudio em tempo real precisam ser implementados ou encaminhados pelo sintetizador usado.
+Proposta de plano — reprodução MIDI e configuração completa do SF2
+Etapa 17 — Documentar o estado atual antes de alterar o motor
+Peça ao agente que inspecione o código e documente:
+
+como os 24 canais são representados e numerados;
+como um evento MIDI é associado a um canal;
+como MSB, LSB e Program Change chegam ao SoundCatalog;
+quem mantém o estado de volume, expressão, pan, sustain e pitch bend;
+qual sintetizador interpreta o .sf2 e quais controles ele já suporta;
+como AudioEngine, SoundFontSource e a fila de eventos se relacionam;
+quais operações podem ocorrer no thread de áudio.
+
+Não implementar ainda. Primeiro, produzir um mapa dos componentes, lacunas e riscos de concorrência; citar arquivos e funções reais.
+Etapa 18 — Definir o modelo de evento e estado dos 24 canais
+Criar um estado independente para cada canal. Não limitar a lógica de roteamento aos canais MIDI convencionais 1–16: os 24 canais do aplicativo precisam continuar independentes, inclusive quando vários deles usam o mesmo endereço MIDI.
+Cada evento deve identificar claramente:
+
+canal do aplicativo: 0–23 internamente;
+tipo de evento e dados MIDI;
+momento de execução, em amostras ou ticks convertidos para amostras.
+
+Documentar separadamente como os canais do aplicativo são codificados na saída MIDI padrão, que só oferece 16 canais por porta. Não fazer conversão silenciosa nem presumir uma solução para arquivos MIDI de 24 trilhas: trilha não é o mesmo que canal. Para reprodução multipista acima de 16 canais, avaliar portas MIDI adicionais ou uma extensão interna do formato de projeto.
+Etapa 19 — Inventariar e validar os recursos de SF2
+Antes de prometer suporte a “tudo que existe no SF2”, identificar o que o formato e a engine realmente expõem.
+O inventário deve cobrir, no mínimo:
+
+presets e bancos;
+instrumentos e zonas;
+seleção e regiões de amostras;
+key range e velocity range;
+camadas e crossfades por velocity;
+pitch, afinação, root key e modos de loop;
+envelopes de volume e modulação;
+LFOs;
+filtros e ressonância;
+moduladores padrão e moduladores definidos pelo SoundFont;
+chorus e reverb;
+parâmetros globais e parâmetros por zona, conforme suportados pela engine.
+
+O agente deve classificar cada item como preservado pelo carregador, interpretado pela engine, controlável em tempo real, não suportado ou a validar. Não inventar controles na aplicação que a engine não consegue aplicar, nem substituir a configuração embutida no SF2 por valores padrão sem necessidade.
+Etapa 20 — Reprodução MIDI determinística
+Implementar a leitura e o agendamento de eventos MIDI sem bloquear o áudio. Preservar deltas de tempo e a ordenação de eventos simultâneos; converter ticks para tempo/amostras respeitando divisão PPQN ou SMPTE.
+Cobrir:
+
+Note On, Note Off e Note On com velocity zero;
+CC 0, CC 32 e Program Change, mantendo o estado por canal;
+volume, expression, pan, sustain, pitch bend e channel pressure;
+reset e tratamento de fim de arquivo;
+seek, stop e reinício sem notas presas;
+eventos de programa/banco em ordem variável, com resolução previsível;
+ausências e conflitos de preset com diagnóstico claro.
+
+A renderização deve continuar em blocos no callback de áudio, sem alocação dinâmica, I/O, locks bloqueantes ou carregamento de presets nesse thread.
+Etapa 21 — Testes de áudio e roteamento
+Criar testes reproduzíveis para:
+
+24 canais com patches e volumes independentes;
+canais simultâneos tocando notas diferentes;
+roteamento de ritmos para canais selecionados pelo usuário;
+camadas e faixas de velocity de presets reais;
+sustain, pitch bend, pan e controles suportados;
+presets/bancos inexistentes e bibliotecas removidas;
+stop/seek/fim do MIDI sem notas presas;
+estabilidade sob carga e ausência de clipping inesperado.
+
+Além dos testes unitários, incluir um teste de renderização para arquivo de áudio e registrar taxa de amostragem, tamanho de bloco, latência e picos de CPU.
+Ponto crítico para o agente: não tratar os 24 canais como “24 canais MIDI padrão em um único cabo”. São 24 canais independentes do motor; a compatibilidade com MIDI externo ou arquivos padrão deve ser definida explicitamente.
+Esse plano mantém o objetivo profissional sem assumir antecipadamente que a engine interpreta todos os recursos do SF2. O primeiro comando ao agente deve ser apenas a auditoria da Etapa 17; depois, com o resultado, definimos o modelo exato para a Etapa 18.
+
+---
+### Status Implementado
+- **Etapa 17 (Concluída):** Auditoria do motor MIDI/SF2 (`SoundFontSource`, `SoundBankManager`, `AudioEngine`, `TinySoundFont`).
+- **Etapa 18 (Concluída):** `SoundFontSource` expandido com `channel` (`0..15`), `selectPatchOnChannel()`, `controlChange()` (`CC 0/32/7/10/11/64`), `pitchBend()`, produtor sincronizado na `SpscQueue`, encaminhamento de canal real em `MainWindow.cpp` e testes em `SoundFontTests.cpp` (`ctest`: **9/9 testes passaram**).
+- **Etapa 20 (Concluída):** `MidiFilePlayer` (`src/core/MidiFilePlayer.hpp/.cpp`) conectado ao `MidiPlayerView` e `SoundLibraryController` (`Play`, `Pause`, `Stop`, `Seek`, `Lyrics`, *All Notes Off* nos 16 canais).
+- **Refinamentos de Precisão e Overflow (Concluídos):**
+  - `SoundFontSource`: adicionado contador atômico `droppedCommands_` sem bloquear a thread de áudio.
+  - `MidiFilePlayer`: adicionado `advanceFrames(frameCount, sampleRate, cb)` (relógio baseado em amostras) e reconstrução de `ProgramChange`, `CCs` (`0/32/7/10/11/64`) e `PitchBend` no `seek()`.
+  - `MainWindow` & `AudioEngine`: `midiSchedulerThread_` dedicada usando `audio_.totalFramesProcessed()` e `audio_.sampleRate()`.
+  - `MIXER MIDI 16` (`ChannelStrip`, `MixerPanel`): medidor de atividade/VU por canal e exibição de `Prog N` ou `"Não encontrado"`.
+  - **Testes (`SoundFontTests`, `MidiFilePlayerTests`):** `ctest` — **10/10 testes passaram**.
+
+- **Pendente de Implementação:**
+  1. *(Concluído)* Faders de **Volume**, **Mute (`M`)** e **Solo (`S`)** do `MIXER MIDI 16` conectados aos 16 canais reais no `SoundFontSource` (com escalonamento `(fader * midiCC7) / 127` e `SpscQueue` de `4096` comandos).
+  2. *(Concluído)* Nome real do timbre do `.sf2` (`channelPresetName`) exibido nas tiras do `MIXER MIDI 16` e mapeamento automático do Canal 10 (`channel == 9`) para bateria (`1:0:prog`) em `SoundLibraryController`.
+  3. **Pendente:** Sincronização de `Lyrics` por tempo atual (`currentTimeSeconds()`) na `MidiPlayerView`.
+  4. **Pendente:** Validação manual em execução real com dispositivo de áudio (minimizado, `seek()`, `stop()`, troca de dispositivo e troca de SoundFont durante reprodução).

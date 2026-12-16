@@ -1,0 +1,11 @@
+Com base na arquitetura atual do ProSound Arranger, implemente a camada de saída MIDI e expanda a entrada para suportar um teclado externo Korg Pa700/Pa4X com Local Control Off:
+1. Crie src/midi/MidiOutputManager.hpp e .cpp usando RtMidiOut (seguindo o mesmo padrão de gerenciamento de portas e sinais Qt do MidiInputManager). Adicione métodos thread-safe: sendNoteOn, sendNoteOff, sendControlChange, sendProgramChange, sendPitchBend, sendSysEx e sendBankAndProgram(int ch, int msb, int lsb, int prog).
+2. Atualize MidiInputManager para não ignorar mensagens SysEx (ignoreTypes(false, true, true)) e adicione decodificação e sinais Qt em handleRawBytes() para controlChangeReceived(ch, cc, val), pitchBendReceived(ch, val) e sysExReceived(QByteArray data).
+3. Adicione os novos arquivos ao CMakeLists.txt e crie um seletor de porta MIDI OUT na AudioView (ou MenuView) conectado ao MidiOutputManager."
+
+---
+### Status (Concluído)
+- `src/midi/MidiOutputManager.hpp/.cpp` criado e registrado no `CMakeLists.txt`.
+- `MidiInputManager` expandido com `ignoreTypes(false, true, true)` e decodificação de `CC`, `PitchBend` e `SysEx`.
+- Seletor `Saída MIDI (Korg / Externo — MIDI Out)` adicionado na `AudioView` e conectado em `MainWindow.cpp`.
+- Testes adicionados em `tests/MidiChordTests.cpp` (`ctest`: **11/11 testes passaram**).

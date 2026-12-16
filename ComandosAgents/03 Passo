@@ -1,0 +1,55 @@
+Proposta de Arquitetura Inicial — Arranjador Musical (C++ / Qt)
+
+Sem criar arquivos ou baixar dependências nesta etapa, apresento a arquitetura recomendada para o protótipo.
+
+1. Estrutura em 3 Camadas
+
+Camada de Interface (Qt 6 Widgets) — UI Thread
+
+Responsável apenas por exibição e interação: botões de transporte (Play/Stop), seleção de variação (A / B / C / D, Fill, Intro/Ending), painel de acordes, controle de BPM e indicador visual de batida/compasso.
+Não processa áudio nem agenda notas diretamente; apenas envia comandos para o núcleo e lê telemetria periodicamente (ex.: QTimer a 30–60 Hz).
+
+Núcleo Musical (ArrangerCore, C++ puro, sem dependência de Qt UI) — Real-Time Safe
+
+Relógio / Sequenciador Sample-Accurate: avança a contagem musical (bar, beat, tick) com base exata no número de samples processados pelo callback de áudio.
+Gerenciador de Estilos e Variações: controla a transição sincronizada entre seções (ex.: aguardar o próximo compasso ou batida para trocar de variação/fill, no estilo Ketron).
+Motor de Acordes / Voicing: adapta o acompanhamento ao acorde ativo em tempo real.
+
+Motor de Áudio (AudioEngine) — Audio Thread
+
+Executa o callback de áudio em alta prioridade.
+Puxa eventos do ArrangerCore e preenche o buffer de saída.
+Regras estritas: zero alocações (new/malloc), zero std::mutex, zero I/O de disco e zero chamadas de UI dentro do callback.
+2. Comparação de Opções de Áudio no Windows
+Opção	Latência Típica	Prós	Contras
+WASAPI Nativo (Shared / Exclusive)	Shared: ~10–20 ms
+Exclusive: ~2–5 ms	Nativo do Windows, sem dependências externas; modo Exclusive dá latência ultrabaixa.	API COM verbosa (IMMDevice, IAudioClient, gerenciamento manual de eventos/buffers).
+miniaudio (com backend WASAPI)	Shared: ~10–20 ms
+Exclusive: ~2–5 ms	Single-header em C/C++, zero dependências, suporta WASAPI Shared e Exclusive nativamente, fácil no CMake/MinGW.	Não inclui suporte nativo a ASIO (apenas se estendido).
+RtAudio	~2–20 ms (WASAPI/ASIO)	C++ maduro, suporta WASAPI e ASIO nativamente.	Mais arquivos para compilar/linkar; API um pouco mais verbosa que miniaudio.
+Qt Multimedia (QAudioSink)	~20–50+ ms	Já vem com o Qt.	Menos previsível para tempo real estrito e latência baixa.
+
+Recomendação para o protótipo: miniaudio usando WASAPI como backend padrão. Ele oferece a mesma baixa latência do WASAPI nativo (inclusive modo exclusivo, se necessário) com integração mínima no CMake e sem dependências externas. (Obs.: não baixaremos nada até sua aprovação).
+
+3. Como Evitar que a Interface Bloqueie o Áudio
+Separação total de threads: A UI roda no event loop do Qt; o áudio roda no thread de alta prioridade do driver.
+Comunicação Lock-Free:
+UI → Áudio: Fila circular SPSC (Single-Producer Single-Consumer) sem mutex para comandos discretos (Play/Stop, troca de variação, acorde) e std::atomic para parâmetros simples (BPM, volume).
+Áudio → UI: Variáveis std::atomic (ex.: compasso/batida atual, nível de pico) lidas pela UI via QTimer.
+Pré-alocação: Buffers e estruturas musicais são alocados antes de iniciar o stream de áudio.
+4. Como Fixar o Qt do MSYS2 (C:\msys64\mingw64) e Evitar Conflito com C:\Qt
+
+Para garantir que o projeto nunca misture headers ou DLLs entre o Qt 6.10.1 (MSYS2) e o Qt 6.10.2 (C:\Qt):
+
+Configurar um CMakePresets.json (ou argumentos explícitos do CMake) fixando:
+CMAKE_PREFIX_PATH = C:/msys64/mingw64
+CMAKE_C_COMPILER = C:/msys64/mingw64/bin/gcc.exe
+CMAKE_CXX_COMPILER = C:/msys64/mingw64/bin/g++.exe
+CMAKE_MAKE_PROGRAM = C:/msys64/mingw64/bin/ninja.exe
+Manter C:\msys64\mingw64\bin à frente no PATH durante build e execução, sem referenciar C:\Qt\6.10.2.
+
+Aguardando sua aprovação:
+
+Aprova esta arquitetura inicial em 3 camadas?
+Aprova o uso de miniaudio (backend WASAPI) para o protótipo de áudio, ou prefere outra opção da tabela?
+Podemos avançar para a criação da estrutura base do projeto (CMakeLists.txt, CMakePresets.json e esqueleto inicial)?

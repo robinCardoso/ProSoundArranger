@@ -1,0 +1,60 @@
+Eu estruturaria como um seletor de fonte sonora dentro do painel LCD de Sons, sem criar uma tela paralela. Assim, a organização visual já existente continua sendo a referência; o motor de áudio fica por trás dela.
+Modelo mental
+Separe três conceitos:
+
+Motor: SF2, SFZ, samples próprios ou síntese.
+Biblioteca: um arquivo SF2/SFZ ou uma pasta de samples.
+Instrumento/patch: um som selecionável dentro da biblioteca — por exemplo, piano, baixo ou bateria.
+
+Um SF2 pode conter um ou vários bancos e patches; um SFZ normalmente descreve um instrumento e referencia samples, mas uma pasta pode reunir vários SFZs. Portanto, não trate “um arquivo” como sinônimo de “um som”.
+Como encaixar no painel atual
+Dentro do painel LCD de Sons, preserve a hierarquia e os controles que já existem. Acrescente a seleção nessa ordem:
+Fonte sonora → Biblioteca/arquivo → Instrumento ou patch
+Exemplo:
+
+          
+            
+            
+          
+          Motor: SoundFont
+Biblioteca: Grand Piano.sf2
+Instrumento: Piano Bright
+Banco: 0   Programa: 5
+      Para SFZ:
+
+          
+            
+            
+          
+          Motor: SFZ
+Biblioteca: Minha Biblioteca
+Instrumento: Upright Piano
+      A lista de instrumentos só aparece quando a fonte escolhida oferece múltiplos sons. Para uma fonte com um único instrumento, selecione-o automaticamente. Evite mostrar números de banco/programa como informação principal; deixe-os em detalhes ou opções avançadas.
+Carregamento e memória
+Planeje o carregamento em duas etapas:
+
+Ao escolher uma biblioteca: valide o arquivo e leia seus metadados; não bloqueie a interface.
+Ao selecionar um instrumento: carregue/prepare os dados necessários em segundo plano e mostre estado de carregamento, pronto ou erro.
+Durante a reprodução: não faça leitura de disco nem alocação pesada na thread de áudio.
+
+Para SF2, carregar o SoundFont na memória pode ser uma boa opção, conforme o tamanho. Para SFZ, mantenha referências aos arquivos e carregue/cacheie os samples usados — carregar todos antecipadamente pode consumir muita memória. Use cache com limites e descarregue bibliotecas não utilizadas. “Pré-carregar” deve significar deixar pronto para tocar, não necessariamente manter toda a coleção na RAM.
+Etapas de implementação
+
+Mapear os componentes e a hierarquia atuais do painel LCD de Sons.
+Definir uma interface comum para as fontes: listar instrumentos, selecionar patch, carregar, tocar e descarregar.
+Implementar primeiro um motor e um formato, mantendo o tom de 440 Hz como fallback ou opção de teste.
+Integrar a navegação e os estados no painel existente.
+Depois adicionar os demais formatos sem alterar a estrutura visual principal.
+
+Antes de propor controles ou arquivos específicos, preciso ver como o painel LCD de Sons está organizado hoje — por exemplo, os arquivos da interface ou uma captura de tela. Assim, o seletor pode respeitar exatamente a estrutura que você já criou.
+
+---
+### Status Implementado (Etapa 15 - Catálogo MSB/LSB/Program + Backend SF2)
+- **Catálogo e Endereçamento MIDI:** `src/core/SoundCatalog.hpp/.cpp` (`MidiAddress{msb, lsb, program}`, `SoundPatchEntry`, `BankMapping`, `SoundCatalog` com mapeamento explícito por banco e movimentação de patches).
+- **Interface Comum:** `src/audio/ISoundSource.hpp`.
+- **Backend SF2 (TinySoundFont `tsf.h`, licença MIT):** `third_party/tinysoundfont/tsf.h` e `src/audio/SoundFontSource.hpp/.cpp` — carregamento fora do thread de áudio, troca de preset e notas via fila *lock-free* `SpscQueue<Sf2Command, 128>` drenada em `renderAudio()`.
+- **Testes:** `tests/SoundCatalogTests.cpp` e `tests/SoundFontTests.cpp` executados via `ctest --test-dir build/debug --output-on-failure` (`4/4` testes passaram).
+- **Menu → Pack Instalação e Integração com Sound Browser:**
+  - `src/ui/lcd/MenuView.hpp/.cpp`: Tela `Menu` com `Pack Instalação` (`Importar .sf2...`, `Exportar Pack... (Em breve)` desabilitado, `QProgressBar` animada e indicador de estado `Vazio / Carregando... / Carregado / Erro`; `QFileDialog` com `QApplication::activeWindow()`).
+  - `src/ui/lcd/BrowserView.hpp/.cpp` e `LcdPanel.hpp/.cpp`: `Sound Browser` atualizado via `setItems()` exibindo `[MSB:LSB:Program]` e emitindo `bankSelected()` / `itemSelected()`.
+  - `src/ui/MainWindow.hpp/.cpp`: Carregamento assíncrono em thread separada (`QThread::create`) fora do thread de áudio, preservando a biblioteca ativa em caso de cancelamento ou erro, atualização do `SoundCatalog` e envio de `selectPatch()` pelo thread principal (único produtor da `SpscQueue`). Validado manualmente com `OmegaGMGS2.sf2` (554 presets).

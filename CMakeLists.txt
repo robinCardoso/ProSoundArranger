@@ -1,0 +1,391 @@
+cmake_minimum_required(VERSION 3.24)
+project(ProSoundArranger VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+set(CMAKE_AUTOUIC ON)
+
+find_package(Qt6 REQUIRED COMPONENTS Widgets Test)
+
+set(MINIAUDIO_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniaudio")
+if(EXISTS "${MINIAUDIO_INCLUDE_DIR}/miniaudio.h")
+    set(HAVE_MINIAUDIO TRUE)
+else()
+    set(HAVE_MINIAUDIO FALSE)
+    message(STATUS "miniaudio.h not found in ${MINIAUDIO_INCLUDE_DIR}. Building AudioEngine in stub mode.")
+endif()
+
+option(PROSOUND_ENABLE_ASIO "Enable optional Steinberg ASIO SDK support" OFF)
+set(ASIO_SDK_DIR "" CACHE PATH "Path to local Steinberg ASIO SDK")
+if(PROSOUND_ENABLE_ASIO)
+    if(NOT EXISTS "${ASIO_SDK_DIR}/common/asio.h")
+        message(FATAL_ERROR "PROSOUND_ENABLE_ASIO=ON, but ASIO_SDK_DIR ('${ASIO_SDK_DIR}') does not contain common/asio.h.")
+    endif()
+    message(STATUS "ASIO SDK enabled from: ${ASIO_SDK_DIR}")
+endif()
+
+option(PROSOUND_ENABLE_FLUIDSYNTH "Enable FluidSynth SF2 backend (LGPL-2.1 dynamic)" ON)
+if(PROSOUND_ENABLE_FLUIDSYNTH)
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(FLUIDSYNTH QUIET IMPORTED_TARGET fluidsynth)
+    endif()
+    if(FLUIDSYNTH_FOUND)
+        message(STATUS "FluidSynth ${FLUIDSYNTH_VERSION} enabled (dynamic linking)")
+    else()
+        message(STATUS "FluidSynth not found; building without FluidSynthSource.")
+    endif()
+endif()
+
+add_executable(ProSoundArranger
+    src/main.cpp
+    src/core/ArrangerCore.hpp
+    src/core/ArrangerCore.cpp
+    src/core/AudioCommands.hpp
+    src/core/CatalogPersistence.hpp
+    src/core/CatalogPersistence.cpp
+    src/core/ChordRecognizer.hpp
+    src/core/ChordRecognizer.cpp
+    src/core/SoundCatalog.hpp
+    src/core/SoundCatalog.cpp
+    src/core/SpscQueue.hpp
+    src/midi/MidiInputManager.hpp
+    src/midi/MidiInputManager.cpp
+    src/midi/MidiOutputManager.hpp
+    src/midi/MidiOutputManager.cpp
+    src/midi/KorgMidiRouter.hpp
+    src/midi/KorgMidiRouter.cpp
+    third_party/rtmidi/RtMidi.h
+    third_party/rtmidi/RtMidi.cpp
+    src/audio/miniaudio_impl.cpp
+    src/audio/AudioEngine.hpp
+    src/audio/AudioEngine.cpp
+    src/audio/ISoundSource.hpp
+    src/audio/SoundFontSource.hpp
+    src/audio/SoundFontSource.cpp
+    src/audio/SoundBankManager.hpp
+    src/audio/SoundBankManager.cpp
+    $<$<BOOL:${FLUIDSYNTH_FOUND}>:src/audio/FluidSynthSource.hpp>
+    $<$<BOOL:${FLUIDSYNTH_FOUND}>:src/audio/FluidSynthSource.cpp>
+    src/core/SoundLibraryController.hpp
+    src/core/SoundLibraryController.cpp
+    src/core/MidiLibraryManager.hpp
+    src/core/MidiLibraryManager.cpp
+    src/core/MidiFilePlayer.hpp
+    src/core/MidiFilePlayer.cpp
+    src/core/CatalogPersistence.hpp
+    src/core/CatalogPersistence.cpp
+    src/ui/MainWindow.hpp
+    src/ui/MainWindow.cpp
+    src/ui/ThemeLoader.hpp
+    src/ui/ThemeLoader.cpp
+    src/ui/GraphicsComboHelper.hpp
+    src/ui/GraphicsComboHelper.cpp
+    src/ui/dialogs/PresetPickerDialog.hpp
+    src/ui/dialogs/PresetPickerDialog.cpp
+    src/ui/SplitWidgets.hpp
+    src/ui/widgets/ChannelStrip.hpp
+    src/ui/widgets/MixerPanel.hpp
+    src/ui/widgets/MixerPanel.cpp
+    src/ui/widgets/PadsAuxPanel.hpp
+    src/ui/widgets/PadsAuxPanel.cpp
+    src/ui/widgets/RegistrationBar.hpp
+    src/ui/widgets/RegistrationBar.cpp
+    src/ui/widgets/RhythmStrip.hpp
+    src/ui/widgets/RhythmStrip.cpp
+    src/ui/lcd/AudioView.hpp
+    src/ui/lcd/AudioView.cpp
+    src/ui/lcd/BrowserView.hpp
+    src/ui/lcd/BrowserView.cpp
+    src/ui/lcd/KbdSetView.hpp
+    src/ui/lcd/KbdSetView.cpp
+    src/ui/lcd/MenuView.hpp
+    src/ui/lcd/MenuView.cpp
+    src/ui/lcd/MidiPlayerView.hpp
+    src/ui/lcd/MidiPlayerView.cpp
+    src/ui/lcd/PadView.hpp
+    src/ui/lcd/PadView.cpp
+    src/ui/lcd/SplitView.hpp
+    src/ui/lcd/SplitView.cpp
+    src/ui/lcd/LcdPanel.hpp
+    src/ui/lcd/LcdPanel.cpp
+)
+
+target_include_directories(ProSoundArranger PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${MINIAUDIO_INCLUDE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/rtmidi"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/tinysoundfont"
+)
+
+target_link_libraries(ProSoundArranger PRIVATE
+    Qt6::Widgets
+)
+
+if(WIN32)
+    target_link_libraries(ProSoundArranger PRIVATE ole32 winmm)
+    target_compile_definitions(ProSoundArranger PRIVATE __WINDOWS_MM__)
+endif()
+
+if(HAVE_MINIAUDIO)
+    target_compile_definitions(ProSoundArranger PRIVATE PROSOUND_HAVE_MINIAUDIO=1)
+endif()
+
+if(PROSOUND_ENABLE_ASIO)
+    target_compile_definitions(ProSoundArranger PRIVATE PROSOUND_HAVE_ASIO=1)
+    target_include_directories(ProSoundArranger PRIVATE
+        "${ASIO_SDK_DIR}/common"
+        "${ASIO_SDK_DIR}/host"
+        "${ASIO_SDK_DIR}/host/pc"
+    )
+endif()
+
+enable_testing()
+add_executable(ProSoundTests
+    tests/MidiChordTests.cpp
+    src/core/SoundCatalog.cpp
+    src/core/ArrangerCore.hpp
+    src/core/ArrangerCore.cpp
+    src/core/CatalogPersistence.hpp
+    src/core/CatalogPersistence.cpp
+    src/core/ChordRecognizer.hpp
+    src/core/ChordRecognizer.cpp
+    src/midi/MidiInputManager.hpp
+    src/midi/MidiInputManager.cpp
+    src/midi/MidiOutputManager.hpp
+    src/midi/MidiOutputManager.cpp
+    src/midi/KorgMidiRouter.hpp
+    src/midi/KorgMidiRouter.cpp
+    third_party/rtmidi/RtMidi.h
+    third_party/rtmidi/RtMidi.cpp
+)
+target_include_directories(ProSoundTests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/rtmidi"
+)
+target_link_libraries(ProSoundTests PRIVATE Qt6::Core)
+if(WIN32)
+    target_link_libraries(ProSoundTests PRIVATE winmm)
+    target_compile_definitions(ProSoundTests PRIVATE __WINDOWS_MM__)
+endif()
+add_test(NAME MidiChordTests COMMAND ProSoundTests)
+
+add_executable(AudioBackendTests
+    tests/AudioBackendTests.cpp
+    src/core/SoundCatalog.cpp
+    src/core/ArrangerCore.hpp
+    src/core/ArrangerCore.cpp
+    src/core/CatalogPersistence.hpp
+    src/core/CatalogPersistence.cpp
+    src/core/ChordRecognizer.hpp
+    src/core/ChordRecognizer.cpp
+    src/audio/AudioEngine.hpp
+    src/audio/AudioEngine.cpp
+    src/audio/ISoundSource.hpp
+    src/audio/SoundFontSource.hpp
+    src/audio/SoundFontSource.cpp
+    src/audio/SoundBankManager.hpp
+    src/audio/SoundBankManager.cpp
+    $<$<BOOL:${FLUIDSYNTH_FOUND}>:src/audio/FluidSynthSource.hpp>
+    $<$<BOOL:${FLUIDSYNTH_FOUND}>:src/audio/FluidSynthSource.cpp>
+    src/audio/miniaudio_impl.cpp
+)
+target_include_directories(AudioBackendTests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${MINIAUDIO_INCLUDE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/tinysoundfont"
+)
+if(WIN32)
+    target_link_libraries(AudioBackendTests PRIVATE ole32 winmm Qt6::Core)
+endif()
+if(HAVE_MINIAUDIO)
+    target_compile_definitions(AudioBackendTests PRIVATE PROSOUND_HAVE_MINIAUDIO=1)
+endif()
+add_test(NAME AudioBackendTests COMMAND AudioBackendTests)
+
+add_executable(SoundCatalogTests
+    tests/SoundCatalogTests.cpp
+    src/core/SoundCatalog.hpp
+    src/core/SoundCatalog.cpp
+)
+target_include_directories(SoundCatalogTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+add_test(NAME SoundCatalogTests COMMAND SoundCatalogTests)
+
+add_executable(SoundFontTests
+    tests/SoundFontTests.cpp
+    src/core/SoundCatalog.hpp
+    src/core/SoundCatalog.cpp
+    src/audio/ISoundSource.hpp
+    src/audio/SoundFontSource.hpp
+    src/audio/SoundFontSource.cpp
+    src/audio/SoundBankManager.hpp
+    src/audio/SoundBankManager.cpp
+    $<$<BOOL:${FLUIDSYNTH_FOUND}>:src/audio/FluidSynthSource.hpp>
+    $<$<BOOL:${FLUIDSYNTH_FOUND}>:src/audio/FluidSynthSource.cpp>
+)
+target_include_directories(SoundFontTests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/tinysoundfont"
+)
+add_test(NAME SoundFontTests COMMAND SoundFontTests)
+
+add_executable(SoundBankManagerTests
+    tests/SoundBankManagerTests.cpp
+    src/core/SoundCatalog.hpp
+    src/core/SoundCatalog.cpp
+    src/audio/ISoundSource.hpp
+    src/audio/SoundFontSource.hpp
+    src/audio/SoundFontSource.cpp
+    src/audio/SoundBankManager.hpp
+    src/audio/SoundBankManager.cpp
+    $<$<BOOL:${FLUIDSYNTH_FOUND}>:src/audio/FluidSynthSource.hpp>
+    $<$<BOOL:${FLUIDSYNTH_FOUND}>:src/audio/FluidSynthSource.cpp>
+    src/audio/SoundBankManager.hpp
+    src/audio/SoundBankManager.cpp
+    $<$<BOOL:${FLUIDSYNTH_FOUND}>:src/audio/FluidSynthSource.hpp>
+    $<$<BOOL:${FLUIDSYNTH_FOUND}>:src/audio/FluidSynthSource.cpp>
+)
+target_include_directories(SoundBankManagerTests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/tinysoundfont"
+)
+add_test(NAME SoundBankManagerTests COMMAND SoundBankManagerTests)
+
+add_executable(SoundLibraryControllerTests
+    tests/SoundLibraryControllerTests.cpp
+    src/core/SoundCatalog.hpp
+    src/core/SoundCatalog.cpp
+    src/core/SoundLibraryController.hpp
+    src/core/SoundLibraryController.cpp
+    src/core/MidiLibraryManager.hpp
+    src/core/MidiLibraryManager.cpp
+    src/core/MidiFilePlayer.hpp
+    src/core/MidiFilePlayer.cpp
+    src/core/CatalogPersistence.hpp
+    src/core/CatalogPersistence.cpp
+    src/audio/ISoundSource.hpp
+    src/audio/AudioEngine.hpp
+    src/audio/AudioEngine.cpp
+    src/audio/SoundFontSource.hpp
+    src/audio/SoundFontSource.cpp
+    src/audio/SoundBankManager.hpp
+    src/audio/SoundBankManager.cpp
+    $<$<BOOL:${FLUIDSYNTH_FOUND}>:src/audio/FluidSynthSource.hpp>
+    $<$<BOOL:${FLUIDSYNTH_FOUND}>:src/audio/FluidSynthSource.cpp>
+)
+target_include_directories(SoundLibraryControllerTests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/tinysoundfont"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniaudio"
+)
+target_link_libraries(SoundLibraryControllerTests PRIVATE Qt6::Core)
+add_test(NAME SoundLibraryControllerTests COMMAND SoundLibraryControllerTests)
+
+add_executable(MultiLibraryTests
+    tests/MultiLibraryTests.cpp
+    src/core/SoundCatalog.hpp
+    src/core/SoundCatalog.cpp
+)
+target_include_directories(MultiLibraryTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+add_test(NAME MultiLibraryTests COMMAND MultiLibraryTests)
+
+add_executable(CatalogPersistenceTests
+    tests/CatalogPersistenceTests.cpp
+    src/core/SoundCatalog.hpp
+    src/core/SoundCatalog.cpp
+    src/core/CatalogPersistence.hpp
+    src/core/CatalogPersistence.cpp
+)
+target_include_directories(CatalogPersistenceTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(CatalogPersistenceTests PRIVATE Qt6::Core)
+add_test(NAME CatalogPersistenceTests COMMAND CatalogPersistenceTests)
+
+add_executable(MidiLibraryManagerTests
+    tests/MidiLibraryManagerTests.cpp
+    src/core/MidiLibraryManager.hpp
+    src/core/MidiLibraryManager.cpp
+    src/core/MidiFilePlayer.hpp
+    src/core/MidiFilePlayer.cpp
+)
+target_include_directories(MidiLibraryManagerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(MidiLibraryManagerTests PRIVATE Qt6::Core)
+add_test(NAME MidiLibraryManagerTests COMMAND MidiLibraryManagerTests)
+
+add_executable(MidiFilePlayerTests
+    tests/MidiFilePlayerTests.cpp
+    src/core/MidiFilePlayer.hpp
+    src/core/MidiFilePlayer.cpp
+)
+target_include_directories(MidiFilePlayerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+add_test(NAME MidiFilePlayerTests COMMAND MidiFilePlayerTests)
+
+if(FLUIDSYNTH_FOUND)
+    foreach(_tgt IN ITEMS ProSoundArranger AudioBackendTests SoundFontTests SoundBankManagerTests SoundLibraryControllerTests)
+        target_compile_definitions(${_tgt} PRIVATE PROSOUND_HAVE_FLUIDSYNTH=1)
+        target_link_libraries(${_tgt} PRIVATE PkgConfig::FLUIDSYNTH)
+    endforeach()
+
+    add_executable(FluidSynthTests
+        tests/FluidSynthTests.cpp
+        src/core/SoundCatalog.hpp
+        src/core/SoundCatalog.cpp
+        src/core/MidiFilePlayer.hpp
+        src/core/MidiFilePlayer.cpp
+        src/audio/ISoundSource.hpp
+        src/audio/SoundFontSource.hpp
+        src/audio/SoundFontSource.cpp
+        src/audio/FluidSynthSource.hpp
+        src/audio/FluidSynthSource.cpp
+        src/audio/SoundBankManager.hpp
+        src/audio/SoundBankManager.cpp
+        src/audio/OfflineMidiRenderer.hpp
+        src/audio/OfflineMidiRenderer.cpp
+    )
+    target_compile_definitions(FluidSynthTests PRIVATE PROSOUND_HAVE_FLUIDSYNTH=1)
+    target_include_directories(FluidSynthTests PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/src"
+        "${CMAKE_CURRENT_SOURCE_DIR}/third_party/tinysoundfont"
+    )
+    target_link_libraries(FluidSynthTests PRIVATE PkgConfig::FLUIDSYNTH)
+    add_test(NAME FluidSynthTests COMMAND FluidSynthTests)
+endif()
+
+add_executable(KorgMidiRouterTests
+    tests/KorgMidiRouterTests.cpp
+    src/core/ArrangerCore.hpp
+    src/core/ArrangerCore.cpp
+    src/core/ChordRecognizer.hpp
+    src/core/ChordRecognizer.cpp
+    src/midi/MidiOutputManager.hpp
+    src/midi/MidiOutputManager.cpp
+    src/midi/KorgMidiRouter.hpp
+    src/midi/KorgMidiRouter.cpp
+    third_party/rtmidi/RtMidi.h
+    third_party/rtmidi/RtMidi.cpp
+)
+target_include_directories(KorgMidiRouterTests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/rtmidi"
+)
+target_link_libraries(KorgMidiRouterTests PRIVATE Qt6::Core)
+if(WIN32)
+    target_link_libraries(KorgMidiRouterTests PRIVATE winmm)
+endif()
+add_test(NAME KorgMidiRouterTests COMMAND KorgMidiRouterTests)
+
+add_executable(AudioViewTests
+    tests/AudioViewTests.cpp
+    src/ui/lcd/AudioView.hpp
+    src/ui/lcd/AudioView.cpp
+    src/ui/GraphicsComboHelper.hpp
+    src/ui/GraphicsComboHelper.cpp
+    src/audio/AudioEngine.hpp
+)
+target_include_directories(AudioViewTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(AudioViewTests PRIVATE Qt6::Widgets Qt6::Test)
+add_test(NAME AudioViewTests COMMAND AudioViewTests)
+

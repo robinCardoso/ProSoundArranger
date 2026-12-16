@@ -1,0 +1,28 @@
+21 Passo — Persistência Automática de Bibliotecas (.sf2) e Slots do Sound Browser
+
+1. Objetivo:
+   - Fazer o sistema lembrar automaticamente, ao fechar e reabrir (inclusive no modo Debug), quais `.sf2` foram instalados em `Pack Instalação`, suas prioridades, packs de destino (`U1–U10`) e atribuições manuais de slots no `Sound Browser`.
+   - Caso um `.sf2` salvo tenha sido movido ou apagado do disco, preservar a configuração e marcar a biblioteca como **`Ausente`** na lista de `Pack Instalação`, sem quebrar o app.
+
+2. Arquitetura (seguindo `pro-sound-architecture`):
+   - **Arquivo de configuração:** salvar em diretório de dados do usuário (ex.: `QStandardPaths::AppDataLocation + "/catalog.json"` passado ao `SoundLibraryController` na inicialização, mantendo `SoundLibraryController` sem dependência de widgets Qt).
+   - **`CatalogPersistence` (`src/core/CatalogPersistence.hpp/.cpp`):**
+     - Estender o JSON para persistir também:
+       - Lista de `LoadedPackMeta` (`libraryId`, `displayName`, `targetUserIndex`, `priority`).
+       - Atribuições de `userFamilies_[10][16]` (apenas referências `name`, `MSB:LSB:Program`, `libraryPath`).
+   - **`SoundLibraryController` (`src/core/SoundLibraryController.hpp/.cpp`):**
+     - `setPersistencePath(const std::string& jsonPath)`
+     - `saveState() const`: grava automaticamente após `importLibrarySync`, `removeLibrary`, `moveLibraryPriority` e `assignSlot`.
+     - `loadState()`: ao iniciar o app, lê o JSON, tenta recarregar cada `.sf2` no `SoundBankManager` (em background ou sob demanda) e restaura os slots em `SoundCatalog`. Se o arquivo não existir no disco, mantém o registro com `available = false` (`Ausente`).
+   - **`MainWindow.cpp`:**
+     - Apenas informa o caminho do JSON ao `SoundLibraryController` e chama `loadState()` na inicialização, atualizando `MenuView` e `BrowserView` ao concluir.
+
+3. Testes:
+   - Salvar estado com 2 bibliotecas + slot manual atribuído → criar novo `SoundLibraryController` → `loadState()` → verificar bibliotecas, prioridades e slot restaurados.
+   - Simular caminho de `.sf2` inexistente no JSON → verificar que `available == false` e que os dados não são descartados.
+
+4. Status da Implementação (Concluído):
+   - **`CatalogPersistence` (`src/core/CatalogPersistence.hpp/.cpp`):** Implementada escrita segura com `QSaveFile`, `saveControllerState()` e `loadControllerState()` com validação de schema e intervalos (`userIdx`, `familyIdx`, `MSB/LSB/Program`).
+   - **`SoundLibraryController` (`src/core/SoundLibraryController.hpp/.cpp`):** Adicionados `setPersistencePath()`, `saveState()` e `loadState()` com salvamento automático após importação, remoção, prioridade e atribuição de slots, preservando bibliotecas ausentes como `available = false`.
+   - **`MainWindow.cpp`:** Configura `QStandardPaths::AppDataLocation + "/catalog.json"`, chama `loadState()` na inicialização e atualiza `MenuView` e `BrowserView`.
+   - **Testes (`tests/SoundLibraryControllerTests.cpp`):** Validados cenários de salvar/recarregar, `.sf2` ausente e JSON malformado (`ctest`: **8/8 testes passaram**).

@@ -1,0 +1,25 @@
+"Implemente o suporte a catálogos de hardware Korg Pa700/Pa4X (MSB, LSB, Program Change) no SoundCatalog e no PresetPickerDialog, preparando a base para o modo ao vivo, o player MIDI e o futuro editor de ritmos:
+
+1. No SoundCatalog (src/core/SoundCatalog.hpp e .cpp):
+   • Estenda a estrutura de entrada de preset para suportar fontes de hardware (bool isHardwareKorg = false, int msb = 121, int lsb = 0, int program = 0, bool isDrumKit = false), mantendo total compatibilidade com os presets .sf2 existentes.
+   • Adicione suporte para carregar catálogos JSON de timbres Korg (assets/catalogs/korg_pa_factory.json) e um método para importar arquivos .csv simples (Categoria;Nome;MSB;LSB;PC;IsDrum) para facilitar a adição futura de timbres USER do Pa700/Pa4X.
+2. Crie o arquivo assets/catalogs/korg_pa_factory.json populado com uma biblioteca completa de fábrica da série Korg Pa / GM2 (incluindo bancos e variações LSB reais para Piano, E.Piano, Organ, Accordion/Musette, Guitar, Bass, Strings, Brass, Sax/Woodwind, Synth, Pads e Drum Kits em MSB 120).
+3. Atualize o PresetPickerDialog (src/ui/dialogs/PresetPickerDialog.hpp e .cpp) seguindo estritamente .cursor/rules/ui-style.mdc (estilos apenas em assets/styles/prosound_dark.qss):
+   • Adicione um filtro rápido no topo: Todos | SF2 Interno | Korg Pa700/Pa4X.
+   • Exiba na lista/tabela a coluna ou badge indicando MSB:LSB:PC quando o timbre for do Korg.
+   • Emita um sinal de preview ao clicar em um timbre (presetPreviewRequested(...)) e, ao confirmar (OK/duplo clique), retorne o preset completo (incluindo isHardwareKorg, msb, lsb, program).
+4. Conecte o PresetPickerDialog em MainWindow.cpp (KbdSetView slots UP1–3, LOW e MixerPanel canais CH 1–16):
+   • Quando o destino atual (OutputTarget) for ExternalKorgMidi e um timbre do Korg for selecionado (tanto no preview quanto na confirmação), envie imediatamente korgRouter\_->sendBankAndProgram(canal, msb, lsb, program) para o teclado.
+5. Adicione testes unitários em tests/ validando o carregamento de korg_pa_factory.json, a importação CSV e o envio correto de MSB/LSB/PC."
+
+---
+### Status (Concluído)
+- `SoundCatalog` estendido com `isHardwareKorg`, `isDrumKit`, `category`, `loadHardwareCatalogJson()` e `importHardwareCatalogCsv()`.
+- `assets/catalogs/korg_pa_factory.json` criado com bancos e variações LSB da linha Korg Pa / GM2 (incluindo Drum Kits em `MSB 120`).
+- `PresetPickerDialog` atualizado com filtro `Todos | SF2 Interno | Korg Pa700/Pa4X`, badge `MSB:LSB:PC`, sinal `presetPreviewRequested` e estilos em `assets/styles/prosound_dark.qss`.
+- Conectado aos slots `UP1–3 / LOW` da `KbdSetView` e aos canais do `MixerPanel` em `MainWindow.cpp`.
+- Testes adicionados em `tests/SoundCatalogTests.cpp` e `tests/KorgMidiRouterTests.cpp` (`ctest`: **12/12 testes passaram**).
+
+Logo após o agente finalizar essa etapa do catálogo de timbres, qual será o próximo bloco que você quer implementar?
+
+Conectar o MidiFilePlayer ao Korg (para tocar músicas .mid direto nos sons internos do Pa700/Pa4X sem usar SF2, podendo trocar os timbres de cada pista pela tela)Começar a estrutura do Editor / Criador de Ritmos (Style Creator) (definindo as trilhas Intro, Main A–D, Fill, Ending e gravação/edição de padrões usando os timbres do Korg)
