@@ -1,7 +1,11 @@
 #include "KorgStyleModel.hpp"
 
 #include <QFile>
+#include <QHash>
 #include <QStringList>
+
+#include <algorithm>
+#include <cmath>
 
 namespace prosound::core {
 
@@ -116,25 +120,129 @@ KorgStyleDocument KorgStyleBank::parseStyleByIndex(int internalIndex) const {
     if (internalIndex >= 0 && internalIndex < toc_.size()) {
         doc.name = toc_[internalIndex].name;
     }
-    doc.tempoBpm = 0; // Não inventa BPM se não houver evento 0x51
-    // Busca evento MIDI Meta Tempo (FF 51 03 <t1> <t2> <t3>) no payload
-    for (int i = 0; i + 5 < rawData_.size(); ++i) {
-        if (static_cast<std::uint8_t>(rawData_[i]) == 0xFF &&
-            static_cast<std::uint8_t>(rawData_[i + 1]) == 0x51 &&
-            static_cast<std::uint8_t>(rawData_[i + 2]) == 0x03) {
-            const std::uint32_t us =
-                (static_cast<std::uint32_t>(static_cast<std::uint8_t>(rawData_[i + 3])) << 16) |
-                (static_cast<std::uint32_t>(static_cast<std::uint8_t>(rawData_[i + 4])) << 8) |
-                static_cast<std::uint32_t>(static_cast<std::uint8_t>(rawData_[i + 5]));
-            if (us >= 200'000 && us <= 2'000'000) {
-                doc.tempoBpm = static_cast<int>(60'000'000u / us);
-                break;
-            }
-        }
+    doc.tempoBpm = 0;
+
+    const int mthd = rawData_.indexOf("MThd");
+    if (mthd < 0 || mthd + 14 > rawData_.size()) {
+        return doc; // sem SMF interno -> documento vazio (nao inventa dados)
     }
-    doc.numerator = 4;
-    doc.denominator = 4;
-    doc.lengthTicks = kKorgPpqn * 4;
+    const int ntracks = (static_cast<std::uint8_t>(rawData_[mthd + 10]) << 8) |
+                        static_cast<std::uint8_t>(rawData_[mthd + 11]);
+    const int division = (static_cast<std::uint8_t>(rawData_[mthd + 12]) << 8) |
+                         static_cast<std::uint8_t>(rawData_[mthd + 13]);
+    int ppqn = division & 0x7FFF;
+    if (ppqn <= 0) ppqn = kKorgPpqn;
+    const double scale = static_cast<double>(kKorgPpqn) / static_cast<double>(ppqn);
+
+    const auto readVlq = [this](int& p) -> int {
+        int v = 0;
+        int guard = 0;
+        while (p < rawData_.size() && guard++ < 5) {
+            const std::uint8_t b = static_cast<std::uint8_t>(rawData_[p++]);
+            v = (v << 7) | (b & 0x7F);
+            if ((b & 0x80) == 0) break;
+        }
+        return v;
+    };
+    const auto be32 = [this](int p) -> std::uint32_t {
+        return (static_cast<std::uint32_t>(static_cast<std::uint8_t>(rawData_[p])) << 24) |
+               (static_cast<std::uint32_t>(static_cast<std::uint8_t>(rawData_[p + 1])) << 16) |
+               (static_cast<std::uint32_t>(static_cast<std::uint8_t>(rawData_[p + 2])) << 8) |
+               static_cast<std::uint32_t>(static_cast<std::uint8_t>(rawData_[p + 3]));
+    };
+
+    QHash<int, QList<KorgStyleMidiEvent>> byChannel;
+    int maxTick = 0;
+    int numerator = 4;
+    int denominator = 4;
+
+    int pos = mthd + 14;
+    for (int t = 0; t < ntracks && pos + 8 <= rawData_.size(); ++t) {
+        if (QByteArray::fromRawData(rawData_.constData() + pos, 4) != QByteArrayLiteral("MTrk")) {
+            break;
+        }
+        const std::uint32_t len = be32(pos + 4);
+        int p = pos + 8;
+        const int end = std::min<int>(p + static_cast<int>(len), rawData_.size());
+        int absTick = 0;
+        std::uint8_t lastStatus = 0;
+        while (p < end) {
+            absTick += readVlq(p);
+            if (p >= end) break;
+            std::uint8_t status = static_cast<std::uint8_t>(rawData_[p]);
+            if (status < 0x80) {
+                status = lastStatus; // running status
+            } else {
+                ++p;
+                lastStatus = status;
+            }
+            if (status == 0xFF) {
+                if (p + 1 >= end) break;
+                const std::uint8_t metaType = static_cast<std::uint8_t>(rawData_[p++]);
+                const int mlen = readVlq(p);
+                const int mstart = p;
+                if (metaType == 0x51 && mlen == 3 && mstart + 3 <= end && doc.tempoBpm == 0) {
+                    const std::uint32_t us =
+                        (static_cast<std::uint32_t>(static_cast<std::uint8_t>(rawData_[mstart])) << 16) |
+                        (static_cast<std::uint32_t>(static_cast<std::uint8_t>(rawData_[mstart + 1])) << 8) |
+                        static_cast<std::uint32_t>(static_cast<std::uint8_t>(rawData_[mstart + 2]));
+                    if (us >= 200'000 && us <= 2'000'000) {
+                        doc.tempoBpm = static_cast<int>(60'000'000u / us);
+                    }
+                } else if (metaType == 0x58 && mlen >= 2 && mstart + 2 <= end) {
+                    numerator = static_cast<std::uint8_t>(rawData_[mstart]);
+                    const int denPow = static_cast<std::uint8_t>(rawData_[mstart + 1]);
+                    denominator = 1 << std::max(0, denPow);
+                }
+                p = mstart + mlen;
+                continue;
+            }
+            if (status == 0xF0 || status == 0xF7) {
+                const int slen = readVlq(p);
+                p += slen;
+                continue;
+            }
+            const int type = status & 0xF0;
+            const int ch = status & 0x0F;
+            int d1 = 0;
+            int d2 = 0;
+            if (type == 0xC0 || type == 0xD0) {
+                if (p >= end) break;
+                d1 = static_cast<std::uint8_t>(rawData_[p++]);
+            } else {
+                if (p + 1 >= end) break;
+                d1 = static_cast<std::uint8_t>(rawData_[p++]);
+                d2 = static_cast<std::uint8_t>(rawData_[p++]);
+            }
+            KorgStyleMidiEvent e;
+            e.tick = static_cast<std::uint32_t>(std::llround(static_cast<double>(absTick) * scale));
+            e.status = status;
+            e.data1 = static_cast<std::uint8_t>(d1);
+            e.data2 = static_cast<std::uint8_t>(d2);
+            byChannel[ch].append(e);
+            if (static_cast<int>(e.tick) > maxTick) maxTick = static_cast<int>(e.tick);
+        }
+        pos = pos + 8 + static_cast<int>(len);
+    }
+
+    for (int ch = 0; ch < 16; ++ch) {
+        if (byChannel.value(ch).isEmpty()) continue;
+        KorgStyleTrackData track;
+        track.midiChannel = ch;
+        track.isDrumOrPerc = (ch == 9 || ch == 10);
+        track.events = byChannel.value(ch);
+        doc.tracks.append(track);
+    }
+
+    doc.numerator = (numerator > 0) ? numerator : 4;
+    doc.denominator = (denominator > 0) ? denominator : 4;
+    const int barTicks = kKorgPpqn * doc.numerator;
+    if (maxTick > 0) {
+        const int bars = std::max(1, (maxTick + barTicks - 1) / barTicks);
+        doc.lengthTicks = bars * barTicks;
+    } else {
+        doc.lengthTicks = barTicks;
+    }
     return doc;
 }
 
