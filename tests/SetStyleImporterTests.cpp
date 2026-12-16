@@ -75,17 +75,7 @@ int main(int argc, char* argv[]) {
     assert(conflictCalled);
     assert(skipped.isEmpty());
 
-    // Promoção Draft -> Verified bloqueada em LiveShow, liberada em Laboratory, e demote Verified -> Draft
-    assert(!SetStyleImporter::promoteStyleToVerified(
-        imported[0].internalFilePath, prosound::midi::OperationMode::LiveShow));
-    assert(!QFile::exists(imported[0].internalFilePath + QStringLiteral(".verified")));
-
-    assert(SetStyleImporter::promoteStyleToVerified(
-        imported[0].internalFilePath, prosound::midi::OperationMode::Laboratory));
-    assert(QFile::exists(imported[0].internalFilePath + QStringLiteral(".verified")));
-
-    assert(SetStyleImporter::demoteStyleToDraft(imported[0].internalFilePath));
-    assert(!QFile::exists(imported[0].internalFilePath + QStringLiteral(".verified")));
+    // (Promocao Draft/Verified removida: trust restrito a SysEx.)
 
     // Apagar a pasta .SET original não quebra o arquivo copiado
     QDir(setPath).removeRecursively();

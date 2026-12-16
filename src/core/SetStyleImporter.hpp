@@ -53,13 +53,6 @@ public:
         int startSlot = 0,
         const std::function<SlotConflictAction(int slotIndex, const QString& existingFile)>& onConflict = nullptr);
 
-    /// Promove um arquivo .STY para Verified (cria marcador .verified).
-    /// Bloqueado se opMode != Laboratory.
-    static bool promoteStyleToVerified(const QString& styFilePath, midi::OperationMode opMode);
-
-    /// Rebaixa um arquivo .STY de Verified para Draft (remove marcador .verified).
-    static bool demoteStyleToDraft(const QString& styFilePath);
-
     /// Carrega/salva os nomes das 16 categorias (Slot 1..16) de um banco U1..U10.
     static QStringList loadCategoryNames(int targetUserIndex, const QString& projectRootPath = QString());
     static bool saveCategoryName(int targetUserIndex, int slotIndex, const QString& name,

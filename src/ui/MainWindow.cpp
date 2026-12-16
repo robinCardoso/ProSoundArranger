@@ -506,10 +506,9 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                     QDir::Files | QDir::Readable, QDir::Name);
                 for (const QString& f : files) {
                     const QString fp = dir.filePath(f);
-                    const bool isVerified = QFile::exists(fp + QStringLiteral(".verified"));
                     names.append(QStringLiteral("%1 [%2]")
                                      .arg(QFileInfo(f).completeBaseName(),
-                                          isVerified ? QStringLiteral("Verified") : QStringLiteral("Draft")));
+                                          QStringLiteral("Verified")));
                 }
             }
             stb->setItems(names);
@@ -572,7 +571,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 QDir::Files | QDir::Readable, QDir::Name);
             if (absSlot >= 0 && absSlot < files.size()) {
                 const QString fp = dir.filePath(files[absSlot]);
-                const bool isVerified = QFile::exists(fp + QStringLiteral(".verified"));
                 const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
                 const QStringList cats = core::SetStyleImporter::loadCategoryNames(userIdx);
                 const QString bankLabel = QStringLiteral("U%1 - %2").arg(userIdx + 1).arg(cats.value(std::clamp(stb->currentBankIndex(), 0, 15)));
@@ -585,11 +583,11 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 core::KorgStyleBank bank;
                 if (bank.loadFromFile(fp)) {
                     const auto doc = bank.parseStyleByIndex(internalIdx);
-                    korgStylePlayer_->setDocument(doc, isVerified ? midi::MappingTrustStatus::Verified : midi::MappingTrustStatus::Draft);
+                    korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
                 }
 
                 lcdPanel_->setStyleStateText(
-                    QStringLiteral("%1 [%2]").arg(baseName, isVerified ? QStringLiteral("Verified") : QStringLiteral("Draft")));
+                    baseName);
                 if (auto* kbd = lcdPanel_->kbdSetView()) {
                     kbd->setBankAndMeterText(bankLabel, QStringLiteral("4/4"));
                     kbd->setClockProgress(1, korgStylePlayer_->totalBars(), 1, QStringLiteral("A"));
@@ -611,53 +609,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
             }
         });
 
-        connect(stb, &BrowserView::promoteRequested, this, [this, refreshStyleBrowser, stb](int, int absSlot) {
-            if (!midiOutput_ || midiOutput_->operationMode() != midi::OperationMode::Laboratory) {
-                QMessageBox::information(
-                    this,
-                    QStringLiteral("Promover para Verified"),
-                    QStringLiteral("Mude para o modo Laboratory (LAB) para testar e promover ritmos para Verified."));
-                return;
-            }
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-            const QStringList files = dir.entryList(
-                {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                QDir::Files | QDir::Readable, QDir::Name);
-            if (absSlot < 0 || absSlot >= files.size()) {
-                return;
-            }
-            const QString filePath = dir.filePath(files[absSlot]);
-            const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
-            const bool alreadyVerified = QFile::exists(filePath + QStringLiteral(".verified"));
-            if (alreadyVerified) {
-                const auto res = QMessageBox::question(
-                    this,
-                    QStringLiteral("Rebaixar para Draft"),
-                    QStringLiteral("'%1' está Verified. Deseja voltar para Draft?").arg(baseName),
-                    QMessageBox::Yes | QMessageBox::No);
-                if (res == QMessageBox::Yes && core::SetStyleImporter::demoteStyleToDraft(filePath)) {
-                    refreshStyleBrowser(userIdx);
-                    lcdPanel_->setStyleStateText(QStringLiteral("%1 voltou para Draft").arg(baseName));
-                }
-                return;
-            }
-            const auto res = QMessageBox::question(
-                this,
-                QStringLiteral("Promover para Verified"),
-                QStringLiteral("Confirmar promoção de '%1' para Verified?\nEle passará a ser liberado em LiveShow.").arg(baseName),
-                QMessageBox::Yes | QMessageBox::No);
-            if (res != QMessageBox::Yes) {
-                return;
-            }
-            if (core::SetStyleImporter::promoteStyleToVerified(filePath, midiOutput_->operationMode())) {
-                refreshStyleBrowser(userIdx);
-                lcdPanel_->setStyleStateText(QStringLiteral("%1 promovido para Verified").arg(baseName));
-            }
-        });
 
         connect(stb, &BrowserView::importSetRequested, this, [this, stb, refreshStyleBrowser]() {
             const QString setDir = QFileDialog::getExistingDirectory(
@@ -762,10 +713,9 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                     QDir::Files | QDir::Readable, QDir::Name);
                 for (const QString& f : files) {
                     const QString fp = dir.filePath(f);
-                    const bool isVerified = QFile::exists(fp + QStringLiteral(".verified"));
                     names.append(QStringLiteral("%1 [%2]")
                                      .arg(QFileInfo(f).completeBaseName(),
-                                          isVerified ? QStringLiteral("Verified") : QStringLiteral("Draft")));
+                                          QStringLiteral("Verified")));
                 }
             }
             stb->setItems(names);
@@ -828,7 +778,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 QDir::Files | QDir::Readable, QDir::Name);
             if (absSlot >= 0 && absSlot < files.size()) {
                 const QString fp = dir.filePath(files[absSlot]);
-                const bool isVerified = QFile::exists(fp + QStringLiteral(".verified"));
                 const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
                 const QStringList cats = core::SetStyleImporter::loadCategoryNames(userIdx);
                 const QString bankLabel = QStringLiteral("U%1 - %2").arg(userIdx + 1).arg(cats.value(std::clamp(stb->currentBankIndex(), 0, 15)));
@@ -841,11 +790,11 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 core::KorgStyleBank bank;
                 if (bank.loadFromFile(fp)) {
                     const auto doc = bank.parseStyleByIndex(internalIdx);
-                    korgStylePlayer_->setDocument(doc, isVerified ? midi::MappingTrustStatus::Verified : midi::MappingTrustStatus::Draft);
+                    korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
                 }
 
                 lcdPanel_->setStyleStateText(
-                    QStringLiteral("%1 [%2]").arg(baseName, isVerified ? QStringLiteral("Verified") : QStringLiteral("Draft")));
+                    baseName);
                 if (auto* kbd = lcdPanel_->kbdSetView()) {
                     kbd->setBankAndMeterText(bankLabel, QStringLiteral("4/4"));
                     kbd->setClockProgress(1, korgStylePlayer_->totalBars(), 1, QStringLiteral("A"));
@@ -867,53 +816,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
             }
         });
 
-        connect(stb, &BrowserView::promoteRequested, this, [this, refreshStyleBrowser, stb](int, int absSlot) {
-            if (!midiOutput_ || midiOutput_->operationMode() != midi::OperationMode::Laboratory) {
-                QMessageBox::information(
-                    this,
-                    QStringLiteral("Promover para Verified"),
-                    QStringLiteral("Mude para o modo Laboratory (LAB) para testar e promover ritmos para Verified."));
-                return;
-            }
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-            const QStringList files = dir.entryList(
-                {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                QDir::Files | QDir::Readable, QDir::Name);
-            if (absSlot < 0 || absSlot >= files.size()) {
-                return;
-            }
-            const QString filePath = dir.filePath(files[absSlot]);
-            const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
-            const bool alreadyVerified = QFile::exists(filePath + QStringLiteral(".verified"));
-            if (alreadyVerified) {
-                const auto res = QMessageBox::question(
-                    this,
-                    QStringLiteral("Rebaixar para Draft"),
-                    QStringLiteral("'%1' está Verified. Deseja voltar para Draft?").arg(baseName),
-                    QMessageBox::Yes | QMessageBox::No);
-                if (res == QMessageBox::Yes && core::SetStyleImporter::demoteStyleToDraft(filePath)) {
-                    refreshStyleBrowser(userIdx);
-                    lcdPanel_->setStyleStateText(QStringLiteral("%1 voltou para Draft").arg(baseName));
-                }
-                return;
-            }
-            const auto res = QMessageBox::question(
-                this,
-                QStringLiteral("Promover para Verified"),
-                QStringLiteral("Confirmar promoção de '%1' para Verified?\nEle passará a ser liberado em LiveShow.").arg(baseName),
-                QMessageBox::Yes | QMessageBox::No);
-            if (res != QMessageBox::Yes) {
-                return;
-            }
-            if (core::SetStyleImporter::promoteStyleToVerified(filePath, midiOutput_->operationMode())) {
-                refreshStyleBrowser(userIdx);
-                lcdPanel_->setStyleStateText(QStringLiteral("%1 promovido para Verified").arg(baseName));
-            }
-        });
 
         connect(stb, &BrowserView::importSetRequested, this, [this, stb, refreshStyleBrowser]() {
             const QString setDir = QFileDialog::getExistingDirectory(
@@ -1017,10 +919,9 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                     QDir::Files | QDir::Readable, QDir::Name);
                 for (const QString& f : files) {
                     const QString fp = dir.filePath(f);
-                    const bool isVerified = QFile::exists(fp + QStringLiteral(".verified"));
                     names.append(QStringLiteral("%1 [%2]")
                                      .arg(QFileInfo(f).completeBaseName(),
-                                          isVerified ? QStringLiteral("Verified") : QStringLiteral("Draft")));
+                                          QStringLiteral("Verified")));
                 }
             }
             stb->setItems(names);
@@ -1083,7 +984,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 QDir::Files | QDir::Readable, QDir::Name);
             if (absSlot >= 0 && absSlot < files.size()) {
                 const QString fp = dir.filePath(files[absSlot]);
-                const bool isVerified = QFile::exists(fp + QStringLiteral(".verified"));
                 const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
                 const QStringList cats = core::SetStyleImporter::loadCategoryNames(userIdx);
                 const QString bankLabel = QStringLiteral("U%1 - %2").arg(userIdx + 1).arg(cats.value(std::clamp(stb->currentBankIndex(), 0, 15)));
@@ -1096,11 +996,11 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 core::KorgStyleBank bank;
                 if (bank.loadFromFile(fp)) {
                     const auto doc = bank.parseStyleByIndex(internalIdx);
-                    korgStylePlayer_->setDocument(doc, isVerified ? midi::MappingTrustStatus::Verified : midi::MappingTrustStatus::Draft);
+                    korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
                 }
 
                 lcdPanel_->setStyleStateText(
-                    QStringLiteral("%1 [%2]").arg(baseName, isVerified ? QStringLiteral("Verified") : QStringLiteral("Draft")));
+                    baseName);
                 if (auto* kbd = lcdPanel_->kbdSetView()) {
                     kbd->setBankAndMeterText(bankLabel, QStringLiteral("4/4"));
                     kbd->setClockProgress(1, korgStylePlayer_->totalBars(), 1, QStringLiteral("A"));
@@ -1122,53 +1022,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
             }
         });
 
-        connect(stb, &BrowserView::promoteRequested, this, [this, refreshStyleBrowser, stb](int, int absSlot) {
-            if (!midiOutput_ || midiOutput_->operationMode() != midi::OperationMode::Laboratory) {
-                QMessageBox::information(
-                    this,
-                    QStringLiteral("Promover para Verified"),
-                    QStringLiteral("Mude para o modo Laboratory (LAB) para testar e promover ritmos para Verified."));
-                return;
-            }
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-            const QStringList files = dir.entryList(
-                {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                QDir::Files | QDir::Readable, QDir::Name);
-            if (absSlot < 0 || absSlot >= files.size()) {
-                return;
-            }
-            const QString filePath = dir.filePath(files[absSlot]);
-            const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
-            const bool alreadyVerified = QFile::exists(filePath + QStringLiteral(".verified"));
-            if (alreadyVerified) {
-                const auto res = QMessageBox::question(
-                    this,
-                    QStringLiteral("Rebaixar para Draft"),
-                    QStringLiteral("'%1' está Verified. Deseja voltar para Draft?").arg(baseName),
-                    QMessageBox::Yes | QMessageBox::No);
-                if (res == QMessageBox::Yes && core::SetStyleImporter::demoteStyleToDraft(filePath)) {
-                    refreshStyleBrowser(userIdx);
-                    lcdPanel_->setStyleStateText(QStringLiteral("%1 voltou para Draft").arg(baseName));
-                }
-                return;
-            }
-            const auto res = QMessageBox::question(
-                this,
-                QStringLiteral("Promover para Verified"),
-                QStringLiteral("Confirmar promoção de '%1' para Verified?\nEle passará a ser liberado em LiveShow.").arg(baseName),
-                QMessageBox::Yes | QMessageBox::No);
-            if (res != QMessageBox::Yes) {
-                return;
-            }
-            if (core::SetStyleImporter::promoteStyleToVerified(filePath, midiOutput_->operationMode())) {
-                refreshStyleBrowser(userIdx);
-                lcdPanel_->setStyleStateText(QStringLiteral("%1 promovido para Verified").arg(baseName));
-            }
-        });
 
         connect(stb, &BrowserView::importSetRequested, this, [this, stb, refreshStyleBrowser]() {
             const QString setDir = QFileDialog::getExistingDirectory(
@@ -1563,10 +1416,9 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                     QDir::Files | QDir::Readable, QDir::Name);
                 for (const QString& f : files) {
                     const QString fp = dir.filePath(f);
-                    const bool isVerified = QFile::exists(fp + QStringLiteral(".verified"));
                     names.append(QStringLiteral("%1 [%2]")
                                      .arg(QFileInfo(f).completeBaseName(),
-                                          isVerified ? QStringLiteral("Verified") : QStringLiteral("Draft")));
+                                          QStringLiteral("Verified")));
                 }
             }
             stb->setItems(names);
@@ -1629,7 +1481,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 QDir::Files | QDir::Readable, QDir::Name);
             if (absSlot >= 0 && absSlot < files.size()) {
                 const QString fp = dir.filePath(files[absSlot]);
-                const bool isVerified = QFile::exists(fp + QStringLiteral(".verified"));
                 const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
                 const QStringList cats = core::SetStyleImporter::loadCategoryNames(userIdx);
                 const QString bankLabel = QStringLiteral("U%1 - %2").arg(userIdx + 1).arg(cats.value(std::clamp(stb->currentBankIndex(), 0, 15)));
@@ -1642,11 +1493,11 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 core::KorgStyleBank bank;
                 if (bank.loadFromFile(fp)) {
                     const auto doc = bank.parseStyleByIndex(internalIdx);
-                    korgStylePlayer_->setDocument(doc, isVerified ? midi::MappingTrustStatus::Verified : midi::MappingTrustStatus::Draft);
+                    korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
                 }
 
                 lcdPanel_->setStyleStateText(
-                    QStringLiteral("%1 [%2]").arg(baseName, isVerified ? QStringLiteral("Verified") : QStringLiteral("Draft")));
+                    baseName);
                 if (auto* kbd = lcdPanel_->kbdSetView()) {
                     kbd->setBankAndMeterText(bankLabel, QStringLiteral("4/4"));
                     kbd->setClockProgress(1, korgStylePlayer_->totalBars(), 1, QStringLiteral("A"));
@@ -1668,53 +1519,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
             }
         });
 
-        connect(stb, &BrowserView::promoteRequested, this, [this, refreshStyleBrowser, stb](int, int absSlot) {
-            if (!midiOutput_ || midiOutput_->operationMode() != midi::OperationMode::Laboratory) {
-                QMessageBox::information(
-                    this,
-                    QStringLiteral("Promover para Verified"),
-                    QStringLiteral("Mude para o modo Laboratory (LAB) para testar e promover ritmos para Verified."));
-                return;
-            }
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-            const QStringList files = dir.entryList(
-                {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                QDir::Files | QDir::Readable, QDir::Name);
-            if (absSlot < 0 || absSlot >= files.size()) {
-                return;
-            }
-            const QString filePath = dir.filePath(files[absSlot]);
-            const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
-            const bool alreadyVerified = QFile::exists(filePath + QStringLiteral(".verified"));
-            if (alreadyVerified) {
-                const auto res = QMessageBox::question(
-                    this,
-                    QStringLiteral("Rebaixar para Draft"),
-                    QStringLiteral("'%1' está Verified. Deseja voltar para Draft?").arg(baseName),
-                    QMessageBox::Yes | QMessageBox::No);
-                if (res == QMessageBox::Yes && core::SetStyleImporter::demoteStyleToDraft(filePath)) {
-                    refreshStyleBrowser(userIdx);
-                    lcdPanel_->setStyleStateText(QStringLiteral("%1 voltou para Draft").arg(baseName));
-                }
-                return;
-            }
-            const auto res = QMessageBox::question(
-                this,
-                QStringLiteral("Promover para Verified"),
-                QStringLiteral("Confirmar promoção de '%1' para Verified?\nEle passará a ser liberado em LiveShow.").arg(baseName),
-                QMessageBox::Yes | QMessageBox::No);
-            if (res != QMessageBox::Yes) {
-                return;
-            }
-            if (core::SetStyleImporter::promoteStyleToVerified(filePath, midiOutput_->operationMode())) {
-                refreshStyleBrowser(userIdx);
-                lcdPanel_->setStyleStateText(QStringLiteral("%1 promovido para Verified").arg(baseName));
-            }
-        });
 
         connect(stb, &BrowserView::importSetRequested, this, [this, stb, refreshStyleBrowser]() {
             const QString setDir = QFileDialog::getExistingDirectory(
@@ -1821,10 +1625,9 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                     QDir::Files | QDir::Readable, QDir::Name);
                 for (const QString& f : files) {
                     const QString fp = dir.filePath(f);
-                    const bool isVerified = QFile::exists(fp + QStringLiteral(".verified"));
                     names.append(QStringLiteral("%1 [%2]")
                                      .arg(QFileInfo(f).completeBaseName(),
-                                          isVerified ? QStringLiteral("Verified") : QStringLiteral("Draft")));
+                                          QStringLiteral("Verified")));
                 }
             }
             stb->setItems(names);
@@ -1887,7 +1690,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 QDir::Files | QDir::Readable, QDir::Name);
             if (absSlot >= 0 && absSlot < files.size()) {
                 const QString fp = dir.filePath(files[absSlot]);
-                const bool isVerified = QFile::exists(fp + QStringLiteral(".verified"));
                 const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
                 const QStringList cats = core::SetStyleImporter::loadCategoryNames(userIdx);
                 const QString bankLabel = QStringLiteral("U%1 - %2").arg(userIdx + 1).arg(cats.value(std::clamp(stb->currentBankIndex(), 0, 15)));
@@ -1900,11 +1702,11 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 core::KorgStyleBank bank;
                 if (bank.loadFromFile(fp)) {
                     const auto doc = bank.parseStyleByIndex(internalIdx);
-                    korgStylePlayer_->setDocument(doc, isVerified ? midi::MappingTrustStatus::Verified : midi::MappingTrustStatus::Draft);
+                    korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
                 }
 
                 lcdPanel_->setStyleStateText(
-                    QStringLiteral("%1 [%2]").arg(baseName, isVerified ? QStringLiteral("Verified") : QStringLiteral("Draft")));
+                    baseName);
                 if (auto* kbd = lcdPanel_->kbdSetView()) {
                     kbd->setBankAndMeterText(bankLabel, QStringLiteral("4/4"));
                     kbd->setClockProgress(1, korgStylePlayer_->totalBars(), 1, QStringLiteral("A"));
@@ -1926,53 +1728,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
             }
         });
 
-        connect(stb, &BrowserView::promoteRequested, this, [this, refreshStyleBrowser, stb](int, int absSlot) {
-            if (!midiOutput_ || midiOutput_->operationMode() != midi::OperationMode::Laboratory) {
-                QMessageBox::information(
-                    this,
-                    QStringLiteral("Promover para Verified"),
-                    QStringLiteral("Mude para o modo Laboratory (LAB) para testar e promover ritmos para Verified."));
-                return;
-            }
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-            const QStringList files = dir.entryList(
-                {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                QDir::Files | QDir::Readable, QDir::Name);
-            if (absSlot < 0 || absSlot >= files.size()) {
-                return;
-            }
-            const QString filePath = dir.filePath(files[absSlot]);
-            const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
-            const bool alreadyVerified = QFile::exists(filePath + QStringLiteral(".verified"));
-            if (alreadyVerified) {
-                const auto res = QMessageBox::question(
-                    this,
-                    QStringLiteral("Rebaixar para Draft"),
-                    QStringLiteral("'%1' está Verified. Deseja voltar para Draft?").arg(baseName),
-                    QMessageBox::Yes | QMessageBox::No);
-                if (res == QMessageBox::Yes && core::SetStyleImporter::demoteStyleToDraft(filePath)) {
-                    refreshStyleBrowser(userIdx);
-                    lcdPanel_->setStyleStateText(QStringLiteral("%1 voltou para Draft").arg(baseName));
-                }
-                return;
-            }
-            const auto res = QMessageBox::question(
-                this,
-                QStringLiteral("Promover para Verified"),
-                QStringLiteral("Confirmar promoção de '%1' para Verified?\nEle passará a ser liberado em LiveShow.").arg(baseName),
-                QMessageBox::Yes | QMessageBox::No);
-            if (res != QMessageBox::Yes) {
-                return;
-            }
-            if (core::SetStyleImporter::promoteStyleToVerified(filePath, midiOutput_->operationMode())) {
-                refreshStyleBrowser(userIdx);
-                lcdPanel_->setStyleStateText(QStringLiteral("%1 promovido para Verified").arg(baseName));
-            }
-        });
 
         connect(stb, &BrowserView::importSetRequested, this, [this, stb, refreshStyleBrowser]() {
             const QString setDir = QFileDialog::getExistingDirectory(
@@ -2094,10 +1849,9 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                     QDir::Files | QDir::Readable, QDir::Name);
                 for (const QString& f : files) {
                     const QString fp = dir.filePath(f);
-                    const bool isVerified = QFile::exists(fp + QStringLiteral(".verified"));
                     names.append(QStringLiteral("%1 [%2]")
                                      .arg(QFileInfo(f).completeBaseName(),
-                                          isVerified ? QStringLiteral("Verified") : QStringLiteral("Draft")));
+                                          QStringLiteral("Verified")));
                 }
             }
             stb->setItems(names);
@@ -2160,7 +1914,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 QDir::Files | QDir::Readable, QDir::Name);
             if (absSlot >= 0 && absSlot < files.size()) {
                 const QString fp = dir.filePath(files[absSlot]);
-                const bool isVerified = QFile::exists(fp + QStringLiteral(".verified"));
                 const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
                 const QStringList cats = core::SetStyleImporter::loadCategoryNames(userIdx);
                 const QString bankLabel = QStringLiteral("U%1 - %2").arg(userIdx + 1).arg(cats.value(std::clamp(stb->currentBankIndex(), 0, 15)));
@@ -2173,11 +1926,11 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 core::KorgStyleBank bank;
                 if (bank.loadFromFile(fp)) {
                     const auto doc = bank.parseStyleByIndex(internalIdx);
-                    korgStylePlayer_->setDocument(doc, isVerified ? midi::MappingTrustStatus::Verified : midi::MappingTrustStatus::Draft);
+                    korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
                 }
 
                 lcdPanel_->setStyleStateText(
-                    QStringLiteral("%1 [%2]").arg(baseName, isVerified ? QStringLiteral("Verified") : QStringLiteral("Draft")));
+                    baseName);
                 if (auto* kbd = lcdPanel_->kbdSetView()) {
                     kbd->setBankAndMeterText(bankLabel, QStringLiteral("4/4"));
                     kbd->setClockProgress(1, korgStylePlayer_->totalBars(), 1, QStringLiteral("A"));
@@ -2199,53 +1952,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
             }
         });
 
-        connect(stb, &BrowserView::promoteRequested, this, [this, refreshStyleBrowser, stb](int, int absSlot) {
-            if (!midiOutput_ || midiOutput_->operationMode() != midi::OperationMode::Laboratory) {
-                QMessageBox::information(
-                    this,
-                    QStringLiteral("Promover para Verified"),
-                    QStringLiteral("Mude para o modo Laboratory (LAB) para testar e promover ritmos para Verified."));
-                return;
-            }
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-            const QStringList files = dir.entryList(
-                {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                QDir::Files | QDir::Readable, QDir::Name);
-            if (absSlot < 0 || absSlot >= files.size()) {
-                return;
-            }
-            const QString filePath = dir.filePath(files[absSlot]);
-            const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
-            const bool alreadyVerified = QFile::exists(filePath + QStringLiteral(".verified"));
-            if (alreadyVerified) {
-                const auto res = QMessageBox::question(
-                    this,
-                    QStringLiteral("Rebaixar para Draft"),
-                    QStringLiteral("'%1' está Verified. Deseja voltar para Draft?").arg(baseName),
-                    QMessageBox::Yes | QMessageBox::No);
-                if (res == QMessageBox::Yes && core::SetStyleImporter::demoteStyleToDraft(filePath)) {
-                    refreshStyleBrowser(userIdx);
-                    lcdPanel_->setStyleStateText(QStringLiteral("%1 voltou para Draft").arg(baseName));
-                }
-                return;
-            }
-            const auto res = QMessageBox::question(
-                this,
-                QStringLiteral("Promover para Verified"),
-                QStringLiteral("Confirmar promoção de '%1' para Verified?\nEle passará a ser liberado em LiveShow.").arg(baseName),
-                QMessageBox::Yes | QMessageBox::No);
-            if (res != QMessageBox::Yes) {
-                return;
-            }
-            if (core::SetStyleImporter::promoteStyleToVerified(filePath, midiOutput_->operationMode())) {
-                refreshStyleBrowser(userIdx);
-                lcdPanel_->setStyleStateText(QStringLiteral("%1 promovido para Verified").arg(baseName));
-            }
-        });
 
         connect(stb, &BrowserView::importSetRequested, this, [this, stb, refreshStyleBrowser]() {
             const QString setDir = QFileDialog::getExistingDirectory(
@@ -2349,10 +2055,9 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                     QDir::Files | QDir::Readable, QDir::Name);
                 for (const QString& f : files) {
                     const QString fp = dir.filePath(f);
-                    const bool isVerified = QFile::exists(fp + QStringLiteral(".verified"));
                     names.append(QStringLiteral("%1 [%2]")
                                      .arg(QFileInfo(f).completeBaseName(),
-                                          isVerified ? QStringLiteral("Verified") : QStringLiteral("Draft")));
+                                          QStringLiteral("Verified")));
                 }
             }
             stb->setItems(names);
@@ -2415,7 +2120,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 QDir::Files | QDir::Readable, QDir::Name);
             if (absSlot >= 0 && absSlot < files.size()) {
                 const QString fp = dir.filePath(files[absSlot]);
-                const bool isVerified = QFile::exists(fp + QStringLiteral(".verified"));
                 const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
                 const QStringList cats = core::SetStyleImporter::loadCategoryNames(userIdx);
                 const QString bankLabel = QStringLiteral("U%1 - %2").arg(userIdx + 1).arg(cats.value(std::clamp(stb->currentBankIndex(), 0, 15)));
@@ -2428,11 +2132,11 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 core::KorgStyleBank bank;
                 if (bank.loadFromFile(fp)) {
                     const auto doc = bank.parseStyleByIndex(internalIdx);
-                    korgStylePlayer_->setDocument(doc, isVerified ? midi::MappingTrustStatus::Verified : midi::MappingTrustStatus::Draft);
+                    korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
                 }
 
                 lcdPanel_->setStyleStateText(
-                    QStringLiteral("%1 [%2]").arg(baseName, isVerified ? QStringLiteral("Verified") : QStringLiteral("Draft")));
+                    baseName);
                 if (auto* kbd = lcdPanel_->kbdSetView()) {
                     kbd->setBankAndMeterText(bankLabel, QStringLiteral("4/4"));
                     kbd->setClockProgress(1, korgStylePlayer_->totalBars(), 1, QStringLiteral("A"));
@@ -2454,53 +2158,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
             }
         });
 
-        connect(stb, &BrowserView::promoteRequested, this, [this, refreshStyleBrowser, stb](int, int absSlot) {
-            if (!midiOutput_ || midiOutput_->operationMode() != midi::OperationMode::Laboratory) {
-                QMessageBox::information(
-                    this,
-                    QStringLiteral("Promover para Verified"),
-                    QStringLiteral("Mude para o modo Laboratory (LAB) para testar e promover ritmos para Verified."));
-                return;
-            }
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-            const QStringList files = dir.entryList(
-                {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                QDir::Files | QDir::Readable, QDir::Name);
-            if (absSlot < 0 || absSlot >= files.size()) {
-                return;
-            }
-            const QString filePath = dir.filePath(files[absSlot]);
-            const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
-            const bool alreadyVerified = QFile::exists(filePath + QStringLiteral(".verified"));
-            if (alreadyVerified) {
-                const auto res = QMessageBox::question(
-                    this,
-                    QStringLiteral("Rebaixar para Draft"),
-                    QStringLiteral("'%1' está Verified. Deseja voltar para Draft?").arg(baseName),
-                    QMessageBox::Yes | QMessageBox::No);
-                if (res == QMessageBox::Yes && core::SetStyleImporter::demoteStyleToDraft(filePath)) {
-                    refreshStyleBrowser(userIdx);
-                    lcdPanel_->setStyleStateText(QStringLiteral("%1 voltou para Draft").arg(baseName));
-                }
-                return;
-            }
-            const auto res = QMessageBox::question(
-                this,
-                QStringLiteral("Promover para Verified"),
-                QStringLiteral("Confirmar promoção de '%1' para Verified?\nEle passará a ser liberado em LiveShow.").arg(baseName),
-                QMessageBox::Yes | QMessageBox::No);
-            if (res != QMessageBox::Yes) {
-                return;
-            }
-            if (core::SetStyleImporter::promoteStyleToVerified(filePath, midiOutput_->operationMode())) {
-                refreshStyleBrowser(userIdx);
-                lcdPanel_->setStyleStateText(QStringLiteral("%1 promovido para Verified").arg(baseName));
-            }
-        });
 
         connect(stb, &BrowserView::importSetRequested, this, [this, stb, refreshStyleBrowser]() {
             const QString setDir = QFileDialog::getExistingDirectory(

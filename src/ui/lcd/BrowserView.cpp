@@ -195,15 +195,6 @@ BrowserView::BrowserView(const QStringList& topTabs,
         }
         actionsRow->addWidget(actBtn);
     }
-    promoteButton_ = new QPushButton("Promover Verified", this);
-    promoteButton_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    promoteButton_->setStyleSheet("QPushButton { background-color: #163826; border: 1px solid #4caf50; border-radius: 4px; font-size: 11px; font-weight: bold; padding: 5px; color: #81c784; }");
-    promoteButton_->setVisible(false);
-    connect(promoteButton_, &QPushButton::clicked, this, [this]() {
-        emit promoteRequested(currentBank_, selectedAbsSlot_);
-    });
-    actionsRow->addWidget(promoteButton_);
-
     importSetButton_ = new QPushButton("Importar .SET", this);
     importSetButton_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     importSetButton_->setStyleSheet("QPushButton { background-color: #2e333d; border: 1px solid #ef6c00; border-radius: 4px; font-size: 11px; font-weight: bold; padding: 5px; color: #ffcc80; }");
@@ -264,11 +255,6 @@ void BrowserView::updatePageDisplay() {
 void BrowserView::setImportSetVisible(bool visible) {
     if (importSetButton_) {
         importSetButton_->setVisible(visible);
-    }
-    // "Promover Verified" NAO se aplica a ritmos/sons (trust agora e so para
-    // SysEx/comandos criticos). Botao permanece oculto.
-    if (promoteButton_) {
-        promoteButton_->setVisible(false);
     }
 }
 

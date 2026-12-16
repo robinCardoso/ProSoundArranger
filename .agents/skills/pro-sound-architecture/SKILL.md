@@ -52,7 +52,7 @@ Sem aprovação, a etapa de UI não começa.
 `MappingTrustStatus` e `OperationMode` NÃO se aplicam a notas, CC, Program Change, Pitch Bend ou Aftertouch.
 
 - **`MidiFirewall::canSend`**: os bloqueios por trust (`Deprecated` sempre; `Draft` em `LiveShow`) valem **apenas quando `ctx.isSysEx == true`**. Para MIDI de canal (notas/CC/PC/PB), o firewall valida só **canal/topologia** e **sempre permite** — independentemente do modo.
-- **Ritmos e Sons nunca dependem de `Verified`**: não exigir "Promover Verified" para tocar. O marcador `<arquivo>.verified` e o botão **Promover Verified** não se aplicam ao browser de ritmos/sons (o botão fica oculto; `BrowserView::setImportSetVisible` não mostra o promote).
+- **Ritmos e Sons nunca dependem de `Verified`**: não existe "Promover Verified" para ritmos/sons — o botão foi **removido** do `BrowserView` (junto com o sinal `promoteRequested` e o marcador `.verified`) e `SetStyleImporter::promoteStyleToVerified/demoteStyleToDraft` foram **deletados**. Nada no browser de ritmos/sons usa trust.
 - **`SoundLibraryController::selectSlot`** não bloqueia som por trust/modo (sons não são críticos).
 - **Onde o trust permanece**: `MidiOutputManager::sendSysEx` (default `Verified`), `MidiFirewall::enqueueAndDrainSysEx`, **Identity Request** (`KorgIdentityVerifier`: `F0 7E 7F 06 01 F7`, fabricante `0x42`) e **SysEx Learn / `SysExActionMapping`** (`KorgMidiRouter`) — mapeamentos aprendidos nascem `Draft` (bloqueados em `LiveShow`) e são liberados ao promover.
 - `LAB` vs `LiveShow` passa a diferir **apenas** em SysEx/comandos críticos.

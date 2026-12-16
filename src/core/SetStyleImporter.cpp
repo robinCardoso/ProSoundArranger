@@ -146,29 +146,6 @@ QList<ImportedStyleEntry> SetStyleImporter::importSelectedStyles(
 
 namespace prosound::core {
 
-bool SetStyleImporter::promoteStyleToVerified(const QString& styFilePath, midi::OperationMode opMode) {
-    if (opMode != midi::OperationMode::Laboratory || styFilePath.isEmpty() || !QFile::exists(styFilePath)) {
-        return false;
-    }
-    QFile marker(styFilePath + QStringLiteral(".verified"));
-    if (!marker.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        return false;
-    }
-    marker.write("Verified\n");
-    return true;
-}
-
-bool SetStyleImporter::demoteStyleToDraft(const QString& styFilePath) {
-    if (styFilePath.isEmpty()) {
-        return false;
-    }
-    const QString markerPath = styFilePath + QStringLiteral(".verified");
-    if (!QFile::exists(markerPath)) {
-        return true;
-    }
-    return QFile::remove(markerPath);
-}
-
 } // namespace prosound::core
 
 namespace prosound::core {

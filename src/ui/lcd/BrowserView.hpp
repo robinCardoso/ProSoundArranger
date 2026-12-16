@@ -47,7 +47,6 @@ signals:
     void saveRequested();
     void backRequested();
     void importSetRequested();
-    void promoteRequested(int bankIndex, int absoluteSlotIndex);
 
 private:
     void updatePageDisplay();
@@ -60,7 +59,6 @@ private:
     QLabel* pageInfoLabel_{nullptr};
     QLabel* targetContextLabel_{nullptr};
     QPushButton* importSetButton_{nullptr};
-    QPushButton* promoteButton_{nullptr};
     QList<QPushButton*> createEditSaveButtons_;
     int currentCategory_{0};
     int currentBank_{0};
