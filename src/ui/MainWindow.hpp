@@ -19,6 +19,7 @@ namespace prosound::audio {
 class SoundFontSource;
 }
 namespace prosound::core {
+class KorgMidiStylePlayer;
 class SoundCatalog;
 }
 namespace prosound::midi {
@@ -51,6 +52,7 @@ private:
     LcdPanel* lcdPanel_{nullptr};
     midi::MidiInputManager* midiInput_{nullptr};
     midi::MidiOutputManager* midiOutput_{nullptr};
+    std::shared_ptr<core::KorgMidiStylePlayer> korgStylePlayer_;
     midi::KorgMidiRouter* korgRouter_{nullptr};
     std::unique_ptr<core::SoundLibraryController> libraryController_;
     std::unique_ptr<core::MidiLibraryManager> midiLibraryManager_;

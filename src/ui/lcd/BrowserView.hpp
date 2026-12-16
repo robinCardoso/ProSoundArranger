@@ -3,6 +3,7 @@
 #include <QStringList>
 #include <QWidget>
 #include <array>
+#include <QList>
 
 class QLabel;
 class QPushButton;
@@ -28,6 +29,10 @@ public:
     void setTargetContextLabel(const QString& label);
     void setImportSetVisible(bool visible);
     void setCreateEditSaveVisible(bool visible);
+    // Habilita/desabilita abas (U1..U10) e slots laterais (1..16) conforme
+    // estejam vazios. Vazio => sem clique + visual apagado (opacidade).
+    void setCategoryEnabled(int index, bool enabled);
+    void setBankEnabled(int index, bool enabled);
     int currentCategoryIndex() const noexcept { return currentCategory_; }
     int currentBankIndex() const noexcept { return currentBank_; }
 
@@ -50,6 +55,7 @@ private:
     QStringList allItems_;
     std::array<QPushButton*, 8> slotButtons_{};
     std::array<QPushButton*, 16> bankButtons_{};
+    QList<QPushButton*> catButtons_;
     std::array<QPushButton*, 4> pageButtons_{};
     QLabel* pageInfoLabel_{nullptr};
     QLabel* targetContextLabel_{nullptr};

@@ -14,6 +14,9 @@ public:
     explicit KbdSetView(QWidget* parent = nullptr);
 
     void setStyleStateText(const QString& text);
+    void setBankAndMeterText(const QString& bankName, const QString& meterText);
+    void setBeatIndicator(int beat1To4, int beatsPerBar = 4);
+    void setClockProgress(int bar, int totalBars, int beat, const QString& varLabel);
     void setClockText(const QString& text);
     void setSoundPartName(int partIndex, const QString& name);
 
@@ -23,7 +26,9 @@ signals:
 
 private:
     QLabel* styleStateLabel_{nullptr};
+    QLabel* bankLabel_{nullptr};
     QLabel* clockLabel_{nullptr};
+    std::array<QLabel*, 4> beatBars_{};
     std::array<QLabel*, 4> partSoundLabels_{};
 };
 

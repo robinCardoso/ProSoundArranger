@@ -25,14 +25,27 @@ KbdSetView::KbdSetView(QWidget* parent) : QWidget(parent) {
     auto* styleBoxLayout = new QVBoxLayout(styleBox);
     styleBoxLayout->setContentsMargins(10, 8, 10, 8);
     styleBoxLayout->setSpacing(4);
-    styleStateLabel_ = new QLabel("Guitar Pop (MAIN A)", styleBox);
+    styleStateLabel_ = new QLabel("Nenhum ritmo selecionado", styleBox);
     styleStateLabel_->setStyleSheet("font-size: 16px; font-weight: bold; color: #ff9800; border: none;");
-    auto* bankLbl = new QLabel("Bank: Fty-Pop   |   Meter: 4/4", styleBox);
-    bankLbl->setStyleSheet("font-size: 12px; color: #b0bec5; border: none;");
+    bankLabel_ = new QLabel("Bank: ---   |   Meter: 4/4", styleBox);
+    bankLabel_->setStyleSheet("font-size: 12px; color: #b0bec5; border: none;");
+
+    auto* beatRow = new QHBoxLayout();
+    beatRow->setSpacing(6);
+    for (int i = 0; i < 4; ++i) {
+        auto* bar = new QLabel(styleBox);
+        bar->setFixedSize(26, 8);
+        bar->setStyleSheet("background-color: #262e3d; border-radius: 2px; border: none;");
+        beatBars_[static_cast<std::size_t>(i)] = bar;
+        beatRow->addWidget(bar);
+    }
+    beatRow->addStretch(1);
+
     clockLabel_ = new QLabel("Bar: 1 | Beat: 1 | Var: A", styleBox);
     clockLabel_->setStyleSheet("font-size: 14px; font-weight: bold; color: #4fc3f7; border: none;");
     styleBoxLayout->addWidget(styleStateLabel_);
-    styleBoxLayout->addWidget(bankLbl);
+    styleBoxLayout->addWidget(bankLabel_);
+    styleBoxLayout->addLayout(beatRow);
     styleBoxLayout->addWidget(clockLabel_);
     connect(styleBox, &QPushButton::clicked, this, &KbdSetView::styleBoxClicked);
     leftCol->addWidget(styleBox, 2);
@@ -109,6 +122,40 @@ void KbdSetView::setClockText(const QString& text) {
 void KbdSetView::setSoundPartName(int partIndex, const QString& name) {
     if (partIndex >= 0 && partIndex < 4 && partSoundLabels_[static_cast<std::size_t>(partIndex)]) {
         partSoundLabels_[static_cast<std::size_t>(partIndex)]->setText(name);
+    }
+}
+
+} // namespace prosound::ui
+
+namespace prosound::ui {
+
+void KbdSetView::setBankAndMeterText(const QString& bankName, const QString& meterText) {
+    if (bankLabel_) {
+        bankLabel_->setText(QStringLiteral("Bank: %1   |   Meter: %2").arg(bankName, meterText));
+    }
+}
+
+void KbdSetView::setBeatIndicator(int beat1To4, int beatsPerBar) {
+    const int count = std::clamp(beatsPerBar, 1, 4);
+    for (int i = 0; i < 4; ++i) {
+        auto* bar = beatBars_[static_cast<std::size_t>(i)];
+        if (!bar) continue;
+        bar->setVisible(i < count);
+        const bool active = (beat1To4 == i + 1);
+        const char* color = active ? (i == 0 ? "#ff9800" : "#4fc3f7") : "#262e3d";
+        bar->setStyleSheet(
+            QStringLiteral("background-color: %1; border-radius: 2px; border: none;").arg(color));
+    }
+}
+
+void KbdSetView::setClockProgress(int bar, int totalBars, int beat, const QString& varLabel) {
+    if (clockLabel_) {
+        clockLabel_->setText(
+            QStringLiteral("Bar: %1 / %2  |  Beat: %3  |  Var: %4")
+                .arg(bar)
+                .arg(std::max(1, totalBars))
+                .arg(beat)
+                .arg(varLabel));
     }
 }
 

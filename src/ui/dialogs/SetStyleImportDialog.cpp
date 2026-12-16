@@ -209,10 +209,7 @@ void SetStyleImportDialog::onBankSelected(int row) {
     }
     for (int i = 0; i < banks_[row].styles.size(); ++i) {
         const auto& st = banks_[row].styles[i];
-        const QString bpmText = (st.bpm > 0) ? QStringLiteral("%1 BPM").arg(st.bpm) : QStringLiteral("BPM: —");
-        auto* item = new QListWidgetItem(
-            QStringLiteral("%1 — %2").arg(st.styleName, bpmText),
-            styleList_);
+        auto* item = new QListWidgetItem(st.styleName, styleList_);
         item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
         const bool isChecked = (row < checkedStates_.size() && i < checkedStates_[row].size())
             ? checkedStates_[row][i]

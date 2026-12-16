@@ -178,7 +178,10 @@ bool SoundLibraryController::selectSlot(int userIdx, int familyIdx, int slotIdx)
         return false;
     }
 
-    return bankManager_.selectPatch(chosen.libraryPath, chosen.address);
+    // Política passou. Tenta carregar no engine; um preset apenas-metadados
+    // (sem libraryPath, ex.: Draft criado manualmente) é aceito como seleção.
+    const bool loaded = bankManager_.selectPatch(chosen.libraryPath, chosen.address);
+    return loaded || chosen.libraryPath.empty();
 }
 
 std::vector<SoundPatchEntry> SoundLibraryController::getSlotList(int userIdx, int familyIdx) const {
@@ -196,12 +199,23 @@ std::vector<LoadedPackMeta> SoundLibraryController::listLoadedPacks() const {
 
 std::vector<SoundPatchEntry> SoundLibraryController::listLibraryPatches(const std::string& libraryId) const {
     auto src = bankManager_.getSource(libraryId);
-    if (!src) return {};
-    auto patches = src->listPatches();
-    for (auto& p : patches) {
-        p.libraryPath = libraryId;
+    if (src) {
+        auto patches = src->listPatches();
+        for (auto& p : patches) {
+            p.libraryPath = libraryId;
+        }
+        return patches;
     }
-    return patches;
+    // Fallback: catálogo de hardware/packs importados (ex.: .ins de teclado Korg)
+    // cujo source ainda não foi materializado no SoundBankManager.
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<SoundPatchEntry> out;
+    for (const auto& p : catalog_.hardwarePresets()) {
+        if (p.libraryPath == libraryId) {
+            out.push_back(p);
+        }
+    }
+    return out;
 }
 
 void SoundLibraryController::noteOn(int channel, int key, float velocity) noexcept {

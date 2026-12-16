@@ -37,8 +37,10 @@ BrowserView::BrowserView(const QStringList& topTabs,
         cBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         cBtn->setStyleSheet(QString(
             "QPushButton { background-color: #1c222b; border: 1px solid #2e3746; border-radius: 3px; font-size: 10px; font-weight: bold; padding: 4px 2px; color: #b0bec5; }"
-            "QPushButton:checked { background-color: %1; color: #ffffff; border-color: %1; }").arg(accentColor));
+            "QPushButton:checked { background-color: %1; color: #ffffff; border-color: %1; }"
+            "QPushButton:disabled { background-color: #10141a; border-color: #1e2731; color: #586069; }").arg(accentColor));
         catGroup->addButton(cBtn, i);
+        catButtons_.append(cBtn);
         catRow->addWidget(cBtn);
         connect(cBtn, &QPushButton::clicked, this, [this, i]() {
             currentCategory_ = i;
@@ -67,7 +69,8 @@ BrowserView::BrowserView(const QStringList& topTabs,
         bBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         bBtn->setStyleSheet(QString(
             "QPushButton { background-color: #141d26; border: 1px solid #2e3f52; border-radius: 4px; font-size: 11px; font-weight: bold; color: %1; padding: 3px 6px; text-align: left; }"
-            "QPushButton:checked { background-color: #1976d2; border-color: #42a5f5; color: #ffffff; }").arg(bankTextColor));
+            "QPushButton:checked { background-color: #1976d2; border-color: #42a5f5; color: #ffffff; }"
+            "QPushButton:disabled { background-color: #10141a; border-color: #1e2731; color: #586069; }").arg(bankTextColor));
         bankGroup->addButton(bBtn, b);
         bankButtons_[static_cast<std::size_t>(b)] = bBtn;
         connect(bBtn, &QPushButton::clicked, this, [this, b]() {
@@ -93,7 +96,8 @@ BrowserView::BrowserView(const QStringList& topTabs,
     partBar->setSpacing(3);
     const QString pageBtnStyle = QString(
         "QPushButton { background-color: #1c222b; border: 1px solid #2e3746; border-radius: 3px; font-size: 10px; font-weight: bold; padding: 2px 6px; color: #b0bec5; min-width: 22px; }"
-        "QPushButton:checked { background-color: %1; color: #ffffff; border-color: %1; }").arg(accentColor);
+        "QPushButton:checked { background-color: %1; color: #ffffff; border-color: %1; }"
+        "QPushButton:disabled { background-color: #10141a; border-color: #1e2731; color: #4a525c; }").arg(accentColor);
 
     auto* prevBtn = new QPushButton("<", centerFrame);
     prevBtn->setStyleSheet(pageBtnStyle);
@@ -144,7 +148,8 @@ BrowserView::BrowserView(const QStringList& topTabs,
         sSlot->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         sSlot->setStyleSheet(QString(
             "QPushButton { background-color: #141d26; border: 1px solid #2e3f52; border-radius: 4px; font-size: 11px; font-weight: bold; color: %1; padding: 2px 8px; text-align: left; }"
-            "QPushButton:checked { background-color: %2; border-color: %2; color: #ffffff; }").arg(bankTextColor, accentColor));
+            "QPushButton:checked { background-color: %2; border-color: %2; color: #ffffff; }"
+            "QPushButton:disabled { background-color: #10141a; border-color: #1e2731; color: #4a525c; }").arg(bankTextColor, accentColor));
         slotButtons_[i] = sSlot;
         slotGroup->addButton(sSlot, i);
         centerLayout->addWidget(sSlot);
@@ -277,6 +282,24 @@ void BrowserView::setCreateEditSaveVisible(bool visible) {
     for (QPushButton* btn : createEditSaveButtons_) {
         if (btn) btn->setVisible(visible);
     }
+}
+
+void BrowserView::setCategoryEnabled(int index, bool enabled) {
+    if (index < 0 || index >= catButtons_.size()) return;
+    QPushButton* btn = catButtons_.at(index);
+    if (!btn) return;
+    btn->setEnabled(enabled);
+    btn->setCheckable(enabled);
+    btn->setToolTip(enabled ? QString() : QStringLiteral("Vazio")); 
+}
+
+void BrowserView::setBankEnabled(int index, bool enabled) {
+    if (index < 0 || index >= 16) return;
+    QPushButton* btn = bankButtons_[static_cast<std::size_t>(index)];
+    if (!btn) return;
+    btn->setEnabled(enabled);
+    btn->setCheckable(enabled);
+    btn->setToolTip(enabled ? QString() : QStringLiteral("Vazio"));
 }
 
 } // namespace prosound::ui

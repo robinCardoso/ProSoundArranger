@@ -1,4 +1,5 @@
 #include "SetStyleImporter.hpp"
+#include "KorgStyleModel.hpp"
 
 #include <QDir>
 #include <QFile>
@@ -30,39 +31,16 @@ QList<SetBankInfo> SetStyleImporter::scanSetDirectory(const QString& setDirPath)
         SetBankInfo bank;
         bank.bankName = fi.completeBaseName();
 
-        QFile f(fi.absoluteFilePath());
-        QByteArray data;
-        if (f.open(QIODevice::ReadOnly)) {
-            data = f.read(4096);
-        }
-
-        const int korfIdx = data.indexOf("KORF");
-        if (korfIdx >= 0 && korfIdx + 13 + 24 <= data.size()) {
-            int pos = korfIdx + 13;
-            for (int i = 0; i < 64 && pos + 24 <= data.size(); ++i, pos += 24) {
-                const QByteArray nameBytes = data.mid(pos, 16);
-                const int nul = nameBytes.indexOf('\0');
-                const QByteArray trimmed = (nul >= 0) ? nameBytes.left(nul) : nameBytes;
-                const QString styleName = QString::fromLatin1(trimmed).trimmed();
-                if (styleName.isEmpty()) {
-                    break;
-                }
-                bool printable = true;
-                for (QChar ch : styleName) {
-                    if (ch.unicode() < 32 || ch.unicode() > 126) {
-                        printable = false;
-                        break;
-                    }
-                }
-                if (!printable) {
-                    break;
-                }
+        KorgStyleBank korgBank;
+        if (korgBank.loadFromFile(fi.absoluteFilePath())) {
+            for (const auto& s : korgBank.styleSummaries()) {
                 SetStyleEntry entry;
                 entry.bankName = bank.bankName;
-                entry.styleName = styleName;
+                entry.styleName = s.name;
                 entry.sourceFilePath = fi.absoluteFilePath();
-                entry.internalIndex = i;
-                entry.bpm = 0; // BPM não lido no cabeçalho de diretório
+                entry.internalIndex = s.internalIndex;
+                entry.bpm = s.tempoBpm;
+                entry.variationsSummary = s.variationsSummary;
                 bank.styles.append(entry);
             }
         }
@@ -151,6 +129,8 @@ QList<ImportedStyleEntry> SetStyleImporter::importSelectedStyles(
         meta[QStringLiteral("bankName")] = item.bankName;
         meta[QStringLiteral("internalIndex")] = item.internalIndex;
         meta[QStringLiteral("slotIndex")] = startSlot;
+        meta[QStringLiteral("bpm")] = item.bpm;
+        meta[QStringLiteral("bpmManual")] = false;
         QFile metaFile(destPath + QStringLiteral(".meta.json"));
         if (metaFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
             metaFile.write(QJsonDocument(meta).toJson(QJsonDocument::Compact));

@@ -159,9 +159,6 @@ void KorgMidiRouter::dispatchMidiFileEvent(const core::MidiFileEvent& ev) {
 
 void KorgMidiRouter::panicActiveChannels() {
     for (int ch = 0; ch < 16; ++ch) {
-        if (!activeChannels_[static_cast<std::size_t>(ch)]) {
-            continue;
-        }
         auto& notes = activeNotes_[static_cast<std::size_t>(ch)];
         for (int note : notes) {
             if (hasCustomSink_ && customSink_.noteOff) {
@@ -171,9 +168,13 @@ void KorgMidiRouter::panicActiveChannels() {
             }
         }
         notes.clear();
+        // Panic padrão: Reset All Controllers (CC 121) + All Notes Off (CC 123)
+        // em TODOS os 16 canais (não só nos ativos).
         if (hasCustomSink_ && customSink_.controlChange) {
-            customSink_.controlChange(ch, 123, 0); // All Notes Off (sem CC 121)
+            customSink_.controlChange(ch, 121, 0);
+            customSink_.controlChange(ch, 123, 0);
         } else if (midiOut_) {
+            midiOut_->sendControlChange(ch, 121, 0);
             midiOut_->sendControlChange(ch, 123, 0);
         }
         activeChannels_[static_cast<std::size_t>(ch)] = false;

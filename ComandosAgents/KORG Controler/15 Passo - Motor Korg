@@ -1,0 +1,144 @@
+O que falta — o motor novo
+É só isso, nada do motor antigo:
+
+1. Parser completo do .STY — por ritmo interno
+
+Hoje ele lê nome + internalIndex
+Falta: BPM real, compasso, seções Intro 1-3 / Main A-D / Fill 1-4 / Break / Ending 1-3, tracks MIDI, tabela de acorde / transposição
+Sem inventar 120 BPM
+2. Motor de clock + playback via MIDI
+
+Sequenciador em tempo real que lê o acorde atual do ChordRecognizer
+Aplica transposição do .STY
+Dispara Note On/Off, CC, PC para os canais de acompanhamento do Korg via MidiOutputManager
+Respeita Draft / Verified + LiveShow / Laboratory + MidiFirewall
+Troca de variação / fill / intro / ending na virada de compasso, nunca no meio
+3. Ligar o RhythmStrip
+
+START / STOP, SYNC START, INTRO 1-3, MAIN A-D, AUTO FILL, FILL 1-4, BREAK, END 1-3
+Hoje os botões existem e emitem sinal, mas não estão ligados em motor nenhum
+4. Validar no Pa700 real
+
+Canais de acompanhamento — o doc antigo diz Bass 8, Drum 9, Perc 10, Acc 11-15. A SKILL atual tem tabela provisória diferente. Só o Pa700 diz qual está certa.
+Identity Reply + resposta do teclado
+
+Não usa o MOTOR_KORG.md do sistema antigo.
+
+Ele é do Sonus One — motor de áudio com FluidSynth / SFZ / PCM. O sistema atual é outro: áudio sai do Korg via MIDI Out, sem sample no PC.
+
+Implementa só o motor novo, pela SKILL:
+
+Parser .STY por internalIndex: BPM, compasso, seções, tracks, tabela de acorde / transposição. Sem inventar BPM.
+Motor de clock + playback: lê acorde do ChordRecognizer, transpõe, envia Note On/Off / CC / PC via MidiOutputManager — passa por MidiFirewall, respeita Draft / Verified e LIVE / LAB.
+Liga RhythmStrip: START / STOP, SYNC START, INTRO, MAIN A-D, FILL, BREAK, END → motor. Troca de seção na virada de compasso.
+Sem áudio no PC: não toca .sf2, não mistura sample. Se faltar som no Korg, mostra FALTA SOM / muta, sem GM.
+Valida no Pa700: canais de acompanhamento + Identity Reply antes de fechar.
+Não porta KorgStylePlayer, NTT, CV, KorgSoundLoader, FluidSynth do doc antigo. O motor novo é MIDI Out puro.
+
+Regra travada — MOTOR_KORG.md NÃO USA
+
+O documento MOTOR_KORG.md é do sistema antigo (Sonus One). Não usa, não porta, não copia nada dele.
+
+Proibido portar:
+
+KorgStylePlayer com áudio no PC
+KorgSoundLoader — .PCG / .KMP / .PCM / .KSF → SFZ / WAV
+FluidSynth / SfzEngine / sample
+NTT / CV / ChordTable do motor antigo — salvo se o parser novo provar que precisa, com teste no Pa700
+Qualquer coisa que faça o ritmo tocar no PC
+Próxima etapa oficial — Motor MIDI Out (ProSound Arranger)
+
+Base única: SKILL.md — korg-style-engine-roadmap.
+
+O que implementar, nessa ordem:
+
+1. Parser .STY por internalIndex
+
+Lê do .STY real: BPM, compasso, seções Intro 1-3 / Main A-D / Fill 1-4 / Break / Ending 1-3, tracks MIDI, tabela de acorde / transposição
+Por ritmo interno — Ballada 1, Pop 1... — não por arquivo
+Se não der para ler, mostra BPM: — / não lidas — nunca inventa
+2. Motor de clock + playback via MIDI Out
+
+Lê acorde atual do ChordRecognizer
+Aplica transposição do .STY
+Envia Note On/Off / CC / PC via MidiOutputManager — passa por MidiFirewall
+Respeita Draft / Verified + LiveShow / Laboratory
+Troca de seção só na virada de compasso
+Panic cirúrgico — Note Off + CC 123 só nos canais ativos, sem CC 121 global
+3. Liga RhythmStrip
+
+START / STOP, SYNC START, INTRO 1-3, MAIN A-D, AUTO FILL, FILL 1-4, BREAK, END 1-3 → motor
+Botões já existem, só falta conectar
+4. Áudio
+
+Áudio sai só do Korg conectado
+Zero áudio de ritmo no PC, zero mistura com .sf2
+Se faltar som no Korg: mudo + FALTA SOM, sem GM
+5. Validação
+
+Build Release limpo
+CTest 100%
+Teste no Pa700 real: canais de acompanhamento + Identity Reply + ritmo toca certo
+Sem teste no Pa700, etapa fica aberta
+Não implementa nada fora disso sem aprovar mock / plano antes.
+
+
+---
+
+## Plano Detalhado de Implementação (ProSound Arranger — MIDI Out Puro)
+
+> **Referência de consulta (apenas formato binário KORF/TOC, sem portar áudio PC):** `c:\Users\Robson\source\arranjador-pro\docs\MOTOR_KORG.md`
+
+### O Que Já Existe Hoje (Reaproveitamento Direto)
+- **Parser inicial:** `src/core/KorgStyleModel.hpp/.cpp` (`KorgStyleBank` lendo TOC `KORF`, `internalIndex`, `formatElementsMask`).
+- **Importação & Categorias:** `src/core/SetStyleImporter.hpp/.cpp` (`U1..U10`, `Slot 1..16`, `.meta.json`, `.verified`).
+- **UI de Transporte:** `src/ui/widgets/RhythmStrip.hpp/.cpp` (`INTRO 1-3`, `MAIN A-D`, `AUTO FILL`, `FILL 1-4`, `BREAK`, `END 1-3`, `SYNC START`, `START/STOP`).
+- **Segurança & MIDI Out:** `MidiOutputManager`, `MidiFirewall`, `KorgMidiRouter::panicActiveChannels()`, `ChordRecognizer`, `KorgIdentityVerifier`, `MidiAuditLogger`.
+
+---
+
+### Passo A — Parser `.STY` Completo por `internalIndex` (`KorgStyleModel`)
+- **Onde:** `src/core/KorgStyleModel.hpp/.cpp` e `tests/KorgStyleModelTests.cpp`.
+- **Entregas:**
+  1. Ler BPM real, compasso (`numerator/denominator`) e máscara real de seções (`Intro 1-3`, `Main A-D`, `Fill 1-4`, `Break`, `Ending 1-3`) para cada ritmo (`internalIndex`) dentro do `KORF`.
+  2. Extrair tracks/eventos MIDI (`NoteOn/Off`, `CC`, `PC`, `PitchBend`, `DeltaTime`) com `kKorgPpqn = 384`.
+  3. Se algum campo não existir no binário, manter `0` / `"não lidas"` (nunca inventar `120 BPM`).
+  4. Atualizar `SetStyleImportDialog` para exibir o BPM e as variações reais lidas.
+
+### Passo B — Motor de Clock + Playback MIDI Out (`KorgMidiStylePlayer`)
+- **Onde:** `src/core/KorgMidiStylePlayer.hpp/.cpp` (sem `QWidget`).
+- **Entregas:**
+  1. Sequenciador baseado em clock preciso (`QElapsedTimer` / thread dedicada ou timer de alta resolução) que percorre os ticks da seção ativa.
+  2. Lê o acorde atual do `ChordRecognizer` e aplica transposição segura para as trilhas de acompanhamento.
+  3. Envia `Note On/Off`, `CC`, `PC` exclusivamente via `MidiOutputManager` (passando pelo `MidiFirewall`, respeitando `Draft`/`Verified` e `LiveShow`/`Laboratory`).
+  4. Troca de seção (`Main A-D`, `Fill`, `Intro`, `Break`, `Ending`) quantizada na virada de compasso.
+  5. Ao parar (`Stop`), aciona `panicActiveChannels()` (`Note Off` + `CC 123` apenas nos canais ativos, sem `CC 121`).
+
+### Passo C — Ligação com `RhythmStrip` e `styleBrowser_` (`MainWindow`)
+- **Onde:** `src/ui/MainWindow.cpp`.
+- **Entregas:**
+  1. Ao selecionar um ritmo no `styleBrowser_`, carregar o `.STY` + `internalIndex` no `KorgMidiStylePlayer`.
+  2. Conectar `RhythmStrip::playToggled`, `variationSelected`, `fillTriggered`, `Intro`, `Break`, `Ending`, `Sync Start` ao `KorgMidiStylePlayer`.
+  3. Zero áudio local de ritmo no PC.
+
+### Passo D — Validação Final
+1. Build Release limpo (`msys2-mingw64-release`).
+2. CTest 100% passando (incluindo testes unitários de parser, transposição e bloqueio `Draft` em `LiveShow`).
+3. **Teste real no KORG Pa700:** confirmar canais de acompanhamento (`8..15` vs tabela provisória), *Identity Reply* e execução limpa no teclado.
+
+
+---
+
+## Status Atualizado (CTest 19/19 — 100%)
+- **Passo A (`KorgStyleModel`):** implementado (`loadFromFile`, `styleSummaries`, `parseStyleByIndex` com busca de `FF 51 03`). Confirmado em `FAVORITE01.STY` que não há `type=7` (STS) nem `FF 51 03`; exibição de `(BPM: ...)` removida das listas (mantendo `bpm` no `.meta.json`).
+- **Passo B (`KorgMidiStylePlayer`):** implementado em thread dedicada (`std::thread` + `steady_clock`), sem transpor `Drum`/`Percussion`, com `panicActiveChannels()` no `stop()`.
+- **Passo C (`MainWindow` + `RhythmStrip`):** `playToggled` e `variationSelected` conectados ao `KorgMidiStylePlayer` + diálogo de conflito em lote (`Sim`, `Sim para Todos`, `Não`, `Não para Todos`, `Cancelar`).
+- **Passo D (Validação):** Build Release limpo + **19/19 testes passando (100%)**. Pendente apenas **teste real no KORG Pa700**.
+
+
+---
+
+## Melhorias Visuais Pendentes no `KbdSetView` / `LcdPanel` (Aprovadas para Próxima Etapa)
+1. **BPM no cabeçalho:** ao selecionar um `.STY`, atualizar o `bpmSpin_` no cabeçalho do `LcdPanel` com o BPM real do ritmo (quando lido).
+2. **4 barras de compasso piscando (`Beat 1..4`):** adicionar no `KbdSetView` (acima de `Bar: X | Beat: Y | Var: Z`) 4 indicadores visuais que piscam em sequência conforme o compasso ao iniciar o ritmo, igual ao visor do KORG.
+3. **Nome do ritmo e Bank real no `KbdSetView`:** exibir o nome do ritmo em execução (ex.: `Acustico 1 [Draft]`) e o bank/categoria real (ex.: `Bank: U1 - Slot 1` / `Bank: U1 - Sertanejo | Meter: 4/4`), substituindo o texto fixo `Bank: Fty-Pop`.

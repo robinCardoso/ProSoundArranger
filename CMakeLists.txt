@@ -81,6 +81,10 @@ add_executable(ProSoundArranger
     src/core/MidiFilePlayer.cpp
     src/core/SetStyleImporter.hpp
     src/core/SetStyleImporter.cpp
+    src/core/KorgStyleModel.hpp
+    src/core/KorgStyleModel.cpp
+    src/core/KorgMidiStylePlayer.hpp
+    src/core/KorgMidiStylePlayer.cpp
     src/core/CatalogPersistence.hpp
     src/core/CatalogPersistence.cpp
     src/ui/MainWindow.hpp
@@ -279,6 +283,10 @@ add_executable(SoundLibraryControllerTests
     src/core/MidiFilePlayer.cpp
     src/core/SetStyleImporter.hpp
     src/core/SetStyleImporter.cpp
+    src/core/KorgStyleModel.hpp
+    src/core/KorgStyleModel.cpp
+    src/core/KorgMidiStylePlayer.hpp
+    src/core/KorgMidiStylePlayer.cpp
     src/core/CatalogPersistence.hpp
     src/core/CatalogPersistence.cpp
     src/audio/ISoundSource.hpp
@@ -326,6 +334,10 @@ add_executable(MidiLibraryManagerTests
     src/core/MidiFilePlayer.cpp
     src/core/SetStyleImporter.hpp
     src/core/SetStyleImporter.cpp
+    src/core/KorgStyleModel.hpp
+    src/core/KorgStyleModel.cpp
+    src/core/KorgMidiStylePlayer.hpp
+    src/core/KorgMidiStylePlayer.cpp
 )
 target_include_directories(MidiLibraryManagerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(MidiLibraryManagerTests PRIVATE Qt6::Core)
@@ -337,8 +349,13 @@ add_executable(MidiFilePlayerTests
     src/core/MidiFilePlayer.cpp
     src/core/SetStyleImporter.hpp
     src/core/SetStyleImporter.cpp
+    src/core/KorgStyleModel.hpp
+    src/core/KorgStyleModel.cpp
+    src/core/KorgMidiStylePlayer.hpp
+    src/core/KorgMidiStylePlayer.cpp
 )
 target_include_directories(MidiFilePlayerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(MidiFilePlayerTests PRIVATE Qt6::Core)
 add_test(NAME MidiFilePlayerTests COMMAND MidiFilePlayerTests)
 
 if(FLUIDSYNTH_FOUND)
@@ -355,6 +372,10 @@ if(FLUIDSYNTH_FOUND)
         src/core/MidiFilePlayer.cpp
     src/core/SetStyleImporter.hpp
     src/core/SetStyleImporter.cpp
+    src/core/KorgStyleModel.hpp
+    src/core/KorgStyleModel.cpp
+    src/core/KorgMidiStylePlayer.hpp
+    src/core/KorgMidiStylePlayer.cpp
         src/audio/ISoundSource.hpp
         src/audio/SoundFontSource.hpp
         src/audio/SoundFontSource.cpp
@@ -370,8 +391,9 @@ if(FLUIDSYNTH_FOUND)
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
         "${CMAKE_CURRENT_SOURCE_DIR}/third_party/tinysoundfont"
     )
-    target_link_libraries(FluidSynthTests PRIVATE PkgConfig::FLUIDSYNTH)
-    add_test(NAME FluidSynthTests COMMAND FluidSynthTests)
+target_link_libraries(FluidSynthTests PRIVATE PkgConfig::FLUIDSYNTH)
+target_link_libraries(FluidSynthTests PRIVATE Qt6::Core)
+add_test(NAME FluidSynthTests COMMAND FluidSynthTests)
 endif()
 
 add_executable(KorgMidiRouterTests
@@ -462,7 +484,36 @@ add_executable(SetStyleImporterTests
     tests/SetStyleImporterTests.cpp
     src/core/SetStyleImporter.hpp
     src/core/SetStyleImporter.cpp
+    src/core/KorgStyleModel.hpp
+    src/core/KorgStyleModel.cpp
+    src/core/KorgMidiStylePlayer.hpp
+    src/core/KorgMidiStylePlayer.cpp
 )
 target_include_directories(SetStyleImporterTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(SetStyleImporterTests PRIVATE Qt6::Core)
 add_test(NAME SetStyleImporterTests COMMAND SetStyleImporterTests)
+
+add_executable(KorgStyleModelTests
+    tests/KorgStyleModelTests.cpp
+    src/core/KorgStyleModel.hpp
+    src/core/KorgStyleModel.cpp
+    src/core/KorgMidiStylePlayer.hpp
+    src/core/KorgMidiStylePlayer.cpp
+)
+target_include_directories(KorgStyleModelTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(KorgStyleModelTests PRIVATE Qt6::Core)
+add_test(NAME KorgStyleModelTests COMMAND KorgStyleModelTests)
+
+add_executable(KorgMidiStylePlayerTests
+    tests/KorgMidiStylePlayerTests.cpp
+    src/core/KorgStyleModel.hpp
+    src/core/KorgStyleModel.cpp
+    src/core/KorgMidiStylePlayer.hpp
+    src/core/KorgMidiStylePlayer.cpp
+    src/midi/MidiSecurityTypes.hpp
+    src/midi/MidiFirewall.hpp
+    src/midi/MidiFirewall.cpp
+)
+target_include_directories(KorgMidiStylePlayerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(KorgMidiStylePlayerTests PRIVATE Qt6::Core)
+add_test(NAME KorgMidiStylePlayerTests COMMAND KorgMidiStylePlayerTests)
