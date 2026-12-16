@@ -2,6 +2,8 @@
 
 Estação arranjadora e reprodutor MIDI/SF2 em **C++20 + Qt 6 (Widgets)**, projetada com separação estrita entre UI, lógica de domínio e motor de áudio em tempo real.
 
+![ProSound Arranger](docs/screenshots/prosound_main.png)
+
 ## Arquitetura do Projeto
 
 Consulte sempre a skill [pro-sound-architecture](.agents/skills/pro-sound-architecture/SKILL.md) antes de criar novos módulos:
