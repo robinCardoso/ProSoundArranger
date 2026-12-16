@@ -66,3 +66,9 @@ description: Especialista no sistema de importação de ritmos KORG (.SET / .STY
 ## 7. Atualização de Exibição e Motor (CTest 19/19)
 - **Exibição limpa:** removida a exibição de `(BPM: ...)` das listas do Style Play e do `SetStyleImportDialog` (exibe apenas `<Nome> [Draft|Verified]` e `<Nome>`), mantendo `bpm` no `.meta.json`.
 - **Motor MIDI Out:** `KorgStyleModel` + `KorgMidiStylePlayer` (thread dedicada `std::thread` + `steady_clock`, bateria nunca transpõe) conectados ao `RhythmStrip`.
+
+## 8. Significado Prático de `Draft` vs `Verified`
+- **`Draft` ("Rascunho / Em Teste"):** status inicial obrigatório de todo item importado pelo usuário (`.SET`/`.STY`, `.ins`, `.csv`, `.sf2`, `SysEx`).
+  - Em **`LIVE` (`LiveShow`):** itens `Draft` são **estritamente bloqueados** (não tocam no show).
+  - Em **`LAB` (`Laboratory`):** itens `Draft` são **liberados** para teste seguro no teclado.
+- **`Verified`:** status liberado para tocar em **`LIVE`**, obtido apenas após teste em `LAB` e promoção manual (`Promover Verified`), com opção de rebaixamento (`Draft ↔ Verified`).

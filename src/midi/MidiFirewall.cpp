@@ -19,16 +19,16 @@ MidiFirewall::MidiFirewall(std::size_t maxSysExSize)
     : maxSysExSize_(maxSysExSize) {}
 
 bool MidiFirewall::canSend(const MidiCommandContext& ctx, std::string* rejectReason) const {
-    if (ctx.trustStatus == MappingTrustStatus::Deprecated) {
-        return setReason(rejectReason, "Comando Deprecated bloqueado por seguranca.");
-    }
-
-    if (ctx.operationMode == OperationMode::LiveShow &&
-        ctx.trustStatus == MappingTrustStatus::Draft) {
-        return setReason(rejectReason, "Comando Draft bloqueado no modo LiveShow.");
-    }
-
+    // Trust (Draft/Verified/Deprecated) vale SOMENTE para SysEx / comandos criticos.
+    // Notas, CC, Program Change, Pitch Bend etc. NUNCA sao bloqueados por trust.
     if (ctx.isSysEx) {
+        if (ctx.trustStatus == MappingTrustStatus::Deprecated) {
+            return setReason(rejectReason, "SysEx Deprecated bloqueado por seguranca.");
+        }
+        if (ctx.operationMode == OperationMode::LiveShow &&
+            ctx.trustStatus == MappingTrustStatus::Draft) {
+            return setReason(rejectReason, "SysEx Draft bloqueado no modo LiveShow.");
+        }
         return validateSysEx(ctx.rawBytes, rejectReason);
     }
 

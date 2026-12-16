@@ -57,14 +57,14 @@ int main() {
         assert(panicCalled);
     }
 
-    // 3. Draft bloqueado em LiveShow pelo MidiFirewall
+    // 3. Nota de ritmo NAO e bloqueada por trust (so SysEx e critico)
     {
         MidiFirewall fw;
         MidiCommandContext ctx;
         ctx.channel = 8;
         ctx.trustStatus = MappingTrustStatus::Draft;
         ctx.operationMode = OperationMode::LiveShow;
-        assert(!fw.canSend(ctx));
+        assert(fw.canSend(ctx)); // nota/CC/PC sempre liberados
     }
 
     std::cout << "KorgMidiStylePlayerTests: ALL PASSED\n";

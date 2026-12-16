@@ -265,8 +265,10 @@ void BrowserView::setImportSetVisible(bool visible) {
     if (importSetButton_) {
         importSetButton_->setVisible(visible);
     }
+    // "Promover Verified" NAO se aplica a ritmos/sons (trust agora e so para
+    // SysEx/comandos criticos). Botao permanece oculto.
     if (promoteButton_) {
-        promoteButton_->setVisible(visible);
+        promoteButton_->setVisible(false);
     }
 }
 

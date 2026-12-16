@@ -17,17 +17,30 @@ int main() {
         assert(ctx.trustStatus == MappingTrustStatus::Draft);
     }
 
-    // 2. Draft bloqueado em LiveShow
+    // 2. Nota/CC Draft NAO e bloqueada por trust (so SysEx e critico)
     {
         MidiCommandContext ctx;
         ctx.channel = 0; // Upper1
         ctx.trustStatus = MappingTrustStatus::Draft;
         ctx.operationMode = OperationMode::LiveShow;
+        reason.clear();
+        assert(fw.canSend(ctx, &reason));
+        assert(reason.empty());
+    }
+
+    // 2b. SysEx Draft em LiveShow e bloqueado
+    {
+        MidiCommandContext ctx;
+        ctx.isSysEx = true;
+        ctx.trustStatus = MappingTrustStatus::Draft;
+        ctx.operationMode = OperationMode::LiveShow;
+        ctx.rawBytes = {0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7};
+        reason.clear();
         assert(!fw.canSend(ctx, &reason));
         assert(!reason.empty());
     }
 
-    // 3. Draft liberado em Laboratory
+    // 3. Nota Draft liberada em Laboratory
     {
         MidiCommandContext ctx;
         ctx.channel = 0; // Upper1

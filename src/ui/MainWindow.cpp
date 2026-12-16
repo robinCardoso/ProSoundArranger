@@ -563,9 +563,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         });
         connect(stb, &BrowserView::itemSelected, this, [this, stb](int, int absSlot) {
             const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2")
+            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
                                .arg(QDir::currentPath())
-                               .arg(userIdx + 1));
+                               .arg(userIdx + 1)
+                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
             const QStringList files = dir.entryList(
                 {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
                 QDir::Files | QDir::Readable, QDir::Name);
@@ -597,9 +598,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         });
         connect(stb, &BrowserView::deleteRequested, this, [refreshStyleBrowser, stb](int, int absSlot) {
             const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2")
+            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
                                .arg(QDir::currentPath())
-                               .arg(userIdx + 1));
+                               .arg(userIdx + 1)
+                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
             const QStringList files = dir.entryList(
                 {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
                 QDir::Files | QDir::Readable, QDir::Name);
@@ -618,9 +620,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 return;
             }
             const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2")
+            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
                                .arg(QDir::currentPath())
-                               .arg(userIdx + 1));
+                               .arg(userIdx + 1)
+                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
             const QStringList files = dir.entryList(
                 {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
                 QDir::Files | QDir::Readable, QDir::Name);
@@ -816,9 +819,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         });
         connect(stb, &BrowserView::itemSelected, this, [this, stb](int, int absSlot) {
             const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2")
+            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
                                .arg(QDir::currentPath())
-                               .arg(userIdx + 1));
+                               .arg(userIdx + 1)
+                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
             const QStringList files = dir.entryList(
                 {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
                 QDir::Files | QDir::Readable, QDir::Name);
@@ -850,9 +854,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         });
         connect(stb, &BrowserView::deleteRequested, this, [refreshStyleBrowser, stb](int, int absSlot) {
             const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2")
+            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
                                .arg(QDir::currentPath())
-                               .arg(userIdx + 1));
+                               .arg(userIdx + 1)
+                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
             const QStringList files = dir.entryList(
                 {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
                 QDir::Files | QDir::Readable, QDir::Name);
@@ -871,9 +876,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 return;
             }
             const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2")
+            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
                                .arg(QDir::currentPath())
-                               .arg(userIdx + 1));
+                               .arg(userIdx + 1)
+                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
             const QStringList files = dir.entryList(
                 {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
                 QDir::Files | QDir::Readable, QDir::Name);
@@ -1068,9 +1074,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         });
         connect(stb, &BrowserView::itemSelected, this, [this, stb](int, int absSlot) {
             const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2")
+            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
                                .arg(QDir::currentPath())
-                               .arg(userIdx + 1));
+                               .arg(userIdx + 1)
+                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
             const QStringList files = dir.entryList(
                 {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
                 QDir::Files | QDir::Readable, QDir::Name);
@@ -1102,9 +1109,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         });
         connect(stb, &BrowserView::deleteRequested, this, [refreshStyleBrowser, stb](int, int absSlot) {
             const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2")
+            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
                                .arg(QDir::currentPath())
-                               .arg(userIdx + 1));
+                               .arg(userIdx + 1)
+                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
             const QStringList files = dir.entryList(
                 {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
                 QDir::Files | QDir::Readable, QDir::Name);
@@ -1123,9 +1131,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 return;
             }
             const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2")
+            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
                                .arg(QDir::currentPath())
-                               .arg(userIdx + 1));
+                               .arg(userIdx + 1)
+                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
             const QStringList files = dir.entryList(
                 {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
                 QDir::Files | QDir::Readable, QDir::Name);
@@ -1611,9 +1620,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         });
         connect(stb, &BrowserView::itemSelected, this, [this, stb](int, int absSlot) {
             const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2")
+            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
                                .arg(QDir::currentPath())
-                               .arg(userIdx + 1));
+                               .arg(userIdx + 1)
+                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
             const QStringList files = dir.entryList(
                 {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
                 QDir::Files | QDir::Readable, QDir::Name);
@@ -1645,9 +1655,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         });
         connect(stb, &BrowserView::deleteRequested, this, [refreshStyleBrowser, stb](int, int absSlot) {
             const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2")
+            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
                                .arg(QDir::currentPath())
-                               .arg(userIdx + 1));
+                               .arg(userIdx + 1)
+                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
             const QStringList files = dir.entryList(
                 {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
                 QDir::Files | QDir::Readable, QDir::Name);
@@ -1666,9 +1677,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 return;
             }
             const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2")
+            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
                                .arg(QDir::currentPath())
-                               .arg(userIdx + 1));
+                               .arg(userIdx + 1)
+                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
             const QStringList files = dir.entryList(
                 {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
                 QDir::Files | QDir::Readable, QDir::Name);
@@ -1866,9 +1878,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         });
         connect(stb, &BrowserView::itemSelected, this, [this, stb](int, int absSlot) {
             const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2")
+            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
                                .arg(QDir::currentPath())
-                               .arg(userIdx + 1));
+                               .arg(userIdx + 1)
+                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
             const QStringList files = dir.entryList(
                 {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
                 QDir::Files | QDir::Readable, QDir::Name);
@@ -1900,9 +1913,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         });
         connect(stb, &BrowserView::deleteRequested, this, [refreshStyleBrowser, stb](int, int absSlot) {
             const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2")
+            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
                                .arg(QDir::currentPath())
-                               .arg(userIdx + 1));
+                               .arg(userIdx + 1)
+                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
             const QStringList files = dir.entryList(
                 {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
                 QDir::Files | QDir::Readable, QDir::Name);
@@ -1921,9 +1935,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 return;
             }
             const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2")
+            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
                                .arg(QDir::currentPath())
-                               .arg(userIdx + 1));
+                               .arg(userIdx + 1)
+                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
             const QStringList files = dir.entryList(
                 {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
                 QDir::Files | QDir::Readable, QDir::Name);
@@ -2136,9 +2151,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         });
         connect(stb, &BrowserView::itemSelected, this, [this, stb](int, int absSlot) {
             const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2")
+            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
                                .arg(QDir::currentPath())
-                               .arg(userIdx + 1));
+                               .arg(userIdx + 1)
+                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
             const QStringList files = dir.entryList(
                 {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
                 QDir::Files | QDir::Readable, QDir::Name);
@@ -2170,9 +2186,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         });
         connect(stb, &BrowserView::deleteRequested, this, [refreshStyleBrowser, stb](int, int absSlot) {
             const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2")
+            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
                                .arg(QDir::currentPath())
-                               .arg(userIdx + 1));
+                               .arg(userIdx + 1)
+                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
             const QStringList files = dir.entryList(
                 {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
                 QDir::Files | QDir::Readable, QDir::Name);
@@ -2191,9 +2208,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 return;
             }
             const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2")
+            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
                                .arg(QDir::currentPath())
-                               .arg(userIdx + 1));
+                               .arg(userIdx + 1)
+                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
             const QStringList files = dir.entryList(
                 {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
                 QDir::Files | QDir::Readable, QDir::Name);
@@ -2388,9 +2406,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         });
         connect(stb, &BrowserView::itemSelected, this, [this, stb](int, int absSlot) {
             const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2")
+            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
                                .arg(QDir::currentPath())
-                               .arg(userIdx + 1));
+                               .arg(userIdx + 1)
+                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
             const QStringList files = dir.entryList(
                 {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
                 QDir::Files | QDir::Readable, QDir::Name);
@@ -2422,9 +2441,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         });
         connect(stb, &BrowserView::deleteRequested, this, [refreshStyleBrowser, stb](int, int absSlot) {
             const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2")
+            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
                                .arg(QDir::currentPath())
-                               .arg(userIdx + 1));
+                               .arg(userIdx + 1)
+                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
             const QStringList files = dir.entryList(
                 {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
                 QDir::Files | QDir::Readable, QDir::Name);
@@ -2443,9 +2463,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 return;
             }
             const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2")
+            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
                                .arg(QDir::currentPath())
-                               .arg(userIdx + 1));
+                               .arg(userIdx + 1)
+                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
             const QStringList files = dir.entryList(
                 {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
                 QDir::Files | QDir::Readable, QDir::Name);

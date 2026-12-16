@@ -197,7 +197,8 @@ int main() {
         assert(cMode.assignSlot(0, 0, 0, sf2Draft));
 
         cMode.setOperationMode(prosound::midi::OperationMode::LiveShow);
-        assert(!cMode.selectSlot(0, 0, 0));
+        // Sons nao sao comandos criticos: Draft NAO e bloqueado por modo.
+        assert(cMode.selectSlot(0, 0, 0));
 
         cMode.setOperationMode(prosound::midi::OperationMode::Laboratory);
         assert(cMode.selectSlot(0, 0, 0));

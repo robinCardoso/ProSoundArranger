@@ -172,14 +172,8 @@ bool SoundLibraryController::selectSlot(int userIdx, int familyIdx, int slotIdx)
         }
         chosen = patches[static_cast<std::size_t>(slotIdx)];
     }
-    if (!chosen.isHardwareKorg &&
-        operationMode_ == midi::OperationMode::LiveShow &&
-        chosen.trustStatus != midi::MappingTrustStatus::Verified) {
-        return false;
-    }
-
-    // Política passou. Tenta carregar no engine; um preset apenas-metadados
-    // (sem libraryPath, ex.: Draft criado manualmente) é aceito como seleção.
+    // Sons NAO sao comandos criticos: Draft/Verified NAO bloqueiam a selecao.
+    // (Trust Draft/Verified fica restrito a SysEx no MidiFirewall.)
     const bool loaded = bankManager_.selectPatch(chosen.libraryPath, chosen.address);
     return loaded || chosen.libraryPath.empty();
 }

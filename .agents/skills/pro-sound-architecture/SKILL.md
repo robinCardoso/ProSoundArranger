@@ -46,3 +46,20 @@ Isso vale especialmente para:
 - Qualquer coisa no painel principal de show
 
 Sem aprovação, a etapa de UI não começa.
+
+## Regra de Trust (Draft / Verified / Deprecated) — SOMENTE SysEx / comandos críticos
+
+`MappingTrustStatus` e `OperationMode` NÃO se aplicam a notas, CC, Program Change, Pitch Bend ou Aftertouch.
+
+- **`MidiFirewall::canSend`**: os bloqueios por trust (`Deprecated` sempre; `Draft` em `LiveShow`) valem **apenas quando `ctx.isSysEx == true`**. Para MIDI de canal (notas/CC/PC/PB), o firewall valida só **canal/topologia** e **sempre permite** — independentemente do modo.
+- **Ritmos e Sons nunca dependem de `Verified`**: não exigir "Promover Verified" para tocar. O marcador `<arquivo>.verified` e o botão **Promover Verified** não se aplicam ao browser de ritmos/sons (o botão fica oculto; `BrowserView::setImportSetVisible` não mostra o promote).
+- **`SoundLibraryController::selectSlot`** não bloqueia som por trust/modo (sons não são críticos).
+- **Onde o trust permanece**: `MidiOutputManager::sendSysEx` (default `Verified`), `MidiFirewall::enqueueAndDrainSysEx`, **Identity Request** (`KorgIdentityVerifier`: `F0 7E 7F 06 01 F7`, fabricante `0x42`) e **SysEx Learn / `SysExActionMapping`** (`KorgMidiRouter`) — mapeamentos aprendidos nascem `Draft` (bloqueados em `LiveShow`) e são liberados ao promover.
+- `LAB` vs `LiveShow` passa a diferir **apenas** em SysEx/comandos críticos.
+
+## Convenção de armazenamento STYLE / SOUND (caminho único)
+
+- **STYLE**: `imports/styles/user_<U>/slot_<S>/<Nome>.STY` (+ `.STY.meta.json`), com `U` = 1..10 e `S` = 1..16.
+- O browser (`refreshStyleBrowser`) lê de `user_<U>/slot_<S>/`; **clique (`itemSelected`), `deleteRequested` e `promoteRequested` DEVEM usar o mesmo caminho** `user_<U>/slot_<S>/`, mapeando `absSlot` dentro do slot atual (`stb->currentBankIndex()`).
+- Nunca ler o diretório "flat" `user_<U>/` (sem `slot_<S>`) — o arquivo não está lá.
+- Slots/abas **vazios** ficam desabilitados e com visual apagado (opacidade) no `BrowserView`.
