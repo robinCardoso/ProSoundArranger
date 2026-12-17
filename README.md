@@ -46,6 +46,10 @@ $env:PATH = "C:\msys64\mingw64\bin;" + $env:PATH
 ctest --test-dir build/debug --output-on-failure
 ```
 
+> **Testes:** os alvos de teste são compilados com `-UNDEBUG`, então `assert()` também
+> vale em Release (o `-DNDEBUG` do Release desligaria as asserções). A `Qt6Test.dll`
+> é copiada ao lado dos executáveis de teste no pós-build ("rodam por duplo clique").
+
 Para executar a aplicação:
 
 ```powershell

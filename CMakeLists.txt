@@ -580,3 +580,38 @@ add_executable(P2_3IntegrationTests
 target_include_directories(P2_3IntegrationTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(P2_3IntegrationTests PRIVATE Qt6::Widgets Qt6::Test)
 add_test(NAME P2_3IntegrationTests COMMAND P2_3IntegrationTests)
+
+# --- Testes: asserts ativos tambem em Release e Qt6Test.dll junto dos exes ---
+# O Release compila com -DNDEBUG, o que desliga assert() (teste passaria sem validar).
+# -UNDEBUG reativa assert() SO nos alvos de teste (o app Release continua com NDEBUG).
+set(PROSOUND_TEST_TARGETS
+    P2_3E2ETests ProSoundTests AudioBackendTests SoundCatalogTests SoundFontTests
+    SoundBankManagerTests SoundLibraryControllerTests MultiLibraryTests
+    CatalogPersistenceTests MidiLibraryManagerTests MidiFilePlayerTests
+    KorgMidiRouterTests AudioViewTests MidiFirewallTests KorgIdentityVerifierTests
+    MidiAuditLoggerTests SetStyleImporterTests KorgStyleModelTests
+    KorgMidiStylePlayerTests KorgStartGateTests RhythmStripElementTests
+    P2_3IntegrationTests
+)
+foreach(_t IN LISTS PROSOUND_TEST_TARGETS)
+    if(TARGET ${_t})
+        target_compile_options(${_t} PRIVATE
+            "$<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>"
+            "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-UNDEBUG>")
+    endif()
+endforeach()
+
+# Testes que usam QTest (Qt6::Test) precisam de Qt6Test.dll ao lado do .exe para
+# rodar por duplo clique no Explorer (os demais DLLs do Qt ja sao copiados).
+set(PROSOUND_QT_TEST_TARGETS
+    P2_3E2ETests AudioViewTests KorgIdentityVerifierTests
+    MidiAuditLoggerTests RhythmStripElementTests P2_3IntegrationTests
+)
+foreach(_t IN LISTS PROSOUND_QT_TEST_TARGETS)
+    if(TARGET ${_t} AND TARGET Qt6::Test)
+        add_custom_command(TARGET ${_t} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "$<TARGET_FILE:Qt6::Test>"
+                "$<TARGET_FILE_DIR:${_t}>")
+    endif()
+endforeach()
