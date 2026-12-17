@@ -4,6 +4,7 @@
 #include <array>
 #include <vector>
 #include <chrono>
+#include <cmath>
 
 namespace prosound::core {
 
@@ -204,7 +205,7 @@ void KorgMidiStylePlayer::sendTrackVolume(int trackId) noexcept {
         return;
     }
     sender_(ch, static_cast<std::uint8_t>(0xB0 | (ch & 0x0F)), 7,
-            static_cast<std::uint8_t>(effectiveTrackVolume(trackId)),
+            static_cast<std::uint8_t>(scaledTrackVolume(trackId)),
             midi::MappingTrustStatus::Draft);
 }
 
@@ -258,6 +259,36 @@ bool KorgMidiStylePlayer::setTrackVolumeByChannel(int channel, int volume) noexc
     return true;
 }
 
+int KorgMidiStylePlayer::scaledTrackVolume(int trackId) const noexcept {
+    const int base = effectiveTrackVolume(trackId);
+    const int gain = std::clamp(fadeGainPermille_.load(std::memory_order_relaxed), 0, 1000);
+    return (base * gain + 500) / 1000;
+}
+
+void KorgMidiStylePlayer::armFadeIn(int ms) noexcept {
+    fadeGainPermille_.store(0, std::memory_order_relaxed);
+    fadeTarget_.store(1000, std::memory_order_relaxed);
+    fadeDurationMs_.store(std::max(0, ms), std::memory_order_relaxed);
+}
+
+void KorgMidiStylePlayer::startFadeOut(int ms) noexcept {
+    if (!playing_.load(std::memory_order_relaxed)) {
+        return;
+    }
+    fadeTarget_.store(0, std::memory_order_relaxed);
+    fadeDurationMs_.store(std::max(0, ms), std::memory_order_relaxed);
+}
+
+void KorgMidiStylePlayer::cancelFade() noexcept {
+    fadeGainPermille_.store(1000, std::memory_order_relaxed);
+    fadeTarget_.store(1000, std::memory_order_relaxed);
+    fadeDurationMs_.store(0, std::memory_order_relaxed);
+}
+
+void KorgMidiStylePlayer::resetToBarStart() noexcept {
+    resetRequested_.store(true, std::memory_order_relaxed);
+}
+
 KorgStyleElementId KorgMidiStylePlayer::activeElement() const noexcept {
     return static_cast<KorgStyleElementId>(activeElement_.load(std::memory_order_relaxed));
 }
@@ -272,6 +303,12 @@ int KorgMidiStylePlayer::transposeNoteForTrack(int note, bool isDrumOrPerc, int 
 void KorgMidiStylePlayer::start() {
     if (playing_.exchange(true)) {
         return;
+    }
+    if (fadeTarget_.load(std::memory_order_relaxed) == 0) {
+        // Fade-out anterior terminou: volta ao volume cheio para o proximo start.
+        fadeGainPermille_.store(1000, std::memory_order_relaxed);
+        fadeTarget_.store(1000, std::memory_order_relaxed);
+        fadeDurationMs_.store(0, std::memory_order_relaxed);
     }
     if (worker_.joinable()) {
         worker_.join(); // restos de um loop que parou sozinho (ENDING)
@@ -355,7 +392,7 @@ void KorgMidiStylePlayer::runLoop() {
                     static_cast<std::uint8_t>(track.program & 0x7F), 0, localTrust);
             // Fase 2 (Mixer): aplica o volume do estilo (TrackConfig expression) por trilha.
             sender_(ch, static_cast<std::uint8_t>(0xB0 | ch), 7,
-                    static_cast<std::uint8_t>(effectiveTrackVolume(i)), localTrust);
+                    static_cast<std::uint8_t>(scaledTrackVolume(i)), localTrust);
         }
     };
 
@@ -475,6 +512,8 @@ void KorgMidiStylePlayer::runLoop() {
     applySection(curElem, curCv);
     double accUs = 0.0;
     auto last = std::chrono::steady_clock::now();
+    double fadeGain = std::clamp(fadeGainPermille_.load(std::memory_order_relaxed), 0, 1000) / 1000.0;
+    double lastSentFadeGain = fadeGain;
 
     auto resolveCv = [&](int elem, int pcv) -> int {
         int eff = pcv;
@@ -486,6 +525,9 @@ void KorgMidiStylePlayer::runLoop() {
 
     int lastQualityForCv = -1;
     while (playing_.load(std::memory_order_relaxed)) {
+        if (resetRequested_.exchange(false, std::memory_order_relaxed)) {
+            applySection(curElem, curCv); // RESET: volta ao compasso 1
+        }
         const auto now = std::chrono::steady_clock::now();
         const double dt = std::chrono::duration<double, std::micro>(now - last).count();
         last = now;
@@ -494,6 +536,36 @@ void KorgMidiStylePlayer::runLoop() {
         const int curBpm = std::max(30, bpm_.load(std::memory_order_relaxed));
         const double usPerTick =
             (60.0 * 1'000'000.0) / (static_cast<double>(curBpm) * static_cast<double>(kKorgPpqn));
+
+        // Fase 3 - FADE IN/OUT: rampa de volume (CC7) em todas as trilhas ativas.
+        {
+            const int targetPm = std::clamp(fadeTarget_.load(std::memory_order_relaxed), 0, 1000);
+            const double target = static_cast<double>(targetPm) / 1000.0;
+            if (fadeGain != target) {
+                const int durMs = std::max(1, fadeDurationMs_.load(std::memory_order_relaxed));
+                const double step = (dt / 1000.0) / static_cast<double>(durMs);
+                fadeGain = (fadeGain < target) ? std::min(target, fadeGain + step)
+                                               : std::max(target, fadeGain - step);
+                if (std::abs(fadeGain - lastSentFadeGain) >= 0.01 || fadeGain == target) {
+                    lastSentFadeGain = fadeGain;
+                    fadeGainPermille_.store(static_cast<int>(std::lround(fadeGain * 1000.0)),
+                                            std::memory_order_relaxed);
+                    if (sender_) {
+                        for (int ti = 0; ti < 8; ++ti) {
+                            const int ch = activeChannel_[ti].load(std::memory_order_relaxed);
+                            if (ch < 0) continue;
+                            sender_(ch, static_cast<std::uint8_t>(0xB0 | (ch & 0x0F)), 7,
+                                    static_cast<std::uint8_t>(scaledTrackVolume(ti)), localTrust);
+                        }
+                    }
+                }
+                if (targetPm == 0 && fadeGain <= 0.0001) {
+                    playing_.store(false, std::memory_order_relaxed);
+                    if (panicCb_) panicCb_();
+                    break;
+                }
+            }
+        }
 
         // Acorde: troca de CV (VAR) agendada para a proxima virada de compasso.
         const bool chordOk = chordValid_.load(std::memory_order_relaxed);

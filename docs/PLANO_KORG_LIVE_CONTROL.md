@@ -219,3 +219,10 @@ Configuração do teclado (exemplo Pa700; ajuste por modelo):
 
 ### Fase 3+
 Nao iniciada. Proximo: Fase 3 (FADE IN/OUT + TAP TEMPO + RESET) ou Fase 4 (SYNC STOP / MANUAL BASS / BASS INVERSION).
+
+### Fase 3 (FADE IN/OUT, TAP TEMPO/RESET) — DONE
+- Player: `armFadeIn(ms)` / `startFadeOut(ms)` / `cancelFade()` (rampa de CC7 via `fadeGainPermille_`), `resetToBarStart()` (volta ao compasso 1), `scaledTrackVolume()` (volume x gain do fade).
+- RhythmStrip: novos botoes **FADE** e **TAP/RESET** (sinais `fadeRequested` / `tapResetRequested`).
+- MainWindow: FADE = Fade-Out tocando (para ao terminar) / Fade-In parado (inicia subindo o volume); TAP/RESET = reset ao compasso 1 tocando, ou TAP TEMPO parado (2+ batidas => BPM 32..300 no LCD/player); START/STOP desmarca sozinho quando o player para sozinho (ENDING/FADE OUT).
+- Faders CH 9..16 do MIXER MIDI 16 sincronizados com os volumes do estilo (`TrackConfig.expression`) ao carregar o .STY.
+- Testes: `KorgMidiStylePlayerTests` bloco 11 (fade-in 0->100, fade-out para+panic, reset barra 2->1); `P2_3E2ETests` cenario 4d (FADE OUT desmarca START/STOP, TAP ~150 BPM, FADE IN inicia). CTest 23/23 Release e Debug.

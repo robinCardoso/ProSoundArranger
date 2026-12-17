@@ -180,6 +180,12 @@ RhythmStrip::RhythmStrip(QWidget* parent) : QFrame(parent) {
     accompButton_->setObjectName("hwAccompBtn");
     accompButton_->setChecked(true); // padrao ON (gera acompanhamento)
     connect(accompButton_, &QPushButton::toggled, this, &RhythmStrip::accompToggled);
+    fadeButton_ = makeStripButton("FADE", "#ffb300", false);
+    fadeButton_->setObjectName("hwFadeBtn");
+    connect(fadeButton_, &QPushButton::clicked, this, &RhythmStrip::fadeRequested);
+    tapResetButton_ = makeStripButton("TAP/RESET", "#ffb300", false);
+    tapResetButton_->setObjectName("hwTapResetBtn");
+    connect(tapResetButton_, &QPushButton::clicked, this, &RhythmStrip::tapResetRequested);
 
     connect(breakButton_, &QPushButton::toggled, this, [this](bool checked) {
         if (checked) {
@@ -204,6 +210,8 @@ void RhythmStrip::setStyleLoaded(bool loaded) {
     enable(syncStartButton_);
     enable(accompButton_);
     enable(startStopButton_);
+    enable(fadeButton_);
+    enable(tapResetButton_);
     if (!loaded && startStopButton_ && startStopButton_->isChecked()) {
         startStopButton_->setChecked(false);
     }

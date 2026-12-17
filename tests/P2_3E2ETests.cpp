@@ -313,6 +313,39 @@ int main(int argc, char** argv) {
     QTest::mouseClick(strip->syncStartButton(), Qt::LeftButton); // desarma
     check(!strip->syncStartButton()->isChecked(), QStringLiteral("SYNC START desarmado"));
 
+    // (4d) FASE 3: FADE OUT para o player (e desmarca START/STOP); TAP TEMPO acha o BPM.
+    {
+        const int savedBpm = 300;
+        QTest::mouseClick(strip->mainButton(0), Qt::LeftButton); // MAIN A
+        QTest::qWait(30);
+        QTest::mouseClick(strip->startStopButton(), Qt::LeftButton); // START
+        check(waitFor([&] { return win.korgPlaying(); }, 1500),
+              QStringLiteral("FADE: START liga o player"));
+        QTest::qWait(150);
+        QTest::mouseClick(strip->fadeButton(), Qt::LeftButton); // FADE OUT (600ms)
+        check(waitFor([&] { return !win.korgPlaying(); }, 2500),
+              QStringLiteral("FADE OUT: player para sozinho ao fim do fade"));
+        QTest::qWait(150); // sync 80ms desmarca o START/STOP
+        check(!strip->startStopButton()->isChecked(),
+              QStringLiteral("FADE OUT: START/STOP volta a apagado"));
+        // TAP TEMPO (parado): 2 batidas ~400ms => ~150 BPM
+        QTest::mouseClick(strip->tapResetButton(), Qt::LeftButton);
+        QTest::qWait(400);
+        QTest::mouseClick(strip->tapResetButton(), Qt::LeftButton);
+        QTest::qWait(60);
+        const int tapBpm = spin ? spin->value() : 0;
+        check(tapBpm >= 120 && tapBpm <= 180,
+              QStringLiteral("TAP TEMPO: BPM ~150 (obtido %1)").arg(tapBpm));
+        if (spin) spin->setValue(savedBpm); // restaura 300 BPM
+        QTest::qWait(40);
+        // FADE IN (parado) inicia o player
+        QTest::mouseClick(strip->fadeButton(), Qt::LeftButton);
+        check(waitFor([&] { return win.korgPlaying(); }, 1500),
+              QStringLiteral("FADE IN: com player parado inicia tocando"));
+        QTest::mouseClick(strip->startStopButton(), Qt::LeftButton); // STOP
+        QTest::qWait(60);
+    }
+
     // (5) LIVE sem Korg: START bloqueado; FILL parado fica ARMADO (nao trava).
     win.setOperationMode(midi::OperationMode::LiveShow);
     win.setSimulateNoKorg(true); // em LiveShow a simulacao e forcada OFF

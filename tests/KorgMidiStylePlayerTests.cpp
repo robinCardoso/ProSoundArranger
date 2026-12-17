@@ -653,6 +653,114 @@ int main() {
         assert(!p.setTrackVolumeByChannel(0, 10));
         p.stop();
     }
+    // 11. Fase 3 - FADE IN/OUT (ramp de CC7) e RESET ao compasso 1.
+    {
+        const int kLen = kKorgPpqn * 4; // secao de 4 compassos (para ver barra 2 e voltar a 1)
+        KorgStyleTrackData track;
+        track.midiChannel = 9;
+        track.isDrumOrPerc = true;
+        track.msb = 120;
+        track.lsb = 64;
+        track.program = 96;
+        track.expression = 100;
+        track.events.push_back({0, 0x90, 36, 100});
+        KorgStyleElement e;
+        e.id = KorgStyleElementId::Var1;
+        e.hasData = true;
+        e.numerator = 1;
+        e.denominator = 4;
+        e.lengthTicks = kLen;
+        e.cvWithDataMask = 1;
+        KorgTrackConfig tc;
+        tc.expression = 100;
+        e.trackCfg.append(tc);
+        KorgChordVariation cv;
+        cv.available = true;
+        cv.lengthTicks = kLen;
+        cv.tracks.append(track);
+        e.cvs.append(cv);
+        KorgStyleDocument doc;
+        doc.name = QStringLiteral("FADE");
+        doc.tempoBpm = 300;
+        doc.numerator = 1;
+        doc.lengthTicks = kLen;
+        doc.elements.resize(15);
+        doc.elements[0] = e;
+
+        std::mutex mtx;
+        std::vector<int> cc7seq;
+        int panicCount = 0;
+        KorgMidiStylePlayer p(
+            [&](int ch, std::uint8_t st, std::uint8_t d1, std::uint8_t d2, MappingTrustStatus) {
+                if (ch == 9 && (st & 0xF0) == 0xB0 && d1 == 7) {
+                    std::lock_guard<std::mutex> lk(mtx);
+                    cc7seq.push_back(d2);
+                }
+            },
+            [&]() {
+                std::lock_guard<std::mutex> lk(mtx);
+                ++panicCount;
+            });
+        auto snapshot = [&](int* first, int* last, int* count) {
+            std::lock_guard<std::mutex> lk(mtx);
+            *first = cc7seq.empty() ? -1 : cc7seq.front();
+            *last = cc7seq.empty() ? -1 : cc7seq.back();
+            *count = static_cast<int>(cc7seq.size());
+        };
+        p.setDocument(doc, MappingTrustStatus::Verified);
+        p.setActiveElementImmediate(KorgStyleElementId::Var1);
+
+        // FADE IN (150ms): comeca zerado e sobe ate o volume cheio (100).
+        p.armFadeIn(150);
+        p.start();
+        std::this_thread::sleep_for(std::chrono::milliseconds(350));
+        assert(p.isPlaying());
+        {
+            int first = -1, last = -1, count = 0;
+            snapshot(&first, &last, &count);
+            assert(first == 0);   // comecou zerado
+            assert(last == 100);  // terminou no volume cheio
+            assert(count >= 3);   // houve rampa
+        }
+        p.stop();
+
+        // FADE OUT (150ms): rampa ate 0, para o player e dispara panic.
+        {
+            std::lock_guard<std::mutex> lk(mtx);
+            cc7seq.clear();
+        }
+        p.start();
+        std::this_thread::sleep_for(std::chrono::milliseconds(160));
+        assert(p.isPlaying());
+        int panicsBefore = 0;
+        {
+            std::lock_guard<std::mutex> lk(mtx);
+            panicsBefore = panicCount;
+        }
+        p.startFadeOut(150);
+        std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        assert(!p.isPlaying()); // parou sozinho no fim do fade-out
+        {
+            int first = -1, last = -1, count = 0;
+            snapshot(&first, &last, &count);
+            assert(last == 0);
+        }
+        {
+            std::lock_guard<std::mutex> lk(mtx);
+            assert(panicCount > panicsBefore);
+        }
+
+        // RESET ao compasso 1: toca, avanca para o compasso 2 e volta.
+        p.cancelFade();
+        p.start();
+        std::this_thread::sleep_for(std::chrono::milliseconds(260));
+        assert(p.currentBar() >= 2);
+        p.resetToBarStart();
+        std::this_thread::sleep_for(std::chrono::milliseconds(90));
+        assert(p.currentBar() == 1);
+        p.stop();
+    }
+
     std::cout << "KorgMidiStylePlayerTests: ALL PASSED\n";
     return 0;
 }

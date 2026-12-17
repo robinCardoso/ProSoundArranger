@@ -26,6 +26,7 @@
 #include "ui/lcd/MidiPlayerView.hpp"
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QPushButton>
 #include <QFileInfo>
@@ -177,6 +178,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
             // Sem Korg e sem simulacao: nao inicia. Desmarca o START/STOP (senao
             // o botao fica "ligado" sem tocar) e NAO escreve sobre o nome do ritmo.
             qWarning() << "[START] Korg desconectado - START bloqueado";
+            if (korgStylePlayer_) korgStylePlayer_->cancelFade();
             if (auto* b = (rhythmStrip_ ? rhythmStrip_->startStopButton() : nullptr)) {
                 b->blockSignals(true);
                 b->setChecked(false);
@@ -335,6 +337,44 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
     connect(rhythmStrip_, &RhythmStrip::syncStartToggled, this, [this](bool enabled) {
         syncStartArmed_ = enabled;
         qWarning() << "[SYNC START]" << (enabled ? "armado (toca na 1a tecla/acorde)" : "off");
+    });
+    connect(rhythmStrip_, &RhythmStrip::fadeRequested, this, [this]() {
+        if (!korgStylePlayer_) return;
+        if (korgStylePlayer_->isPlaying()) {
+            korgStylePlayer_->startFadeOut(600);
+            qWarning() << "[FADE] OUT";
+        } else {
+            korgStylePlayer_->armFadeIn(600);
+            if (auto* sb = rhythmStrip_ ? rhythmStrip_->startStopButton() : nullptr) {
+                if (!sb->isChecked()) sb->setChecked(true); // gate/start (se bloqueado, cancelFade)
+            }
+            qWarning() << "[FADE] IN";
+        }
+    });
+    connect(rhythmStrip_, &RhythmStrip::tapResetRequested, this, [this]() {
+        if (korgStylePlayer_ && korgStylePlayer_->isPlaying()) {
+            korgStylePlayer_->resetToBarStart();
+            qWarning() << "[TAP] RESET compasso 1";
+            return;
+        }
+        const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+        if (tapCount_ > 0 && (nowMs - lastTapMs_) > 2500) {
+            tapCount_ = 0;
+            tapAccumMs_ = 0;
+        }
+        if (tapCount_ > 0) tapAccumMs_ += (nowMs - lastTapMs_);
+        lastTapMs_ = nowMs;
+        ++tapCount_;
+        if (tapCount_ >= 2) {
+            const double avgMs = static_cast<double>(tapAccumMs_) / static_cast<double>(tapCount_ - 1);
+            int bpm = static_cast<int>(60000.0 / std::max(1.0, avgMs) + 0.5);
+            bpm = std::clamp(bpm, 32, 300);
+            if (lcdPanel_) {
+                lcdPanel_->setBpmValue(bpm);
+                emit lcdPanel_->bpmChanged(bpm); // handler existente atualiza pads + core + player
+            }
+            qWarning() << "[TAP] bpm=" << bpm;
+        }
     });
 
     // --- MIDI Input (RtMidi) <-> ArrangerCore <-> LcdPanel ---
@@ -2517,6 +2557,14 @@ void MainWindow::syncKorgSectionState() {
     if (!korgStylePlayer_ || !rhythmStrip_) {
         return;
     }
+    // Player parou sozinho (ENDING / FADE OUT): desmarca o START/STOP.
+    if (auto* sb = rhythmStrip_->startStopButton()) {
+        if (sb->isChecked() && !korgStylePlayer_->isPlaying()) {
+            sb->blockSignals(true);
+            sb->setChecked(false);
+            sb->blockSignals(false);
+        }
+    }
     const int active = static_cast<int>(korgStylePlayer_->activeElement());
     if (active != lastAppliedKorgElement_) {
         lastAppliedKorgElement_ = active;
@@ -2608,6 +2656,21 @@ bool MainWindow::loadKorgStyleFile(const QString& styFilePath, int internalIndex
         static const char* kStyleNames[8] = {"Drums", "Perc", "Bass", "Acc1", "Acc2", "Acc3", "Acc4", "Acc5"};
         for (int i = 0; i < 8; ++i) {
             mixerPanel_->setMidiChannelInstrument(kStyleChIdx[i], QString::fromLatin1(kStyleNames[i]));
+        }
+    }
+    if (mixerPanel_) {
+        // Sincroniza os faders do MIXER MIDI 16 (CH 9..16) com os volumes do estilo.
+        static const int kFaderChIdx[8] = {8, 9, 7, 10, 11, 12, 13, 14};
+        const auto* tr = (doc.tracks.size() >= 8) ? &doc.tracks
+                         : (!doc.elements.isEmpty() && !doc.elements[0].cvs.isEmpty() &&
+                            !doc.elements[0].cvs[0].tracks.isEmpty())
+                               ? &doc.elements[0].cvs[0].tracks
+                               : nullptr;
+        if (tr) {
+            for (int i = 0; i < 8 && i < tr->size(); ++i) {
+                mixerPanel_->setMidiChannelVolume(kFaderChIdx[i],
+                                                  std::clamp(tr->at(i).expression, 0, 127));
+            }
         }
     }
     korgStyleLoaded_ = true;

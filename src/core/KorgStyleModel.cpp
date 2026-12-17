@@ -581,7 +581,7 @@ KorgStyleDocument KorgStyleBank::parseStyleByIndex(int internalIndex) const {
             track.msb = el.cfgMsb.value(id);
             track.lsb = el.cfgLsb.value(id);
             track.program = el.cfgProg.value(id);
-            track.expression = el.trackCfg.value(id).expression;
+            track.expression = (id < el.trackCfg.size()) ? el.trackCfg.at(id).expression : 127;
             out.append(track);
         }
         int maxTick = 0;

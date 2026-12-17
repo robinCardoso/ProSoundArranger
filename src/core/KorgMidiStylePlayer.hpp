@@ -48,6 +48,11 @@ public:
     /// Variantes por canal MIDI (9=Drum,10=Perc,8=Bass,11..15=Acc1..5), usadas pelo MIXER MIDI 16.
     bool setTrackMuteByChannel(int channel, bool muted) noexcept;
     bool setTrackVolumeByChannel(int channel, int volume) noexcept;
+    /// Fase 3: FADE IN/OUT (ramp de CC7 nas trilhas) e RESET ao compasso 1.
+    void armFadeIn(int ms) noexcept;    // chamar antes de start(): comeca em volume 0 e sobe
+    void startFadeOut(int ms) noexcept; // rampa para 0 e para o player ao terminar
+    void cancelFade() noexcept;         // cancela o fade (volta ao volume cheio)
+    void resetToBarStart() noexcept;    // volta ao inicio do compasso 1
     KorgStyleElementId activeElement() const noexcept;
 
     /// ACCOMP ON/OFF. OFF = so Drums (canal 9); silencia Bass/Perc/Acc.
@@ -95,8 +100,13 @@ private:
     std::array<std::atomic<int>, 8> trackExpression_{{127, 127, 127, 127, 127, 127, 127, 127}};
     std::array<std::atomic<int>, 8> trackVolumeOverride_{{-1, -1, -1, -1, -1, -1, -1, -1}};
     std::array<std::atomic<bool>, 8> trackMuted_{};
+    std::atomic<int> fadeGainPermille_{1000};
+    std::atomic<int> fadeTarget_{1000};
+    std::atomic<int> fadeDurationMs_{0};
+    std::atomic<bool> resetRequested_{false};
     void sendTrackVolume(int trackId) noexcept;
     int effectiveTrackVolume(int trackId) const noexcept;
+    int scaledTrackVolume(int trackId) const noexcept;
     std::atomic<int> currentBar_{1};
     std::atomic<int> totalBars_{1};
     std::atomic<int> currentBeat_{1};

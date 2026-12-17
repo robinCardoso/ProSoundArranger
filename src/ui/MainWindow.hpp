@@ -99,6 +99,9 @@ private:
     MixerPanel* mixerPanel_{nullptr};
     std::array<bool, 16> midiMixMute_{};
     std::array<bool, 16> midiMixSolo_{};
+    qint64 lastTapMs_{0};
+    int tapCount_{0};
+    qint64 tapAccumMs_{0};
     bool simulateNoKorg_{false};
     QStringList simulationLog_;
     QTimer* midiPlaybackTimer_{nullptr};
