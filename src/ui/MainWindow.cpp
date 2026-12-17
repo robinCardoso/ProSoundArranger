@@ -27,6 +27,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QPushButton>
 #include <QFileInfo>
 #include <QInputDialog>
 #include <QMessageBox>
@@ -172,7 +173,14 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
             (midiOutput_ && midiOutput_->operationMode() == midi::OperationMode::LiveShow);
         const auto decision = core::decideStyleStart(simulateNoKorg_, liveShow, korgConnected);
         if (decision == core::StyleStartDecision::BlockNoKorg) {
-            if (lcdPanel_) lcdPanel_->setStyleStateText(QStringLiteral("Conecte o Korg"));
+            // Sem Korg e sem simulacao: nao inicia. Desmarca o START/STOP (senao
+            // o botao fica "ligado" sem tocar) e NAO escreve sobre o nome do ritmo.
+            qWarning() << "[START] Korg desconectado - START bloqueado";
+            if (auto* b = (rhythmStrip_ ? rhythmStrip_->startStopButton() : nullptr)) {
+                b->blockSignals(true);
+                b->setChecked(false);
+                b->blockSignals(false);
+            }
             return;
         }
         if (decision == core::StyleStartDecision::Simulate) {
@@ -194,6 +202,13 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         const bool isMain = (id >= 0 && id <= 3);
 
         if (!playing) {
+            // Parado: so MAIN A..D troca na hora. One-shot (FILL/INTRO/BREAK/ENDING)
+            // e transicao: parado nao ha virada para voltar ao MAIN, entao nao pode
+            // ficar "aceso" - ignora.
+            if (!isMain) {
+                qWarning() << "[SECT] ignorado com player parado:" << korgElementName(id);
+                return;
+            }
             // Parado: aplica JA no MAIN escolhido (sem FILL, sem virada no vazio).
             if (korgStylePlayer_) {
                 korgStylePlayer_->setActiveElementImmediate(static_cast<core::KorgStyleElementId>(id));
@@ -313,7 +328,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
             core_.stop();
         }
     });
-    connect(rhythmStrip_, &RhythmStrip::sectionLabelRequested, lcdPanel_, &LcdPanel::setStyleStateText);
     connect(rhythmStrip_, &RhythmStrip::accompToggled, this, [this](bool enabled) {
         if (korgStylePlayer_) {
             korgStylePlayer_->setAccompEnabled(enabled);
@@ -2526,6 +2540,8 @@ bool MainWindow::loadKorgStyleFile(const QString& styFilePath, int internalIndex
     }
     if (lcdPanel_) {
         lcdPanel_->setBpmValue(doc.tempoBpm);
+        // Nome do ritmo no LCD (nunca sobrescrito por clique de secao).
+        lcdPanel_->setStyleStateText(QFileInfo(styFilePath).completeBaseName());
     }
     return true;
 }

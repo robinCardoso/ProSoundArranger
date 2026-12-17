@@ -26,6 +26,7 @@ KbdSetView::KbdSetView(QWidget* parent) : QWidget(parent) {
     styleBoxLayout->setContentsMargins(10, 8, 10, 8);
     styleBoxLayout->setSpacing(4);
     styleStateLabel_ = new QLabel("Nenhum ritmo selecionado", styleBox);
+    styleStateLabel_->setObjectName(QStringLiteral("lcdStyleName"));
     styleStateLabel_->setStyleSheet("font-size: 16px; font-weight: bold; color: #ff9800; border: none;");
     bankLabel_ = new QLabel("Bank: ---   |   Meter: 4/4", styleBox);
     bankLabel_->setStyleSheet("font-size: 12px; color: #b0bec5; border: none;");
