@@ -359,7 +359,8 @@ int main() {
         std::this_thread::sleep_for(std::chrono::milliseconds(560));
         p.stop();
         assert(count(enc(121, 65, 97)) >= 1); // FILL3 tocou
-        assert(count(enc(122, 66, 98)) >= 2); // VAR3: aplicado base + retorno do FILL
+        assert(count(enc(122, 66, 98)) >= 1); // VAR3: retorno do FILL (base escolhida)
+        assert(count(enc(120, 64, 96)) == 0); // NAO voltou para VAR1 (base obsoleta)
     }
 
     std::cout << "KorgMidiStylePlayerTests: ALL PASSED\n";

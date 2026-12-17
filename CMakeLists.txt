@@ -41,8 +41,7 @@ if(PROSOUND_ENABLE_FLUIDSYNTH)
     endif()
 endif()
 
-add_executable(ProSoundArranger
-    src/main.cpp
+set(PROSOUND_APP_SOURCES
     src/core/ArrangerCore.hpp
     src/core/ArrangerCore.cpp
     src/core/AudioCommands.hpp
@@ -129,6 +128,11 @@ add_executable(ProSoundArranger
     src/ui/lcd/LcdPanel.cpp
 )
 
+add_executable(ProSoundArranger
+    src/main.cpp
+    ${PROSOUND_APP_SOURCES}
+)
+
 target_include_directories(ProSoundArranger PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
     "${MINIAUDIO_INCLUDE_DIR}"
@@ -157,6 +161,36 @@ if(PROSOUND_ENABLE_ASIO)
         "${ASIO_SDK_DIR}/host/pc"
     )
 endif()
+
+# P2.3 E2E real: instancia o MainWindow de verdade (mesmas fontes do app) e
+# exercita o caminho completo: carregar .STY -> clicar botoes -> simulationLog.
+add_executable(P2_3E2ETests
+    tests/P2_3E2ETests.cpp
+    ${PROSOUND_APP_SOURCES}
+)
+target_include_directories(P2_3E2ETests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${MINIAUDIO_INCLUDE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/rtmidi"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/tinysoundfont"
+)
+target_link_libraries(P2_3E2ETests PRIVATE Qt6::Widgets Qt6::Test)
+if(WIN32)
+    target_link_libraries(P2_3E2ETests PRIVATE ole32 winmm)
+    target_compile_definitions(P2_3E2ETests PRIVATE __WINDOWS_MM__)
+endif()
+if(HAVE_MINIAUDIO)
+    target_compile_definitions(P2_3E2ETests PRIVATE PROSOUND_HAVE_MINIAUDIO=1)
+endif()
+if(PROSOUND_ENABLE_ASIO)
+    target_compile_definitions(P2_3E2ETests PRIVATE PROSOUND_HAVE_ASIO=1)
+    target_include_directories(P2_3E2ETests PRIVATE
+        "${ASIO_SDK_DIR}/common"
+        "${ASIO_SDK_DIR}/host"
+        "${ASIO_SDK_DIR}/host/pc"
+    )
+endif()
+add_test(NAME P2_3E2ETests COMMAND P2_3E2ETests)
 
 enable_testing()
 add_executable(ProSoundTests
@@ -359,7 +393,7 @@ target_link_libraries(MidiFilePlayerTests PRIVATE Qt6::Core)
 add_test(NAME MidiFilePlayerTests COMMAND MidiFilePlayerTests)
 
 if(FLUIDSYNTH_FOUND)
-    foreach(_tgt IN ITEMS ProSoundArranger AudioBackendTests SoundFontTests SoundBankManagerTests SoundLibraryControllerTests)
+    foreach(_tgt IN ITEMS ProSoundArranger P2_3E2ETests AudioBackendTests SoundFontTests SoundBankManagerTests SoundLibraryControllerTests)
         target_compile_definitions(${_tgt} PRIVATE PROSOUND_HAVE_FLUIDSYNTH=1)
         target_link_libraries(${_tgt} PRIVATE PkgConfig::FLUIDSYNTH)
     endforeach()

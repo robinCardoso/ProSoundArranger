@@ -106,23 +106,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         const auto current = midiOutput_ ? midiOutput_->operationMode() : midi::OperationMode::LiveShow;
         OperationModeDialog dlg(current, this);
         if (dlg.exec() == QDialog::Accepted) {
-            const auto next = dlg.selectedMode();
-            if (midiOutput_) {
-                midiOutput_->setOperationMode(next);
-            }
-            if (libraryController_) {
-                libraryController_->setOperationMode(next);
-            }
-            lcdPanel_->setOperationModeBadge(next);
-            // LiveShow trava o Modo Simulacao (desligado/disabled).
-            if (lcdPanel_->menuView()) {
-                const bool live = (next == midi::OperationMode::LiveShow);
-                lcdPanel_->menuView()->setSimulationLocked(live);
-                if (live) {
-                    simulateNoKorg_ = false;
-                    lcdPanel_->setSimulationBadge(false);
-                }
-            }
+            setOperationMode(dlg.selectedMode());
         }
     });
 
@@ -705,15 +689,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 if (mf.open(QIODevice::ReadOnly)) {
                     internalIdx = QJsonDocument::fromJson(mf.readAll()).object().value(QStringLiteral("internalIndex")).toInt(0);
                 }
-                core::KorgStyleBank bank;
-                if (bank.loadFromFile(fp)) {
-                    const auto doc = bank.parseStyleByIndex(internalIdx);
-                    korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
-                if (rhythmStrip_) { configureKorgStripForDocument(doc); rhythmStrip_->setStyleLoaded(true); }
-                    if (lcdPanel_) {
-                        lcdPanel_->setBpmValue(doc.tempoBpm);
-                    }
-                }
+                loadKorgStyleFile(fp, internalIdx);
 
                 lcdPanel_->setStyleStateText(
                     baseName);
@@ -917,15 +893,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 if (mf.open(QIODevice::ReadOnly)) {
                     internalIdx = QJsonDocument::fromJson(mf.readAll()).object().value(QStringLiteral("internalIndex")).toInt(0);
                 }
-                core::KorgStyleBank bank;
-                if (bank.loadFromFile(fp)) {
-                    const auto doc = bank.parseStyleByIndex(internalIdx);
-                    korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
-                if (rhythmStrip_) { configureKorgStripForDocument(doc); rhythmStrip_->setStyleLoaded(true); }
-                    if (lcdPanel_) {
-                        lcdPanel_->setBpmValue(doc.tempoBpm);
-                    }
-                }
+                loadKorgStyleFile(fp, internalIdx);
 
                 lcdPanel_->setStyleStateText(
                     baseName);
@@ -1128,15 +1096,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 if (mf.open(QIODevice::ReadOnly)) {
                     internalIdx = QJsonDocument::fromJson(mf.readAll()).object().value(QStringLiteral("internalIndex")).toInt(0);
                 }
-                core::KorgStyleBank bank;
-                if (bank.loadFromFile(fp)) {
-                    const auto doc = bank.parseStyleByIndex(internalIdx);
-                    korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
-                if (rhythmStrip_) { configureKorgStripForDocument(doc); rhythmStrip_->setStyleLoaded(true); }
-                    if (lcdPanel_) {
-                        lcdPanel_->setBpmValue(doc.tempoBpm);
-                    }
-                }
+                loadKorgStyleFile(fp, internalIdx);
 
                 lcdPanel_->setStyleStateText(
                     baseName);
@@ -1630,15 +1590,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 if (mf.open(QIODevice::ReadOnly)) {
                     internalIdx = QJsonDocument::fromJson(mf.readAll()).object().value(QStringLiteral("internalIndex")).toInt(0);
                 }
-                core::KorgStyleBank bank;
-                if (bank.loadFromFile(fp)) {
-                    const auto doc = bank.parseStyleByIndex(internalIdx);
-                    korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
-                if (rhythmStrip_) { configureKorgStripForDocument(doc); rhythmStrip_->setStyleLoaded(true); }
-                    if (lcdPanel_) {
-                        lcdPanel_->setBpmValue(doc.tempoBpm);
-                    }
-                }
+                loadKorgStyleFile(fp, internalIdx);
 
                 lcdPanel_->setStyleStateText(
                     baseName);
@@ -1844,15 +1796,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 if (mf.open(QIODevice::ReadOnly)) {
                     internalIdx = QJsonDocument::fromJson(mf.readAll()).object().value(QStringLiteral("internalIndex")).toInt(0);
                 }
-                core::KorgStyleBank bank;
-                if (bank.loadFromFile(fp)) {
-                    const auto doc = bank.parseStyleByIndex(internalIdx);
-                    korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
-                if (rhythmStrip_) { configureKorgStripForDocument(doc); rhythmStrip_->setStyleLoaded(true); }
-                    if (lcdPanel_) {
-                        lcdPanel_->setBpmValue(doc.tempoBpm);
-                    }
-                }
+                loadKorgStyleFile(fp, internalIdx);
 
                 lcdPanel_->setStyleStateText(
                     baseName);
@@ -2073,15 +2017,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 if (mf.open(QIODevice::ReadOnly)) {
                     internalIdx = QJsonDocument::fromJson(mf.readAll()).object().value(QStringLiteral("internalIndex")).toInt(0);
                 }
-                core::KorgStyleBank bank;
-                if (bank.loadFromFile(fp)) {
-                    const auto doc = bank.parseStyleByIndex(internalIdx);
-                    korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
-                if (rhythmStrip_) { configureKorgStripForDocument(doc); rhythmStrip_->setStyleLoaded(true); }
-                    if (lcdPanel_) {
-                        lcdPanel_->setBpmValue(doc.tempoBpm);
-                    }
-                }
+                loadKorgStyleFile(fp, internalIdx);
 
                 lcdPanel_->setStyleStateText(
                     baseName);
@@ -2284,15 +2220,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 if (mf.open(QIODevice::ReadOnly)) {
                     internalIdx = QJsonDocument::fromJson(mf.readAll()).object().value(QStringLiteral("internalIndex")).toInt(0);
                 }
-                core::KorgStyleBank bank;
-                if (bank.loadFromFile(fp)) {
-                    const auto doc = bank.parseStyleByIndex(internalIdx);
-                    korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
-                if (rhythmStrip_) { configureKorgStripForDocument(doc); rhythmStrip_->setStyleLoaded(true); }
-                    if (lcdPanel_) {
-                        lcdPanel_->setBpmValue(doc.tempoBpm);
-                    }
-                }
+                loadKorgStyleFile(fp, internalIdx);
 
                 lcdPanel_->setStyleStateText(
                     baseName);
@@ -2552,6 +2480,54 @@ void MainWindow::syncKorgSectionState() {
             korgPendingTicks_ = 0;
         }
     }
+}
+
+void MainWindow::setOperationMode(midi::OperationMode next) {
+    if (midiOutput_) {
+        midiOutput_->setOperationMode(next);
+    }
+    if (libraryController_) {
+        libraryController_->setOperationMode(next);
+    }
+    if (lcdPanel_) {
+        lcdPanel_->setOperationModeBadge(next);
+        // LiveShow trava o Modo Simulacao (desligado/disabled).
+        if (lcdPanel_->menuView()) {
+            const bool live = (next == midi::OperationMode::LiveShow);
+            lcdPanel_->menuView()->setSimulationLocked(live);
+            if (live) {
+                simulateNoKorg_ = false;
+                lcdPanel_->setSimulationBadge(false);
+            }
+        }
+    }
+}
+
+int MainWindow::activeKorgElement() const {
+    return korgStylePlayer_ ? static_cast<int>(korgStylePlayer_->activeElement()) : -1;
+}
+
+bool MainWindow::korgPlaying() const {
+    return korgStylePlayer_ && korgStylePlayer_->isPlaying();
+}
+
+bool MainWindow::loadKorgStyleFile(const QString& styFilePath, int internalIndex) {
+    core::KorgStyleBank bank;
+    if (!bank.loadFromFile(styFilePath)) {
+        return false;
+    }
+    const auto doc = bank.parseStyleByIndex(internalIndex);
+    if (korgStylePlayer_) {
+        korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
+    }
+    if (rhythmStrip_) {
+        configureKorgStripForDocument(doc);
+        rhythmStrip_->setStyleLoaded(true);
+    }
+    if (lcdPanel_) {
+        lcdPanel_->setBpmValue(doc.tempoBpm);
+    }
+    return true;
 }
 
 void MainWindow::configureKorgStripForDocument(const core::KorgStyleDocument& doc) {

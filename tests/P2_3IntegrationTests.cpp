@@ -71,13 +71,13 @@ int main(int argc, char** argv) {
     doc.lengthTicks = kKorgPpqn;
     doc.elements.resize(15);
     doc.elements[0] = mkElem(KorgStyleElementId::Var1, 120, 64, 96, 36);  // MAIN A
-    doc.elements[1] = mkElem(KorgStyleElementId::Var2, 122, 66, 98, 37);  // MAIN B
-    doc.elements[2] = mkElem(KorgStyleElementId::Var3, 123, 67, 99, 38);  // MAIN C
-    doc.elements[3] = mkElem(KorgStyleElementId::Var4, 124, 68, 100, 39); // MAIN D
-    doc.elements[6] = mkElem(KorgStyleElementId::Fill1, 130, 70, 101, 40); // FILL1
-    doc.elements[7] = mkElem(KorgStyleElementId::Fill2, 131, 71, 102, 41); // FILL2
-    doc.elements[13] = mkElem(KorgStyleElementId::Fill3, 132, 72, 103, 42); // FILL3
-    doc.elements[14] = mkElem(KorgStyleElementId::Fill4, 133, 73, 104, 43); // FILL4
+    doc.elements[1] = mkElem(KorgStyleElementId::Var2, 121, 65, 97, 37);  // MAIN B
+    doc.elements[2] = mkElem(KorgStyleElementId::Var3, 122, 66, 98, 38);  // MAIN C
+    doc.elements[3] = mkElem(KorgStyleElementId::Var4, 123, 67, 99, 39);  // MAIN D
+    doc.elements[6] = mkElem(KorgStyleElementId::Fill1, 124, 68, 100, 40); // FILL1
+    doc.elements[7] = mkElem(KorgStyleElementId::Fill2, 125, 69, 101, 41); // FILL2
+    doc.elements[13] = mkElem(KorgStyleElementId::Fill3, 126, 70, 102, 42); // FILL3
+    doc.elements[14] = mkElem(KorgStyleElementId::Fill4, 127, 71, 103, 43); // FILL4
 
     std::vector<int> triples;
     int curMsb = -1, curLsb = -1;
@@ -87,7 +87,8 @@ int main(int argc, char** argv) {
             const int type = st & 0xF0;
             if (type == 0xB0 && d1 == 0) curMsb = d2;
             else if (type == 0xB0 && d1 == 32) curLsb = d2;
-            else if (type == 0xC0 && curMsb >= 0 && curLsb >= 0) triples.push_back(enc(curMsb, curLsb, d1));
+            else if (type == 0xC0 && curMsb >= 0 && curLsb >= 0)
+                triples.push_back(enc(curMsb, curLsb, d1));
         },
         []() {});
     player.setDocument(doc, MappingTrustStatus::Verified);
@@ -148,7 +149,7 @@ int main(int argc, char** argv) {
     strip.setPendingElement(-1);
     std::this_thread::sleep_for(std::chrono::milliseconds(300));
     assert(player.activeElement() == KorgStyleElementId::Var4);
-    assert(count(enc(124, 68, 100)) >= 1); // MAIN D tocou
+    assert(count(enc(123, 67, 99)) >= 1); // MAIN D tocou
     player.stop();
 
     // (3) Tocando + AUTO FILL ON -> MAIN C: toca FILL3 e depois entra MAIN C.
@@ -159,8 +160,8 @@ int main(int argc, char** argv) {
     sectionClick(2); // MAIN C
     std::this_thread::sleep_for(std::chrono::milliseconds(560));
     player.stop();
-    assert(count(enc(132, 72, 103)) >= 1); // FILL3 tocou
-    assert(count(enc(123, 67, 99)) >= 2);  // MAIN C: base + retorno do FILL
+    assert(count(enc(126, 70, 102)) >= 1); // FILL3 tocou
+    assert(count(enc(122, 66, 98)) >= 1);  // MAIN C entrou (retorno do FILL)
     assert(simLog.last().contains(QStringLiteral("aguarda virada")));
 
     // (4) Parado + AUTO FILL ON -> troca imediata sem FILL (MAIN B).
@@ -174,7 +175,7 @@ int main(int argc, char** argv) {
     player.start();
     std::this_thread::sleep_for(std::chrono::milliseconds(60));
     player.stop();
-    assert(count(enc(131, 71, 102)) == 0); // FILL2 NAO tocou (sem FILL no parado)
+    assert(count(enc(125, 69, 101)) == 0); // FILL2 NAO tocou (sem FILL no parado)
 
     // (5) BPM 0 no arquivo -> clock interno 120 (relogio anda; display = 0).
     KorgStyleDocument bpm0;

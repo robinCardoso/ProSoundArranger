@@ -68,13 +68,16 @@ int main(int argc, char** argv) {
     assert(ledOn(strip.mainButton(0)) == true);
     assert(ledOn(strip.mainButton(1)) == false);
 
-    // 5. Pendente = pisca: LED liga na hora e alterna com o timer (~80 ms).
+    // 5. Pendente = pisca: o LED alterna com o timer (~80 ms). Observa ambos
+    //    os estados numa janela, sem depender da paridade de toggles.
     strip.setPendingElement(6); // FILL 1 (Fill1)
     assert(ledOn(strip.fillButton(0)) == true);
-    const bool first = ledOn(strip.fillButton(0));
-    QTest::qWait(200);
-    const bool afterBlink = ledOn(strip.fillButton(0));
-    assert(first != afterBlink); // piscou ao menos uma vez
+    bool sawOn = false, sawOff = false;
+    for (int i = 0; i < 20; ++i) { // ~400 ms
+        if (ledOn(strip.fillButton(0))) sawOn = true; else sawOff = true;
+        QTest::qWait(20);
+    }
+    assert(sawOn && sawOff); // piscou (viu ligado e desligado)
 
     // 6. Ao aplicar (ativo) e limpar o pendente -> aceso estavel, sem pisca.
     strip.setActiveElement(6);

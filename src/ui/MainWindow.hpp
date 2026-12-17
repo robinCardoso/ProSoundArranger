@@ -1,5 +1,6 @@
 #pragma once
 
+#include "midi/MidiSecurityTypes.hpp"
 #include "audio/AudioEngine.hpp"
 #include "core/ArrangerCore.hpp"
 #include "core/KorgStyleModel.hpp"
@@ -46,6 +47,17 @@ public:
     void setSimulateNoKorg(bool enabled);
     QStringList simulationLog() const { return simulationLog_; }
     void clearSimulationLog() { simulationLog_.clear(); }
+
+    /// Carrega um .STY Korg no motor (mesmo caminho do browser: parse + setDocument
+    /// + botoes de secao + BPM do display). Retorna false se o arquivo nao abrir.
+    bool loadKorgStyleFile(const QString& styFilePath, int internalIndex = 0);
+
+    /// Aplica o modo de operacao (LiveShow trava a simulacao; Laboratory libera).
+    void setOperationMode(midi::OperationMode next);
+
+    /// Estado real do motor Korg (para automacao/E2E).
+    int activeKorgElement() const;
+    bool korgPlaying() const;
 
 protected:
     void resizeEvent(QResizeEvent* event) override;
