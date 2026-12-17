@@ -1,261 +1,201 @@
-# PLANO: KORG → App ao vivo ("Live Control") — comandos reais do Korg
+# PLANO — KORG como MÓDULO SONORO do Prosound-wk (App = o arranjador completo)
 
-> Escopo: **Prosound-wk** (Windows/Qt, `C:\Users\Robson\source\Prosound-wk`).
-> Base de referência: `C:\Users\Robson\source\arranjador-pro` (motor KORG mais maduro) **e a documentação oficial KORG** (Pa700 / Pa900 / Pa1000 / Pa4X / Pa300).
-> Decisões já fechadas com o owner (2026-12-17):
-> - **Repositório:** Prosound-wk.
-> - **Arquitetura:** **os dois modos selecionáveis** (ver 4.3): (A) o **Korg é o arranjador** — o app controla o Korg pelo **Control channel**; (B) o **app é o arranjador** (o que fazemos hoje) — o Korg atua só como módulo de som. O modo Live/Laboratório continua existindo.
-> - **Parser de entrada incluído** (Control channel → app), mesmo que o Pa não transmita esses PCs por padrão.
-> - Documento do plano aqui no repo.
+> Repositório: **Prosound-wk** (`C:\Users\Robson\source\Prosound-wk`)
+> Referência de motor/estrutura: `C:\Users\Robson\source\arranjador-pro` (somente como referência — **não** copiar código cego ou misturar repositórios).
+> Revisão: 2026-12-17 — **corrige a versão anterior** (que modelava errado um “app remoto do Korg”).
 
 ---
 
-## 0. Fatos oficiais (KORG, manuais Pa300/Pa900/Pa1000/Pa4X)
+## 1. Arquitetura decidida (o que ficou claro)
 
-### 0.1 Control channel (MIDI IN) é o único caminho de comando
-O Pa **não** transmite os botões de estilo (Intro/Var/Fill/End/Start/Stop) por MIDI out. O que ele **transmite** é apenas a seleção de **SongBook Entry** (quando o MIDI OUT está no canal Control): NRPN init (CC99=2, CC98=64) + CC06 (milhar/centena) + CC38 (unidade).
+```
+ ┌─────────────┐  MIDI OUT (notas, CC, PC, All Notes Off)   ┌─────────────────────┐
+ │  Prosound-  │ ─────────────────────────────────────────► │  KORG (Pa300/700/   │
+ │  wk         │   canais do ESTILO:                        │   900/1000/4X …)    │
+ │  (ARRANGER) │   8=BASS · 9=DRUM · 10=PERC · 11..15=ACC1-5│  = módulo sonoro    │
+ │             │                                            │  (kits/instrumentos │
+ │  parser STY │  = cria o "Performance" completo:          │   do estilo, mix)   │
+ │  NTT/CV/moror│  notas, dinâmica, volumes                  └─────────┬───────────┘
+ └─────┬───────┘ ┌─────────────── MIDI IN (opcional) ◄───────────────────┘
+       │         │  Chord Channel do Korg (texto do acorde) — exibição
+       │         │  Notas do teclado → detector de acorde → NTT/transport
+       ▼
+  [ UI: teclado-like panel: INTRO/VAR/FILL/ENDING/START/STOP/… ]
+```
 
-**Todos os comandos de ritmo são recebidos pelo Pa no Control channel** (inbound), via **Program Change (0–127)**:
+1. **O app É o arranjador** (o motor já existente: parser STY → CV/NTT → `KorgMidiStylePlayer`).
+2. **O Korg é o módulo de som**: toca as notas que o app manda, usando os timbres do PRÓPRIO Korg. Prosound-wk **não** abre o próprio synth (FluidSynth/etc. só para LAB/simulação de áudio, se aplicável) para o ritmo Korg — a intenção é soar como o teclado conectado.
+3. **Toda a "UI de botões" do Korg existe no app** (que é o “painel de controle”): todos os comandos reais de ritmo estão/foram implementados no motor e nos botões.
+4. O **Korg não manda** os comandos dos botões dele por MIDI (ver §7). A interação é sempre: música toca no teclado Korg → app lê acordes (MIDI IN) → app toca o arranjo → app envia para o Korg.
+5. **Modo duplo** continua possível (LIVE/LAB / **Arranger interno vs Arranger remoto**), mas o **objetivo principal é o modo interno**; o remoto vira opcional, só se fizer sentido depois.
 
-| PC | Comando | PC | Comando |
+O que o usuário toca no teclado Korg **não é transposto para o app** — o app envia o acompanhamento já transposto/processado; o teclado Korg soa direto (saída física do próprio instrumento).
+
+---
+
+## 2. Mapeamento real do `.STY` (medição sobre o FAVORITE01.STY / Ballada 1)
+
+```
+Drum  ch=9  BK=120/64 88 PC=96
+Perc  ch=10 BK=121/65 121 PC=121
+Bass  ch=8  BK=121/64 112 PC=112
+Acc1  ch=11 BK=121/64 118
+Acc2  ch=12 BK=121/64 118
+Acc3  ch=13 BK=121/64 119
+Acc4  ch=14 BK=121/6  89
+Acc5  ch=15 BK=121/64 113
+BPM = 0 (usa 120 interno) · 15 elementos · 2–6 CVs por elemento
+```
+
+Esses canais **são o que o Korg deve escutar** na sua MIDI IN (Global → MIDI → MIDI IN Channels): Bass=8, Drum=9, Percussion=10, Acc1..5=11..15 — ou remapeados no app se o Korg configurar diferente.
+
+---
+
+## 3. Estado atual (mermaid rápido)
+
+| Bloco | Status hoje |
+|---|---|
+| Parser `.STY` (KORF/OC31, TOC, XRef, ChordTable, NTT, CV) | ✅ feito (P2.1+) |
+| Motor de tick 384ppqn, FX/troca de seção, ACCOMP OFF=só ch9 | ✅ feito (P2.2–P2.4) |
+| INTRO/FILL/BREAK/ENDING (armar com player parado, retorno ao MAIN) | ✅ feito |
+| CV por acorde (ChordTable) + transposição NTT | ✅ feito |
+| Detecção de acorde a partir do teclado (MIDI IN) | ✅ feito (chord recognizer + SYNC START) |
+| Telemetria no LCD (`Bar/Beat/Var`) | ✅ feito |
+| Comandos **reais** Korg: Start/Stop, SYNC START, INTRO, FILL, BREAK, ENDING, VARIAÇÕES, AUTO FILL, ACCOMP | ✅ feito (engine + botões) |
+| Comandos Korg **faltando** (ver §5) | ❌ elenco abaixo |
+| Enviar para Korg: PC de estilo, seleção de **STS/KBD SET**, **Fade/Memory**, bank completo | ❌ não existe |
+| **Reproduzir os sons do próprio Korg** (MIDI IN→OUT passthrough é irrelevante aqui) | ✅ o canal já é enviado no `MidiOutputManager` (sendProgramChange já existe no projeto) — o app hoje envia para o dispositivo selecionado |
+| Sync de **fade-in/out** com volume no Korg (CC7/CC11) | ✅ não existe |
+| **Mapeamento de canais configurável** (Pa8/10/9 x nosso 8/10/9) | ❌ não existe (hardcoded do arquivo) |
+| **STS (Single Touch Settings)**: selecionar no Korg os sons do estilo via MIDI | ❌ não existe (Korg tem STS 1-4 por estilo; ver MIDI: Bank+PC 64-67) |
+| **Seleção de estilo no Korg** via MIDI (Bank MSB/LSB + PC) | ❌ não existe (opcional; depende de como está salvo o estilo no Korg) |
+| **Mixer** (volume/pan do estilo via CC7/CC10 por trilha) | ❌ não existe |
+| **FADE IN / FADE OUT** (começar/terminar com fade de volume) | ❌ não existe |
+| **TAP TEMPO / RESET (voltar ao compasso 1)** | ❌ não existe |
+| **SYNC STOP** (PARAR ao soltar todas as teclas) | ❌ não existe (só SYNC START) |
+| **MANUAL BASS** (acorde parado ⇒ baixo = fundamental; sem inversões?) / **BASS INVERSION** | ❌ não existe |
+| **TEMPO LOCK** | ❌ não existe (trivial se o app só muda tempo por tap/spin/STS; "Lock" bloqueia mudanças implícitas de estilo) |
+| **MEMORY** (guardar/recuperar config do arranjo) | ❌ não existe |
+| **Style Change toggle** (alternar entre 2 estilos) | ❌ não existe (requer 2 estilos carregados no app ou no Korg) |
+| **Notas simultâneas > sustained off (stuck notes)** em troca de seção rápida | ⚠️ existe risco (já há flush de ativas) — validar no hardware |
+| **Korg Panel como controle do app** | ❌ não possível (ver §7) |
+
+---
+
+## 4. O que significa “KORG como módulo sonoro” na prática
+
+Configuração do teclado (exemplo Pa700; ajuste por modelo):
+
+1. `GLOBAL → MIDI → MIDI IN Channels`:
+   `Bass → ch 8` · `Drum → ch 9` · `Percussion → ch 10` · `Acc1..5 → ch 11..15`
+   *(opcional: ch 16 → Control, para comandos remotos — ver §6)*
+2. **Parts "Bass/Drum/.../Acc1-5" do ARRANGER interno devem ficar mudas** (não deixe o arranger interno tocar): usar `Global → Style → Style Play Mode = OFF` ou `Local Control = OFF` nas partes de estilo — senão o teclado toca os sons junto com o app (duplicado). Opção: usar o **MUTE** das partes de estilo / chutar `Local Control = OFF`.
+   → **ATENÇÃO:** no Pa isso se faz via `Global → Mode Preferences → Style → Local Control = Off` (afeta todas as partes de estilo) ou mutando cada parte; confirmar no manual do modelo.
+3. Conectar: USB (MIDI over USB-B) do Pa ao PC, ou interface MIDI 5 pinos.
+4. O app: selecionar porta de MIDI OUT = Pa; carregar o `.STY`, apertar START. O Korg toca os acompanhamentos.
+5. Opcional: `GLOBAL → MIDI → UTILITY`: `MIDI IN = Pa` para **chord recognition no app via canal de acordes** (se enviarmos nada, o app usa seu próprio detectór — já implementado).
+
+**Por que o Pa aceita isso?** Porque as partes de estilo são multitimbrais normais; recebem note-on/off e program change. O motor interno de arranjo não entra em ação se não recebe acordes (não é um "seqüenciador disparado" por MIDI externo por padrão).
+
+> Verdade técnica importante: o Pa, ao receber `Program Change` num canal atribuído a uma part, **troca o som dessa part** na hora. É assim que nosso envio de PC por acorde/CV troca os timbres como se fosse um músico tocando diferentes vozes.
+
+---
+
+## 5. O que o programa precisa ter (lista de “comandos reais do KORG”)
+
+### A. Já temos (não refazer)
+- Transport: **START/STOP** (START começa/para; clique duplo não existe)
+- **INTRO 1/2/3** · **VAR 1-4** · **FILL 1/2/3/4** · **BREAK** · **ENDING 1/2/3**
+- **AUTO FILL** (com mapa VAR→FILL correspondente) · **SYNC START** (tecla/acorde inicia)
+- **ACCOMP ON/OFF** (OFF = só drums, ch9)
+- Comportamento **arma parado → toca no START**, retorno aos IVARs corretos, corte no compasso, FILL one-shot, ENDING para.
+- Telemetria Bar/Beat/Var no LCD; BPM editável; BPM=0 → 120 interno.
+
+### B. Falta implementar (ordenado por valor/risco)
+| # | Recurso | O que fazer no app | Estimativa |
 |---|---|---|---|
-| 80 | Intro 1 | 88 | Fill 2 |
-| 81 | Intro 2 | 89 | Fill 3 |
-| 82 | Intro 3 / Count In | 90 | Fill 4 |
-| 83 | Variation 1 | 91 | Break |
-| 84 | Variation 2 | 92 | Ending 1 |
-| 85 | Variation 3 | 93 | Ending 2 |
-| 86 | Variation 4 | 94 | Ending 3 |
-| 87 | Fill 1 | | |
-| **95** | Fade In/Out | **100** | Manual Bass |
-| **96** | Style→Kbd Set (Pa700) / **STS Mode (Pa900)** | **101** | Tempo Lock |
-| **97** | Auto Fill | **102** | Style Change |
-| **98** | Memory | **103** | **Start/Stop (Arranger)** |
-| **99** | Bass Inversion | **104** | Play/Stop (Player) |
-| | | **105** | Play/Stop (Player 2, Pa1000+) |
+| B1 | **Volume por trilha / mixer de estilo** | `TrackConfig.expression` já é lido do STY (`KorgTrackConfig.expression`). Enviar CC7 (ou CC11) em cada mudança de trilha/elemento. UI: painel Mixer (ou mute/fade por trilha). | médio |
+| B2 | **FADE IN / FADE OUT** | Ramp de CC7 em todos os canais do estilo + total (fade global). UI: botão Fade In (começa a tocar com volume subindo) e Fade Out (stop com queda). | médio |
+| B3 | **PROGRAM CHANGE por CV/acorde** | Já existe (PC por CV) — garantir envio de **CC00/CC32** sempre antes, e reexibir no LCD. | baixo |
+| B4 | **TAP TEMPO** | Botão; 4 batidas (ou numerador) → define BPM (min 32, max 300). | baixo |
+| B5 | **RESET / "volta ao Compasso 1"** | Panic + `loopTick=0` + re-sincroniza LED. | baixo |
+| B6 | **SYNC STOP** (soltar todas as teclas para) | Observador de note-off: contar notas ativas; quando só a "base" acaba e nenhum acorde sobrou → `stop()`. UI: toggle "SYNC STOP". | baixo/médio |
+| B7 | **MANUAL BASS** | Forçar nota do baixo = fundamental do acorde detectado (NTT Bass = Root) mesmo quando não há acorde completo. | médio (NTT hook) |
+| B8 | **BASS INVERSION** | Baixo sempre na posição mais baixa (ou aceita inversões conforme o acorde) — opção no menu de estilo. | baixo |
+| B9 | **STS 1..4 via MIDI** | Enviar Bank+PC (PC 64–67) no canal Control (§6) para trocar o **som do Korg** (Single Touch Settings) — opcional e dependente do Korg ter STS configurados. | baixo |
+| B10 | **MEMORY / STYLE CHANGE** | Salvar preset completo do estado (estilo, var, faders) num slot e trocar com um clique. Não é MIDI — é nosso preset próprio. | médio |
+| B11 | **Tempo Lock** | Trava do tempo ao trocar estilo (não reseta o BPM ao carregar outro estilo). | baixo |
+| B12 | **All Notes Off real (CC123) por canal de estilo** no STOP/seção switch | Hoje mandamos panic via `korgRouter_->panicActiveChannels()`; confirmar que CC123 é enviado por canal no Korg (não só notas). | baixo |
+| B13 | **SYNC START com Intro armado → Var** | Já suportado pelo motor; testar no *hardware* real. | teste |
+| B14 | **Meter/Compasso por elemento** (3/4 waltz etc.) | `KorgStyleElement.numerator` já usado? confirmar uso para a "virada" (propostas 6/8, 3/4) em elementos diferentes. | médio |
+| B15 | **Cancelamento de ENDING** (voltar ao VAR antes do fim do END) | Já existe lógica de troca na virada; validar no hardware. | teste |
 
-### 0.2 Korg Bank/PC de seleção de estilo/STS
-- **KBD SET (Pa700/Pa4X)**: `CC00` = MSB do banco do estilo, `CC32` = LSB, `PC` = 64 (SET1) / 65 (SET2) / 66 (SET3) / 67 (SET4). (Se o estilo já está selecionado, só o PC.)
-- **STS (Pa900/Pa1000/Pa3X)**: mesmo esquema (PC 64..67).
-- **Selecionar estilo**: `CC00`/`CC32` + `PC` no Control channel. Lista de bancos (Pa4X): Factory=0, Favorite=1, User=2, Direct Favorite=3, Direct User=4, … — **confirmar a tabela do seu modelo/firmware** no Apêndice do manual.
-- **SongBook Entry** (seleção remota): NRPN `CC99=2` + `CC98=64`, depois `CC06=milhar+centena` + `CC38=unidade` (ex.: #100 → 01, 00). Se um controlador quiser **voltar** ao app, estes bytes chegam no Control channel.
-
-### 0.3 Música e MIDI — imutáveis que não mudam
-- **Chord channel** (MIDI OUT): envia as notas reconhecidas pelo engine interno de acorde (para um harmonizador externo). Não é "comando".
-- **Global channel**: notas para simular teclado integrado; IN apenas.
-- O Pa nunca manda compasso/batida/carga; o **estado real (bar/beat/fill restante) não sai por MIDI** — ver §7.4.
-
-### 0.4 Importante: nada de SysEx necessário para ritmo
-Nenhum comando de ritmo exige SysEx. Os comandos são simples PC (+CC00/32/06/38 para banco/entry). Nosso `MidiFirewall` atual **bloqueia SysEx > 1 KB** — não precisamos mexer.
+### C. Seleção de estilo no Korg (opcional / futuro)
+- Enviar `CC00/CC32/PC` no canal Control para trocar o estilo carregado no Korg (tabela de bancos depende do modelo/pasta; ver Apêndice do manual Pa700/Pa4X).
+- Porém: **o app já tem o estilo decodificado**, então tocar direto como módulo não precisa trocar o estilo do Korg — a via B1–B15 é suficiente.
+  *Só faz sentido* se quisermos que o **Korg exiba/controle** o estilo internamente (ex.: usar a voz do Korg, mas com o arranger dele) — isso é o "modo A" (remoto), documentado como opção, não o caminho principal.
 
 ---
 
-## 1. O que o `arranjador-pro` tem e podemos portar (mapa)
+## 6. Conexão física e MIDI (passo-a-passo)
 
-| Componente arranjador-pro | Porte p/ Prosound-wk | Ação |
-|---|---|---|
-| `KorgStyleModel` (parser KORF inteiro, ChordTable, NTT, export SMF) | Prosound-wk tem versão simplificada (P2.0/P2.1) — **hoje suficiente** p/ modo (B); para modo (A) não precisamos tocar | **Não portar agora**; manter opcional para fase “conteúdo próprio” |
-| `KorgStylePlayer` (SPSC/RT, PLL, PAD, quantize BEAT/BAR/IMMEDIATE, NTT, SWAP) | Prosound-wk tem `KorgMidiStylePlayer` funcional (interagimos nele desde P2.0) — suficiente p/ (B) | Opcional: portar melhora de quantize na fase “NTT completo” |
-| `KorgEngineSession` / `KorgSoundLoader` (PCG/KMP/KSF, Blowfish, ROM fallback) | Não portado; só necessário se o app tocar os sons Korg diretamente | **Não entra** neste plano |
-| `MidiInput` (só Note/CC) | Prosound-wk já tem `MidiInputManager` com **`programChangeReceived(ch, pc)`** — meio caminho pronto | **Estender**: expor Control channel + filtro |
-| `MidiOutputManager`/`MidiFirewall` | Já possui `KorgPaChannelRole::Control` (ch 16) no firewall | **Reutilizar** |
-| `MainWindow` modo simulado/LIVE | Já com gates (`decideStyleStart`) | Virar modo "KORG ARRANGER" |
-| Planejamento: `docs/MOTOR_KORG.md`, `PLANO_KORG_SET.md` | Referência para arquitetura SPSC/RT | Não portar |
+1. Encaixe USB no Pa (to end computer) ou cabo MIDI 5-pin (5-pin do Pa → interface MIDI USB no PC).
+2. No app: **Settings → MIDI Output** → seleciona a porta do Pa.
+3. **Global → MIDI → MIDI IN Channels** no Korg: atribuir `Bass=8, Drum=9, Percussion=10, Acc1=11… Acc5=15` (ou remapear no app).
+4. `Global → MIDI → MIDI IN Channels`: opcional — `Chord=5` (se quiser que o Korg mande o texto do acorde), `Control=16` (se quiser escutar comandos remotos / enviar futuros comandos).
+5. Se o Korg **não for tocar junto** com o seu arranjo: `Global → Mode Preferences → Style → Local Control = Off` (evita duplicação/double).
+6. (Opcional, USB-MIDI Kyorg Korg) `Global > MIDI > USB Device → Enable` e, no PC, driver KORG USB-MIDI.
 
-**Resumo:** não há "implementação escondida de comandos Korg" no arranjador-pro — isso é um **vazio zero**. O que existe é o motor + parser + UI, sem a camada "Control channel". Vamos criar essa camada.
+**Teste de verificação rápida:** abrir o app, carregar Ballada 1, apertar START. Sem tocar em nada no teclado, o Pa deve tocar o ritmo. Se só se ouvir o "click"/metrônomo ou nada → canal errado ou partes com "Off".
 
 ---
 
-## 2. Como o usuário sente isso (UX)
+## 7. Limitações e fatos duros
 
-Botão de modo **"KORG"** na barra (ao lado de LIVE/LAB):
-
-```
-[LIVE(LAB)]  →  [KORG → controlado pelo app]
-[ar] (sync) ▶  [ Lab     Korg ]  ...
-```
-
-- **LAB (app é o arranjador, atual):** nosso `KorgMidiStylePlayer` toca (ou Yamaha), soando no Korg como módulo (ou no sinte interno). UI controla nosso motor.
-- **LIVE·KORG (app controla o teclado):** nosso app envia os PCs acima no Control channel; o Korg executa intros/fills/endings/start/stop/fade etc. A UI espelha o estado "como se" tivesse sido apertado no teclado. O retorno de MIDI (ch Control) é usado para refletir comandos vindos de outros controladores/displays se houver (SongBook). Ninguém "adivinha" estado — ele é espelhado do que o app mandou.
-
-Os botões físicos do Korg **continuam ativos** (como sempre foram): o usuário pode tocar INTRO 1 no próprio teclado; o app **não fica sabendo** (o Pa não transmite). → Ver §7.4.
+1. **O Pa NÃO transmite os botões de estilo** (INTRO/FILL/START etc.) via MIDI. O app é o painel; o Korg é o módulo. Não existe "ler os botões do Pa para o app".
+2. **Não existe "relógio"/"compasso atual" pelo MIDI** a partir do Korg. Se o Korg estiver no modo "módulo" (modo B), não há como saber "onde está o compasso" pelo Korg; a telemetria Bar/Beat no LCD vem do nosso motor (já implementado).
+3. **SYNC de referência**: não há como o app "pedir que o Korg comece no compasso N" — o Korg sempre começa no início do estilo quando recebe MIDI.
+4. **Banks de voz diferem por modelo/Pa** (Pa300 ≠ Pa700 ≠ Pa900/Pa4X). Um `.STY` do Pa4X em um Pa700 pode soar diferente (ou sem som); a solução definitiva é o banco inteiro do Korg (ROM) ser suficientemente compatível ou o app manter um mapeamento de "voz ideal" por estilo. Isso é assunto para a fase seguinte (tabelas de correção / oracle de voz).
+   - **Interim:** no modo atual, o usuário ajusta "cada trilha no Korg" manualmente se quiser sons diferentes (Pa salva no estilo).
+5. **SysEx** apenas para seleção de estilo/SongBook/SetUp (não necessário p/ o arranjo).
+6. **Panic/Reset** ao trocar de modo (Live→Lab) e ao fechar o app: enviar `CC123` em todos os canais 8–15 (e notas 0–127 OFF) — já há `panicActiveChannels`.
 
 ---
 
-## 3. Arquitetura proposta
+## 8. Fases de implementação
 
-```
-┌───────────────────────────────────────────────────┐
-│ UI (Aba "Korg" / painel lateral)                  │
-│  Intro1-3 · Var1-4 · Fill1-4 · Break · End1-3     │
-│  Fade · AutoFill · Style→KBD · Tempo Lock · Bass  │
-│  Inver Inversion · Manual Bass · Start/Stop       │
-└──────────────┬────────────────────────────────────┘
-               ▼ (bitona)
-┌───────────────────────────────────────────────────┐
-│ KorgControlBridge (novo, src/midi)                │
-│  enum KorgControlCommand { CmdIntro1=80, … }      │
-│  encode(pc) / decode(pc) / label(pc)              │
-│  sendCommand(cmd)  → MidiOutputManager            │
-│  onProgramChange(ch, pc) (vindo do MidiInput)     │
-└──────────────┬────────────────────────────────────┘
-               ▼
-┌─────────── MidiOutputManager ──► RtMidi ──► KORG (MIDI IN) ─┐
-│  MidiFirewall: canal 16 = Control; envia PC/CC             │
-└─────────────────────────────────────────────────────────────┘
-┌─────────── MidiInputManager ──► onProgramChange(control) ──┘
-└─ (inbound parser; também escuta SysEx SongBook NRPN)
-```
+**Fase 1 — Solo Korg, sem tocar no motor (hoje)**
+- Confirmar canais reais (Drum 9 / Perc 10 / Bass 8 / Acc 11-15) com o FAVORITE01 real (já feito).
+- Teste em hardware: MIDI IN assignments no Korg + tocar o app → Korg. (Papel/checklist §6.)
+- Documentar no `docs/PLANO_KORG_LIVE_CONTROL.md` (este) e no README (seção "Usar com Korg").
 
-### 3.1 Arquivos novos
-```
-src/midi/KorgControlChannel.hpp/.cpp
-  - enum KorgControlCommand (PC 80..105)
-  - QMap<int, KorgControlCommand> decode
-  - CommandMetadata (label PT/EN, dica)
-  - helper: sendControlCommand(MidiOutputManager&, int channel, KorgControlCommand)
-src/midi/KorgControlInbound.hpp/.cpp (opcional, ou dentro do acima)
-  - filtra PC no channel configurável → emite command
-```
+**Fase 2 — Mixer de estilo (B1)**
+- Ler `expression` por track → enviar `CC7` na mudança de trilha (e na troca de CV).
+- Opcional: CC11 (Expression) se disponível em vez de CC7; decidir por testes.
+- UI mínima: "Mixer do Estilo" (mute + volume por trilha, só no modo Korg Live).
 
-### 3.2 Arquivos alterados
-```
-src/ui/MainWindow.*        → modo KORG; wiring botões
-src/ui/widgets/RhythmStrip.*→ botões disparam comando no modo KORG
-src/midi/MidiInputManager.* → expor onProgramChangeRaw(ch, pc) com filtro de canal Control
-src/midi/MidiOutputManager  → nada a fazer (já tem sendProgramChange/Bank/CC)
-src/midi/MidiFirewall       → nada a fazer (Control=ch16 já existe)
-src/ui/lcd/StatusBar / LcdPanel → indicar "KORG" + último comando enviado
-tests/KorgControlChannelTests.cpp  (tabela completa PC↔enum, round-trip)
-tests/KorgControlBridgeTests.cpp   (inbound: PC 92 → action Ending1)
-tests/P2_*E2ETests.cpp             (modo KORG: clique → assert PC enviado 80..104)
-```
+**Fase 3 — Fade in/out + Reset + Tap Tempo (B2,B4,B5)**
+- Fade: ramp de CC7 em todos os canais via `QTimer` (UI thread) + agendamento no player (enviar "comando" de fade com destino no início da seção).
+- Reset = stop+panic+barreira de 1 compasso (arm). Tap = calcular BPM a partir das batidas.
 
-### 3.3 Model de dados novo (pequeno)
-```cpp
-struct KorgLiveControlState {                 // espelhamento local
-    KorgControlCommand lastCommand = None;
-    int currentIntro = 0, currentVariation = 0, currentEnding = 0, currentFill = 0;
-    bool autoFill = false, tempoLock = false, manualBass = false, bassInv = false;
-    bool styleToKbdSet = false, fadeOut = false;
-    bool arrangerRunning = false;             // melhor esforço
-    int kbdSetIndex = 0;                      // 0..3 (STS)
-};
-```
+**Fase 4 — SYNC STOP + MANUAL BASS/BASS INVERSION (B6–B8)**
+- SYNC STOP: observador de notas do teclado (já existe `noteOnReceived/noteOffReceived`); quando todas as notas do acorde são soltas **e** player está tocando → `stop()`. Toggle na barra.
+- Manual Bass na NTT: nosso `transposeKorgNote` já tem ramo de baixo; adicionar modo "forçar fundamental" (usa root do acorde) e "bass inversion" (segue a inversão do acorde: baixo = nota mais grave).
+- UI: botões toggláveis (como ACCOMP).
+
+**Fase 5 — STS/Bank select (B9/B10/B11)** (opcional, se o Korg aceitar e se o usuário quiser)
+- Seleção de **STS 1–4** via `CC00/CC32 + PC 64..67` (muda timbres do Korg num toque).
+- **Style Change** (trocar estilo via PC), **Tempo Lock** (não aplicar `setBpm` quando o arquivo carregado tem BPM diferente do atual), **Memory** (salvar/restaurar snapshot do arranjo do app — não envolve MIDI).
+- **Style selection** do Korg: somente com tabela de banco editável (`docs` vira configuração do usuário).
+
+**Fase 6 — Polimento**
+- Testes E2E (tempo real com loopback MIDI virtual — loop MIDI); validação no hardware; atualizar skill `korg-style-engine-roadmap` e o README.
 
 ---
 
-## 4. Plano de Implementação
+## 9. Perguntas em aberto (precisamos do usuário)
 
-### Fase K0 — Pré-requisitos
-- Confirmar o **modelo exato** (Pa700/1000/4X etc.) e a tabela **PC exata** (Apêndice do manual do modelo; a 95..105 pode variar entre modelos — Pa900 usa “STS Mode” em 96; Pa1000 acrescenta 105).
-- Configuração do Korg (papel e foto do menu):
-  1. `Global → MIDI → MIDI IN Channels` → **Control = 16**.
-  2. Salvar como MIDI Preset (ex.: "ProSound Live").
-  3. `MIDI Out Channels` → **Control** (opcional; só se quiser SongBook report).
-  4. (Opcional) `MIDI → Filters`: cuidado para não filtrar PC no IN/OUT do control channel.
-- Hardware test bench: MIDI monitor (MIDI-OX) externo + captura de `noteon/PC` (UI) + `KORG Pa700/700EX`/`Pa4X` ligado.
-
-### Fase K1 — `KorgControlChannel` (núcleo)
-- Enum `KorgControlCommand` com 25 comandos (Tabela §0.1).
-- `label()`/`help()` PT/EN.
-- `sendControlCommand(out, controlChannel, cmd)` — envia `0xC0|ch` + PC (sem Bank CC; PC puro).
-- `sendStyleSelect(out, ch, cc0, cc32, pc)` (sanitização: nenhum requisito de banco, teclado do usuário escolhe estilo no Korg, ou usa caminho "SongBook entry" §4-K6).
-- `decodeControlMessage(...)` para entrada.
-- Unit tests (tabela 80..105) e teste de round-trip com MidiFirewall (tem que aceitar canal 16).
-
-### Fase K2 — Configuração de usuário (UI)
-- Configuração "MIDI → KORG (Control)": enable/disable; canal (1–16, default 16); label opcional "Korg Pa (Control ch 16)".
-- Checkbox "Receber SongBook/chords do KORG" (default off).
-- Persistência via ConfigManager (`preferences.json`): `midi/controlChannel`, `midi/receiveKorgCommands`.
-
-### Fase K3 — Ligação na UI (botões viram comando KORG)
-- `RhythmStrip` ganha modo/toggle `KORG_LIVE` (ou reusa o toggle "LIVE" com combo "Arranjador: Interno | KORG").
-- Mapeamento dos cliques para `KorgControlBridge::send…`:
-  - Intro1/2/3 → 80/81/82 · Var1..4 → 83..86 · Fill1..4 → 87..90 · Break → 91 · Ending1/2/3 → 92/93/94
-  - Start/Stop → 103 · Fade In/Out → 95 (novo botão ou longo-pressionar) · Auto Fill → 97 (sync com estado) · Style→KbdSet → 96 · Tempo Lock → 101 · Memory → 98 · Bass Inversion → 99 · Manual Bass → 100 · Style Change → 102
-  - STS/KBD SET 1..4 → PC 64..67 (com CC00/CC32 do estilo atualmente carregado)
-- Atalhos de teclado mínimos: `F1..F6`=Start/Variation, `F7/F8`=Fill etc. (opcional).
-- LCD mostra: modo "KORG", último comando ("→ KORG: Var 2 (#84)"), nome do estilo loaded (se externamente selecionado).
-- **Arranjador interno continua disponível** ("Arranjador: Interno"): mesmos botões, mesmo rail visual, mas roteamento vai para `KorgMidiStylePlayer` (comportamento atual).
-
-### Fase K4 — Entrada (Korg → app)
-- `MidiInputManager`: expor filtro `setControlChannel(int)`; sinal `controlCommandReceived(KorgControlCommand)`.
-- Decodificar PC 80–104; ignorar outros dados.
-- Rota para o mesmo manipulador do K3 (mesma ação, sem reenviar pela saída).
-- Teste com controlador MIDI externo (PC 92 → ENDING 1 no UI/teclado lógico). Testar loop-back com MIDI-OX.
-- Nota: no Pa700 real, MIDI OUT Control só carrega SongBook; então a entrada servirá para controladores externos / futuro, e para "espelhar" seleções de SongBook para trocar o conjunto/screen remoto.
-
-### Fase K5 — Commands avançados (opcional / fase 2)
-- **Style Change** (102): troca entre estilo A/B (configurável no Korg ou na nossa config). Documentar.
-- **Style→Kbd Set (96 / STS Mode no Pa900)**: alternar entre estilo e sequência STS.
-- **Style selection remota** (CC00/CC32/PC): mat do Korg → Pa; permitir o app selecionar um estilo por lista local (mapeamento de slots) + carregar o preset Correspondente. **Problema:** não existe um catálogo universal bancário para estilos — depende do banco de cada unidade (User vs Factory vs pré-programado de fábrica). Solução: tabela editável pelo usuário "meu Korg tem estes 4 user styles carregados nas posições X/Y/Z".
-- **SongBook**: envio NRPN (PC via ch control) — raramente útil aqui; deixar no backlog.
-- **Chord channel** (IN): exibir `Pa chord text` no LCD (ex.: "Am7", veio do Korg) — ouro para sincronia visual sem tentar seguir acordes: use o texto do Korg em vez de nosso reconhecedor quando disponível.
-
-### Fase K6 — Testes e validação
-- `KorgControlChannelTests` (unit) — tabela de encoder/decoder.
-- `KorgControlE2ETests` — modo KORG: clique em botão → spy on `MidiOutputManager::sendProgramChange` (ou porta virtual) recebe PC esperado; clique Start → PC 103; clique Ending1 → PC 92.
-- Teste de round-trip: `Decode(Encode(x)) == x` para todos os 25 comandos.
-- E2E no humano: checklist de 10 pontos no Pa700/Pa4X (seção 6).
-- Listas de regressão: suíte atual 23/23 deve continuar verde.
-
-### Fase K7 — Docs e skills
-- Atualizar `.agents/skills/korg-style-engine-roadmap/SKILL.md` e `pro-sound-architecture/SKILL.md` mencionando o modo KORG.
-- Atualizar `docs/PLANO_MOTOR_KORG.md` (motor interno continua) e este arquivo.
-- RhythmStrip: documentar "KORG live vs Internal" em comentário do cabeçalho.
-
----
-
-## 5. Riscos e decisões pendentes
-
-1. **Style selection via MIDI é frágil**: depende de a unidade ter os estilos carregados nos mesmos slots 1–…. Sem banco, só controla elementos (não o estilo todo). → Decidimos: **P0 = controlar elementos & controles** (funciona 100%); **P1 = style select** com mapeamento manual.
-2. **O Korg não reporta compasso/beat**: não existe "clock" no Control channel. UI em modo KORG mostrará apenas o estado dos botões; não mostrar "Bar/Beat" animado (ou mostrar "--"). Existe solução parcial: botão Tap Tempo no app gera TAP (não precisa ir ao Korg se o usuário está ditando o tempo via app; o Korg pode receber Start/Stop apenas).
-3. **Dupla fonte da verdade**: se usuário apertar o próprio painel do Korg, o app não sabe. Soluções para depois: pode-se hackear reflexo (ler LED via foto?) — fora do escopo. Documentar: "em modo KORG instrumente só pelo app ou via controlador externo".
-4. **Echo/loop**: se um PC entra no Control IN, o app age e **não reenvia**; prevenir loop com flag `fromExternal=true`.
-5. **Flicker de LEDs**: reações de 50ms na UI (timer de telemetria) podem "apagar" estados com delay; usar `QTimer` de 33 ms consultando `KorgControlBridge`.
-6. **Canal 16 vs 1**: alguns setups usam canal 1 para o arranger; permitir qualquer canal no Settings; preset "Korg Pa (ch 16)" para instalação default.
-7. **Fade In/Out**: o app inicia o faded start; nosso LCD mostra "FADE IN →"; stop com fade = idem.
-8. **"Start/Stop" do Player**: em Pa1000, PC 105 aciona Play/Stop do Player 2; nosso espelho pode manter dois botões (Player 1 / Player 2) opcional em modo "Arranger Avançado".
-
----
-
-## 6. Checklist de validação no hardware
-
-- [ ] MIDI IN no app **enxerga** a porta correta ("USB Audio Device" / "USB-MIDI")
-- [ ] Control channel = 16 (ou configurado)
-- [ ] UI → click **Variation 1**: Korg vai para Var 1 (painel acende)
-- [ ] **Start/Stop** liga/desliga o arranger do Korg
-- [ ] **INTRO 2** com arranjo parado → Korg começa pelo Intro 2 e volta ao Var
-- [ ] **AUTO FILL** alternando muda o LED/comportamento do Pa
-- [ ] **Tempo Lock** bloqueia mudanças de tempo no Korg
-- [ ] **Ending 1** para a música
-- [ ] **Fill 3** toca e volta ao Main
-- [ ] **Loopback**: Controlador externo envia PC 80 → o app acende Intro 1 ✓
-- [ ] **Sem Korg** conectado: comandos são logados ("TX PC …") e UI muda, MIDI não vai a lugar nenhum
-- [ ] **Mididata real stays in [80..105]** (nunca enviar CC no canal errado; verificar com MIDI-OX)
-
----
-
-## 7. Roadmap de entrega
-
-1. **K1** `KorgControlChannel` + testes de tabela
-2. **K2** Configuração (canal) no Settings
-3. **K3** UI → comandos + botões adicionais (Fade/Tempo Lock/Memory/Manual Bass)
-4. **K4** Parser de entrada + testes de loop-back
-5. **K5** Style select / SongBook (opcional)
-6. **K6** Validação com hardware
-
-**Critério de pronto do modo KORG**: Pa toca um ritmo completo com Intro→Var→Fill→Var→Ending guiado pelo app, sem tocar no painel do teclado; mudança de modo volta ao "Interno" sem bloquear o app; CTest 23/23+ verde.
-
----
-
-## Apêndice A — Referência rápida (manual Pa4X / Pa700 / Pa900)
-
-- Estilo via PC na Control: 80–104 (tabela §0.1).
-- STS/KBD SET: CC00(MSB)+CC32(LSB)+PC; PC=64..67.
-- Seleção de estilo: CC00 + CC32 + PC (ver Apêndice do manual do seu modelo para a lista completa MSB).
-- SongBook: NRPN (99=2, 98=64) + CC06/CC38.
-- **Pa não envia os botões de estilo via MIDI OUT** (apenas SongBook no canal Control de saída).
-- Chord channel (out): notas do acorde reconhecido (ex.: lower track) — útil para exibir “Am7” no LCD.
-- Pa900: 96 = STS Mode; Pa1000: 105 = Player 2 Play/Stop. Pa4X tabela definitiva no Apêndice MIDI do manual do firmware.
+1. **Modelo/firmware exato do Korg** (Pa700? Pa4X? Outro)? (Define tabela de bank select de STS/estilo e nomes de menus.)
+2. **Quer misturar teclado + app simultaneamente?** (usuário fechando acorde no teclado, acomp no app, ambos ouvindo pelo Korg) — se sim, confirmar "Local Control = Off" nas partes do Korg; se não, extornar com "Local Control = On".
+3. **O usuário quer o LCD mostrar o acorde detectado** (via nosso reconhecimento ou via Chord channel do Korg)?
+4. **Quanto tempo / quais fases** (Fases 1–3 primeiro?)
