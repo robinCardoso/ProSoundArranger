@@ -363,6 +363,195 @@ int main() {
         assert(count(enc(120, 64, 96)) == 0); // NAO voltou para VAR1 (base obsoleta)
     }
 
+    // 9. P2.4 - Conceitos KORG: armar INTRO parado (volta ao MAIN), destino
+    //    durante FILL (one-shot nao e cortado), CV por acorde e transposicao NTT.
+    {
+        auto enc = [](int msb, int lsb, int pc) { return msb * 10000 + lsb * 100 + pc; };
+        struct NoteEv { int ch; int note; };
+        std::vector<NoteEv> notes;
+        std::vector<int> seq; // triplos Bank/PC na ordem
+        int curMsb = -1, curLsb = -1;
+        KorgMidiStylePlayer p(
+            [&](int ch, std::uint8_t st, std::uint8_t d1, std::uint8_t d2, MappingTrustStatus) {
+                const int type = st & 0xF0;
+                if (type == 0x90 && d2 > 0) notes.push_back({ch, static_cast<int>(d1)});
+                else if (ch == 9 && type == 0xB0 && d1 == 0) curMsb = d2;
+                else if (ch == 9 && type == 0xB0 && d1 == 32) curLsb = d2;
+                else if (ch == 9 && type == 0xC0 && curMsb >= 0 && curLsb >= 0) {
+                    seq.push_back(curMsb * 10000 + curLsb * 100 + d1);
+                }
+            },
+            []() {});
+
+        auto mkT = [](int ch, bool drum, std::uint8_t note, int msb, int lsb, int pc) {
+            KorgStyleTrackData t;
+            t.midiChannel = ch;
+            t.isDrumOrPerc = drum;
+            t.msb = msb;
+            t.lsb = lsb;
+            t.program = pc;
+            t.events.push_back({0, 0x90, note, 100});
+            return t;
+        };
+        auto mkCv = [](QList<KorgStyleTrackData> tr, int len) {
+            KorgChordVariation cv;
+            cv.available = true;
+            cv.lengthTicks = len;
+            cv.tracks = tr;
+            return cv;
+        };
+        auto mkElem = [&](KorgStyleElementId id, int len, QList<KorgChordVariation> cvs,
+                          int slotMaj, int slotMin) {
+            KorgStyleElement e;
+            e.id = id;
+            e.hasData = true;
+            e.numerator = 1;
+            e.denominator = 4;
+            e.lengthTicks = len;
+            e.cvWithDataMask = 1;
+            e.trackCfg.resize(8);
+            for (int i = 0; i < 8; ++i) {
+                e.trackCfg[i].keyLo = 0;
+                e.trackCfg[i].keyHi = 127;
+                e.trackCfg[i].ntt = 0;
+            }
+            e.chordTable.entryCount = 16;
+            e.chordTable.entries[0] = slotMaj; // Major
+            e.chordTable.entries[7] = slotMin; // Minor
+            e.cvs = cvs;
+            return e;
+        };
+
+        // (a) Armar INTRO parado: START toca INTRO1 e volta para o MAIN base (VAR1).
+        {
+            KorgStyleDocument d;
+            d.name = QStringLiteral("ARM");
+            d.tempoBpm = 300;
+            d.numerator = 1;
+            d.lengthTicks = kKorgPpqn;
+            d.elements.resize(15);
+            d.elements[0] = mkElem(KorgStyleElementId::Var1, kKorgPpqn,
+                                   {mkCv({mkT(9, true, 36, 120, 64, 96)}, kKorgPpqn)}, 0, 0);
+            d.elements[4] = mkElem(KorgStyleElementId::Intro1, kKorgPpqn,
+                                   {mkCv({mkT(9, true, 37, 121, 65, 97)}, kKorgPpqn)}, 0, 0);
+            p.setDocument(d, MappingTrustStatus::Verified);
+            seq.clear();
+            p.setActiveElementImmediate(KorgStyleElementId::Var1);
+            p.setActiveElementImmediate(KorgStyleElementId::Intro1); // armado parado
+            assert(p.activeElement() == KorgStyleElementId::Intro1);
+            p.start();
+            std::this_thread::sleep_for(std::chrono::milliseconds(520)); // intro 200ms + volta
+            assert(p.activeElement() == KorgStyleElementId::Var1); // voltou ao MAIN A
+            p.stop();
+            int idxIntro = -1, idxVarAfter = -1;
+            for (int i = 0; i < static_cast<int>(seq.size()); ++i) {
+                if (seq[i] == enc(121, 65, 97) && idxIntro < 0) idxIntro = i;
+                if (seq[i] == enc(120, 64, 96) && idxIntro >= 0 && idxVarAfter < 0) idxVarAfter = i;
+            }
+            assert(idxIntro >= 0);              // INTRO1 tocou
+            assert(idxVarAfter > idxIntro);     // e voltou para o VAR1
+        }
+
+        // (b) Destino durante FILL: clicar MAIN C durante um FILL de 2 compassos
+        //     NAO corta o FILL; a troca so acontece quando ele termina.
+        {
+            const int twoBars = kKorgPpqn * 2;
+            KorgStyleDocument d;
+            d.name = QStringLiteral("DEST");
+            d.tempoBpm = 300;
+            d.numerator = 1;
+            d.lengthTicks = kKorgPpqn;
+            d.elements.resize(15);
+            d.elements[0] = mkElem(KorgStyleElementId::Var1, kKorgPpqn,
+                                   {mkCv({mkT(9, true, 36, 120, 64, 96)}, kKorgPpqn)}, 0, 0);
+            d.elements[2] = mkElem(KorgStyleElementId::Var3, kKorgPpqn,
+                                   {mkCv({mkT(9, true, 38, 123, 67, 99)}, kKorgPpqn)}, 0, 0);
+            d.elements[6] = mkElem(KorgStyleElementId::Fill1, twoBars,
+                                   {mkCv({mkT(9, true, 39, 121, 65, 97)}, twoBars)}, 0, 0);
+            p.setDocument(d, MappingTrustStatus::Verified);
+            p.setActiveElementImmediate(KorgStyleElementId::Var1);
+            p.start();
+            std::this_thread::sleep_for(std::chrono::milliseconds(60));
+            p.setActiveElement(KorgStyleElementId::Fill1); // aplica na virada (~200ms)
+            std::this_thread::sleep_for(std::chrono::milliseconds(200)); // ~260ms: dentro do FILL
+            assert(p.activeElement() == KorgStyleElementId::Fill1);
+            p.setActiveElement(KorgStyleElementId::Var3); // pede MAIN C durante o FILL
+            std::this_thread::sleep_for(std::chrono::milliseconds(150)); // ~410ms: FILL ainda roda
+            assert(p.activeElement() == KorgStyleElementId::Fill1); // NAO cortou o FILL
+            std::this_thread::sleep_for(std::chrono::milliseconds(420)); // ~830ms: FILL terminou (~600)
+            assert(p.activeElement() == KorgStyleElementId::Var3);   // agora sim MAIN C
+            p.stop();
+        }
+
+        // (c) CV por acorde (ChordTable) + NTT: C maior -> CV0; A menor -> CV1 transposto.
+        {
+            // 8 trilhas na ordem Korg: Drum, Perc, Bass, Acc1..Acc5.
+            auto eightTracks = [&](std::uint8_t accNote) {
+                QList<KorgStyleTrackData> tr;
+                tr.append(mkT(9, true, 36, 120, 64, 96));  // 0 Drum
+                tr.append(mkT(10, true, 0, 0, 0, 0));      // 1 Perc (sem nota)
+                tr.append(mkT(8, false, 48, 120, 64, 40)); // 2 Bass (C3)
+                tr.append(mkT(11, false, accNote, 120, 64, 50)); // 3 Acc1 (cv0=60, cv1=62)
+                for (int i = 4; i < 8; ++i) tr.append(mkT(11 + (i - 3), false, 0, 0, 0, 0));
+                return tr;
+            };
+            KorgStyleDocument d;
+            d.name = QStringLiteral("CVNTT");
+            d.tempoBpm = 300;
+            d.numerator = 1;
+            d.lengthTicks = kKorgPpqn;
+            d.elements.resize(15);
+            d.elements[0] = mkElem(KorgStyleElementId::Var1, kKorgPpqn,
+                                   {mkCv(eightTracks(60), kKorgPpqn),
+                                    mkCv(eightTracks(62), kKorgPpqn)},
+                                   0, 1); // Major->CV0, Minor->CV1
+            p.setDocument(d, MappingTrustStatus::Verified);
+            p.setActiveElementImmediate(KorgStyleElementId::Var1);
+            auto hasNote = [&](int ch, int note) {
+                for (const auto& n : notes)
+                    if (n.ch == ch && n.note == note) return true;
+                return false;
+            };
+
+            // C maior: CV0, sem transposicao (Acc1=60, Bass=48, Drum=36 inalterado).
+            notes.clear();
+            p.setChord(0, 0, 0, true);
+            p.start();
+            std::this_thread::sleep_for(std::chrono::milliseconds(120));
+            p.stop();
+            assert(hasNote(11, 60)); // Acc1 do CV0 em C
+            assert(hasNote(8, 48));  // Bass C
+            assert(hasNote(9, 36));  // Drum nunca transpoe
+
+            // A menor: CV1 (ChordTable slot Min), Acc1 62->59 (B, delta mais proximo), Bass 48->45, Drum 36 fixo.
+            notes.clear();
+            p.setChord(9, 1, 9, true);
+            p.start();
+            std::this_thread::sleep_for(std::chrono::milliseconds(120));
+            p.stop();
+            assert(hasNote(11, 59)); // Acc1 CV1 transposta p/ A menor (B, mais proximo)
+            assert(hasNote(8, 45));  // Bass -> A (mais proximo)
+            assert(hasNote(9, 36));  // Drum fixo
+
+            // Troca de acorde AO VIVO: C maior -> A menor agenda a troca de CV na virada.
+            notes.clear();
+            p.setChord(0, 0, 0, true);
+            p.start();
+            std::this_thread::sleep_for(std::chrono::milliseconds(60));
+            p.setChord(9, 1, 9, true);
+            std::this_thread::sleep_for(std::chrono::milliseconds(520));
+            p.stop();
+            int firstC = -1, firstA = -1;
+            for (int i = 0; i < static_cast<int>(notes.size()); ++i) {
+                if (notes[i].ch == 11 && notes[i].note == 60 && firstC < 0) firstC = i;
+                if (notes[i].ch == 11 && notes[i].note == 59 && firstA < 0) firstA = i;
+            }
+            assert(firstC >= 0);
+            assert(firstA >= 0);
+            assert(firstC < firstA); // comecou em C e depois trocou para A menor
+        }
+    }
+
     std::cout << "KorgMidiStylePlayerTests: ALL PASSED\n";
     return 0;
 }

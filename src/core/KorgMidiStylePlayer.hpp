@@ -28,6 +28,11 @@ public:
     int bpm() const noexcept { return bpm_.load(std::memory_order_relaxed); }
 
     void setChordRootSemitones(int root0To11) noexcept;
+    /// Acorde detectado (para CV por ChordTable e transposicao NTT). valid=false = sem acorde.
+    void setChord(int root0To11, int quality, int bass0To11, bool valid) noexcept;
+    int activeVariation() const noexcept {
+        return variationElement_.load(std::memory_order_relaxed);
+    }
     void requestElement(KorgStyleElementId elem) noexcept;
     /// Troca de secao AO VIVO: VAR1..4 viram a variacao base; FILL/INTRO/BREAK/
     /// ENDING sao one-shot (aplicados na virada do compasso).
@@ -70,6 +75,10 @@ private:
     std::atomic<bool> playing_{false};
     std::atomic<int> bpm_{120};
     std::atomic<int> chordRootSemitones_{0};
+    std::atomic<int> chordRoot_{0};
+    std::atomic<int> chordQuality_{0};
+    std::atomic<int> chordBass_{-1};
+    std::atomic<bool> chordValid_{false};
     std::atomic<int> activeElement_{static_cast<int>(KorgStyleElementId::Var1)};
     std::atomic<int> pendingElement_{-1};
     std::atomic<int> pendingCv_{-1};

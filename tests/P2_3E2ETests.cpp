@@ -7,6 +7,7 @@
 // e, se executado por duplo clique (console interativo), aguarda ENTER no fim.
 #include "audio/AudioEngine.hpp"
 #include "core/ArrangerCore.hpp"
+#include "midi/MidiInputManager.hpp"
 #include "ui/MainWindow.hpp"
 #include "ui/widgets/RhythmStrip.hpp"
 
@@ -168,6 +169,16 @@ int main(int argc, char** argv) {
     check(!initialName.isEmpty() && initialName != QStringLiteral("Nenhum ritmo selecionado"),
           QStringLiteral("nome do ritmo no LCD apos carga: \"%1\"").arg(initialName));
 
+    QLabel* clockLabel = nullptr;
+    for (QWidget* w : QApplication::allWidgets()) {
+        if (w->objectName() == QStringLiteral("lcdClock")) {
+            clockLabel = qobject_cast<QLabel*>(w);
+            break;
+        }
+    }
+    check(clockLabel != nullptr, QStringLiteral("label do relogio (Bar/Beat/Var) encontrado"));
+    const QString initialClock = clockLabel ? clockLabel->text() : QString();
+
     // Acelera o relogio interno (spinbox do cabecalho -> player.setBpm).
     if (spin) spin->setValue(300);
     QTest::qWait(30);
@@ -189,6 +200,11 @@ int main(int argc, char** argv) {
     QTest::mouseClick(strip->startStopButton(), Qt::LeftButton); // START
     check(waitFor([&] { return win.korgPlaying(); }, 1500),
           QStringLiteral("START em simulacao liga o player"));
+    QTest::qWait(900); // > 1 compasso a 300 BPM (BAR = 0.8s): bar/beat tem que andar
+    check(clockLabel && !clockLabel->text().contains(QStringLiteral("Bar: 1 | Beat: 1")) &&
+              clockLabel->text() != initialClock,
+          QStringLiteral("telemetria Korg no LCD: bar/beat andam no loop (%1)")
+              .arg(clockLabel ? clockLabel->text() : QString()));
     win.clearSimulationLog();
     QTest::mouseClick(strip->mainButton(1), Qt::LeftButton); // MAIN B
     check(logHas(win.simulationLog(), QStringLiteral("MAIN B"), QStringLiteral("aguarda virada")),
@@ -197,6 +213,10 @@ int main(int argc, char** argv) {
           QStringLiteral("tocando: MAIN B entra na virada (Var2)"));
     check(styleNameLabel && styleNameLabel->text() == initialName,
           QStringLiteral("nome do ritmo no LCD preservado apos clique em MAIN tocando"));
+    QTest::qWait(120);
+    check(clockLabel && clockLabel->text().contains(QStringLiteral("Var: B")),
+          QStringLiteral("telemetria Korg no LCD: Var: B (%1)")
+              .arg(clockLabel ? clockLabel->text() : QString()));
     QTest::mouseClick(strip->startStopButton(), Qt::LeftButton); // STOP
     QTest::qWait(60);
     check(logHasSimEvents(win.simulationLog()), QStringLiteral("relogio andou em simulacao"));
@@ -222,6 +242,10 @@ int main(int argc, char** argv) {
     check(sawFill, QStringLiteral("tocando+ON: FILL3 tocou antes de MAIN C"));
     check(styleNameLabel && styleNameLabel->text() == initialName,
           QStringLiteral("nome do ritmo no LCD preservado apos clique em FILL"));
+    QTest::qWait(150);
+    check(clockLabel && clockLabel->text().contains(QStringLiteral("Var: C")),
+          QStringLiteral("telemetria Korg no LCD: Var: C (%1)")
+              .arg(clockLabel ? clockLabel->text() : QString()));
     QTest::mouseClick(strip->startStopButton(), Qt::LeftButton); // STOP
     QTest::qWait(60);
     check(logHasSimEvents(win.simulationLog()), QStringLiteral("relogio andou com AUTO FILL"));
@@ -237,24 +261,80 @@ int main(int argc, char** argv) {
     check(logHas(win.simulationLog(), QStringLiteral("imediato")),
           QStringLiteral("parado: log imediato"));
 
-    // (5) LIVE sem Korg (bug reportado): START e bloqueado e FILL nao trava.
+    // (4b) MAIN A -> INTRO 1 (armado parado) -> START toca INTRO e volta ao MAIN A.
+    strip->autoFillButton()->setChecked(false);
+    QTest::mouseClick(strip->mainButton(0), Qt::LeftButton); // MAIN A (parado)
+    QTest::qWait(30);
+    win.clearSimulationLog();
+    QTest::mouseClick(strip->introButton(0), Qt::LeftButton); // INTRO 1 (id 4)
+    QTest::qWait(40);
+    check(win.activeKorgElement() == 4, QStringLiteral("INTRO 1 armado parado (id 4)"));
+    check(strip->introButton(0)->isChecked(), QStringLiteral("INTRO 1 aceso (armado)"));
+    check(logHas(win.simulationLog(), QStringLiteral("INTRO 1"), QStringLiteral("armado")),
+          QStringLiteral("log: INTRO 1 armado"));
+    QTest::mouseClick(strip->startStopButton(), Qt::LeftButton); // START (toca o INTRO)
+    check(waitFor([&] { return win.korgPlaying(); }, 1500),
+          QStringLiteral("INTRO: START liga o player"));
+    bool sawIntro = false;
+    const bool backToMainA = waitFor(
+        [&] {
+            const int e = win.activeKorgElement();
+            if (e == 4) sawIntro = true;
+            return e == 0; // MAIN A
+        },
+        12000);
+    check(sawIntro, QStringLiteral("INTRO 1 tocou"));
+    check(backToMainA, QStringLiteral("INTRO 1 voltou para MAIN A (Var1)"));
+    QTest::mouseClick(strip->startStopButton(), Qt::LeftButton); // STOP
+    QTest::qWait(60);
+
+    // (4c) SYNC START: armado, a 1a tecla (MIDI IN) inicia o ritmo.
+    check(!win.korgPlaying(), QStringLiteral("SYNC START: player parado"));
+    QTest::mouseClick(strip->mainButton(0), Qt::LeftButton); // MAIN A
+    QTest::qWait(30);
+    QTest::mouseClick(strip->syncStartButton(), Qt::LeftButton);
+    check(strip->syncStartButton()->isChecked(),
+          QStringLiteral("SYNC START armado (botao aceso)"));
+    auto* midiIn = win.findChild<midi::MidiInputManager*>();
+    check(midiIn != nullptr, QStringLiteral("MidiInputManager encontrado"));
+    if (midiIn) {
+        emit midiIn->noteOnReceived(0, 60, 100);
+        emit midiIn->noteOnReceived(0, 64, 100);
+        emit midiIn->noteOnReceived(0, 67, 100); // C maior
+        check(waitFor([&] { return win.korgPlaying(); }, 1500),
+              QStringLiteral("SYNC START: 1o acorde inicia o player"));
+        QTest::qWait(120);
+        emit midiIn->noteOffReceived(0, 60);
+        emit midiIn->noteOffReceived(0, 64);
+        emit midiIn->noteOffReceived(0, 67);
+    }
+    QTest::mouseClick(strip->startStopButton(), Qt::LeftButton); // STOP
+    QTest::qWait(60);
+    QTest::mouseClick(strip->syncStartButton(), Qt::LeftButton); // desarma
+    check(!strip->syncStartButton()->isChecked(), QStringLiteral("SYNC START desarmado"));
+
+    // (5) LIVE sem Korg: START bloqueado; FILL parado fica ARMADO (nao trava).
     win.setOperationMode(midi::OperationMode::LiveShow);
     win.setSimulateNoKorg(true); // em LiveShow a simulacao e forcada OFF
     check(!win.simulateNoKorg(), QStringLiteral("LiveShow trava a simulacao"));
+    QTest::mouseClick(strip->mainButton(0), Qt::LeftButton); // garante parado/MAIN A
+    QTest::qWait(30);
     QTest::mouseClick(strip->startStopButton(), Qt::LeftButton); // START (sem Korg)
     QTest::qWait(60);
     check(!win.korgPlaying(), QStringLiteral("LiveShow sem Korg: START nao inicia"));
     check(!strip->startStopButton()->isChecked(),
           QStringLiteral("LiveShow sem Korg: botao START/STOP volta a apagado"));
     win.clearSimulationLog();
-    QTest::mouseClick(strip->fillButton(0), Qt::LeftButton); // FILL 1 parado
-    QTest::qWait(80);
-    check(win.activeKorgElement() == 0,
-          QStringLiteral("parado: FILL nao rouba o ativo (continua MAIN A)"));
-    check(!ledOn(strip->fillButton(0)), QStringLiteral("parado: FILL nao fica aceso"));
-    check(strip->mainButton(0)->isChecked(), QStringLiteral("parado: MAIN A continua aceso"));
+    QTest::mouseClick(strip->fillButton(0), Qt::LeftButton); // FILL 1 parado (arma)
+    QTest::qWait(60);
+    check(win.activeKorgElement() == 6, QStringLiteral("parado: FILL 1 fica armado (id 6)"));
+    check(ledOn(strip->fillButton(0)), QStringLiteral("parado: FILL 1 aceso (armado)"));
+    check(!win.korgPlaying(), QStringLiteral("LIVE sem Korg: FILL nao inicia sozinho"));
     check(styleNameLabel && styleNameLabel->text() == initialName,
           QStringLiteral("nome do ritmo no LCD preservado no LIVE"));
+    QTest::mouseClick(strip->mainButton(0), Qt::LeftButton); // volta para MAIN A
+    QTest::qWait(30);
+    check(win.activeKorgElement() == 0, QStringLiteral("LIVE: MAIN A volta a ficar ativo"));
 
     win.hide();
     writeResultFile();

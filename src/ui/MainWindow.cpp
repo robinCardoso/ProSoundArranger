@@ -202,14 +202,9 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         const bool isMain = (id >= 0 && id <= 3);
 
         if (!playing) {
-            // Parado: so MAIN A..D troca na hora. One-shot (FILL/INTRO/BREAK/ENDING)
-            // e transicao: parado nao ha virada para voltar ao MAIN, entao nao pode
-            // ficar "aceso" - ignora.
-            if (!isMain) {
-                qWarning() << "[SECT] ignorado com player parado:" << korgElementName(id);
-                return;
-            }
-            // Parado: aplica JA no MAIN escolhido (sem FILL, sem virada no vazio).
+            // Parado: MAIN A..D troca na hora. One-shot (INTRO/FILL/BREAK/ENDING)
+            // fica ARMADO: o START comeca por ele (INTRO/FILL/BREAK voltam ao MAIN;
+            // ENDING toca e para). Como no arranjador KORG.
             if (korgStylePlayer_) {
                 korgStylePlayer_->setActiveElementImmediate(static_cast<core::KorgStyleElementId>(id));
             }
@@ -249,7 +244,9 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
             const QString line =
                 QStringLiteral("SIM SECT pedido=%1 -> %2")
                     .arg(korgElementName(id))
-                    .arg(playing ? QStringLiteral("aguarda virada") : QStringLiteral("imediato"));
+                    .arg(playing ? QStringLiteral("aguarda virada")
+                                 : (isMain ? QStringLiteral("imediato")
+                                           : QStringLiteral("armado (START toca)")));
             simulationLog_.append(line);
             if (simulationLog_.size() > 4000) simulationLog_.removeFirst();
             qWarning().noquote() << line;
@@ -333,6 +330,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
             korgStylePlayer_->setAccompEnabled(enabled);
         }
         qWarning() << "[ACCOMP]" << (enabled ? "ON" : "OFF (so Drums)");
+    });
+    connect(rhythmStrip_, &RhythmStrip::syncStartToggled, this, [this](bool enabled) {
+        syncStartArmed_ = enabled;
+        qWarning() << "[SYNC START]" << (enabled ? "armado (toca na 1a tecla/acorde)" : "off");
     });
 
     // --- MIDI Input (RtMidi) <-> ArrangerCore <-> LcdPanel ---
@@ -496,25 +497,43 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
     }
 
     connect(midiInput_, &midi::MidiInputManager::noteOnReceived, this, [this](std::uint8_t ch, std::uint8_t note, std::uint8_t vel) {
+        // Acorde do teclado -> CV por ChordTable + transposicao NTT no motor Korg.
+        korgChordRecognizer_.noteOn(note, vel);
+        const core::ChordResult kch = korgChordRecognizer_.recognize();
+        if (korgStylePlayer_) {
+            korgStylePlayer_->setChord(kch.root, kch.quality, kch.bass, kch.valid);
+        }
+        // SYNC START: armado e parado -> a 1a tecla/acorde inicia (respeita o gate).
+        if (vel > 0 && syncStartArmed_ && korgStyleLoaded_ && korgStylePlayer_ &&
+            !korgStylePlayer_->isPlaying() && rhythmStrip_) {
+            if (auto* sb = rhythmStrip_->startStopButton()) {
+                if (sb->isEnabled() && !sb->isChecked()) sb->setChecked(true);
+            }
+        }
         if (korgRouter_ && korgRouter_->outputTarget() == midi::OutputTarget::ExternalKorgMidi) {
             korgRouter_->handleIncomingNoteOn(note, vel);
-            lcdPanel_->setChordText(QString::fromStdString(core_.currentChord().name));
+            lcdPanel_->setChordText(QString::fromStdString(kch.name));
             return;
         }
-        const auto res = core_.handleMidiNoteOn(note, vel);
-        lcdPanel_->setChordText(QString::fromStdString(res.name));
+        core_.handleMidiNoteOn(note, vel);
+        lcdPanel_->setChordText(QString::fromStdString(kch.name));
         if (libraryController_) {
             libraryController_->noteOn(static_cast<int>(ch), note, static_cast<float>(vel) / 127.0f);
         }
     });
     connect(midiInput_, &midi::MidiInputManager::noteOffReceived, this, [this](std::uint8_t ch, std::uint8_t note) {
+        korgChordRecognizer_.noteOff(note);
+        const core::ChordResult kch = korgChordRecognizer_.recognize();
+        if (korgStylePlayer_) {
+            korgStylePlayer_->setChord(kch.root, kch.quality, kch.bass, kch.valid);
+        }
         if (korgRouter_ && korgRouter_->outputTarget() == midi::OutputTarget::ExternalKorgMidi) {
             korgRouter_->handleIncomingNoteOff(note);
-            lcdPanel_->setChordText(QString::fromStdString(core_.currentChord().name));
+            lcdPanel_->setChordText(QString::fromStdString(kch.name));
             return;
         }
-        const auto res = core_.handleMidiNoteOff(note);
-        lcdPanel_->setChordText(QString::fromStdString(res.name));
+        core_.handleMidiNoteOff(note);
+        lcdPanel_->setChordText(QString::fromStdString(kch.name));
         if (libraryController_) {
             libraryController_->noteOff(static_cast<int>(ch), note);
         }
@@ -2449,14 +2468,27 @@ void MainWindow::resizeEvent(QResizeEvent* event) {
 
 void MainWindow::updateTelemetry() {
     const auto& state = core_.sharedState();
+    std::uint32_t bar = state.currentBar.load(std::memory_order_relaxed);
+    std::uint32_t beat = state.currentBeat.load(std::memory_order_relaxed);
+    std::uint8_t var = state.activeVariation.load(std::memory_order_relaxed);
+    int beatsPerBar = 4;
+    if (korgStylePlayer_ && korgStyleLoaded_) {
+        // Telemetria REAL do motor Korg: compasso/batida/variação andam no LCD.
+        const bool playing = korgStylePlayer_->isPlaying();
+        bar = playing ? static_cast<std::uint32_t>(std::max(1, korgStylePlayer_->currentBar())) : 1u;
+        beat = playing ? static_cast<std::uint32_t>(std::max(1, korgStylePlayer_->currentBeat())) : 1u;
+        var = static_cast<std::uint8_t>(std::clamp(korgStylePlayer_->activeVariation(), 0, 3));
+        beatsPerBar = std::max(1, korgStylePlayer_->beatsPerBar());
+    }
     lcdPanel_->updateTelemetry(
-        state.currentBar.load(std::memory_order_relaxed),
-        state.currentBeat.load(std::memory_order_relaxed),
-        state.activeVariation.load(std::memory_order_relaxed),
+        bar,
+        beat,
+        var,
         state.lastFrameCount.load(std::memory_order_relaxed),
         state.minFrameCount.load(std::memory_order_relaxed),
         state.maxFrameCount.load(std::memory_order_relaxed),
-        state.xrunCount.load(std::memory_order_relaxed));
+        state.xrunCount.load(std::memory_order_relaxed),
+        beatsPerBar);
 }
 
 void MainWindow::setSimulateNoKorg(bool enabled) {
@@ -2542,6 +2574,11 @@ bool MainWindow::loadKorgStyleFile(const QString& styFilePath, int internalIndex
         lcdPanel_->setBpmValue(doc.tempoBpm);
         // Nome do ritmo no LCD (nunca sobrescrito por clique de secao).
         lcdPanel_->setStyleStateText(QFileInfo(styFilePath).completeBaseName());
+    }
+    korgStyleLoaded_ = true;
+    korgChordRecognizer_.clear();
+    if (korgStylePlayer_) {
+        korgStylePlayer_->setChord(0, 0, -1, false);
     }
     return true;
 }

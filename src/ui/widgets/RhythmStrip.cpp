@@ -174,6 +174,7 @@ RhythmStrip::RhythmStrip(QWidget* parent) : QFrame(parent) {
 
     bottomLayout->addSpacing(14);
     syncStartButton_ = makeStripButton("SYNC START", "#ffb300", true);
+    connect(syncStartButton_, &QPushButton::toggled, this, &RhythmStrip::syncStartToggled);
     startStopButton_ = makeStripButton("START / STOP", "#66bb6a", true);
     accompButton_ = makeStripButton("ACCOMP", "#66bb6a", true);
     accompButton_->setObjectName("hwAccompBtn");

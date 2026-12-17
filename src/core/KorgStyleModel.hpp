@@ -69,6 +69,23 @@ struct KorgChordVariation {
     int lengthTicks{0};
 };
 
+/// Tabela de acordes do elemento: entries[slot Korg] = indice do CV a usar.
+struct KorgChordTable {
+    int entryCount{0};
+    int entries[24]{};
+};
+
+/// Config de uma trilha (TrackConfig do arquivo): usado para transposicao (NTT) e range.
+struct KorgTrackConfig {
+    int expression{0};
+    int msb{0};
+    int lsb{0};
+    int program{0};
+    int keyLo{0};
+    int keyHi{127};
+    int ntt{0}; ///< byte NTT (bits 5..7 = tipo; 1 = Fixed/sem transposicao)
+};
+
 /// Um dos 15 Style Elements (VAR1..4, INTRO1..3, FILL1..4, BREAK, ENDING1..3).
 struct KorgStyleElement {
     KorgStyleElementId id{KorgStyleElementId::Var1};
@@ -79,6 +96,8 @@ struct KorgStyleElement {
     QList<int> cfgMsb;  ///< Track Config por trackId (0..7)
     QList<int> cfgLsb;
     QList<int> cfgProg;
+    KorgChordTable chordTable;      ///< acorde -> indice de CV
+    QVector<KorgTrackConfig> trackCfg; ///< 8 configs (Drum..Acc5)
     QVector<KorgChordVariation> cvs; ///< ate 6 (VAR) / 2 (demais)
     int lengthTicks{0};
 };

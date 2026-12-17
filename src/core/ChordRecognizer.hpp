@@ -11,6 +11,7 @@ struct ChordResult {
     int root{-1};        // 0..11 (C=0 .. B=11), -1 if invalid
     int bass{-1};        // 0..11, -1 if invalid
     std::string name{"---"};
+    int quality{0};      // indice do template em ChordRecognizer.cpp (0=Major,1=Minor,...)
 };
 
 /// Deterministic, pure-C++ chord recognizer from active MIDI notes.

@@ -106,14 +106,15 @@ ChordResult ChordRecognizer::recognize() const {
 
     for (int root : candidateRoots) {
         const std::uint16_t norm = normalizeToRoot(pcMask, root);
-        for (const auto& tpl : kTemplates) {
+        for (std::size_t qi = 0; qi < kTemplates.size(); ++qi) {
+            const auto& tpl = kTemplates[qi];
             if (norm == tpl.mask) {
                 std::string name = std::string(kNoteNames[root]) + tpl.suffix;
                 if (root != bassPc) {
                     name += "/";
                     name += kNoteNames[bassPc];
                 }
-                return ChordResult{true, root, bassPc, name};
+                return ChordResult{true, root, bassPc, name, static_cast<int>(qi)};
             }
         }
     }

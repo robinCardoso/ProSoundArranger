@@ -38,11 +38,13 @@ signals:
     void playToggled(bool playing);
     void sectionLabelRequested(const QString& text);
     void accompToggled(bool enabled);
+    void syncStartToggled(bool enabled);
     void elementSelected(int elementId); ///< id KorgStyleElementId (0..14)
 
 public:
     QPushButton* accompButton() const noexcept { return accompButton_; }
     QPushButton* startStopButton() const noexcept { return startStopButton_; }
+    QPushButton* syncStartButton() const noexcept { return syncStartButton_; }
     QPushButton* autoFillButton() const noexcept { return autoFillButton_; }
     bool autoFillEnabled() const noexcept;
     QPushButton* introButton(int i) const noexcept { return (i >= 0 && i < 3) ? introButtons_[i] : nullptr; }

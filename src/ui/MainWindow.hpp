@@ -88,6 +88,9 @@ private:
     int lastAppliedKorgElement_{-1};
     int korgPendingElement_{-1};
     int korgPendingTicks_{0};
+    core::ChordRecognizer korgChordRecognizer_; ///< acorde do teclado (zona arranjador)
+    bool syncStartArmed_{false};
+    bool korgStyleLoaded_{false};
     RhythmStrip* rhythmStrip_{nullptr};
     bool simulateNoKorg_{false};
     QStringList simulationLog_;

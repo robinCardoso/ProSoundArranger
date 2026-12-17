@@ -37,7 +37,7 @@ public:
     void showMidiPlayer();
     void updateTelemetry(std::uint32_t bar, std::uint32_t beat, std::uint8_t varIdx,
                          std::uint32_t lastFrames, std::uint32_t minFrames, std::uint32_t maxFrames,
-                         std::uint64_t xruns);
+                         std::uint64_t xruns, int beatsPerBar = 4);
 
 signals:
     void bpmChanged(int bpm);

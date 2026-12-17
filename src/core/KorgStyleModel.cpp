@@ -477,22 +477,50 @@ KorgStyleDocument KorgStyleBank::parseStyleByIndex(int internalIndex) const {
                     if (ech.type == 0x01 && ech.size >= 4) { // StyleElementInfo
                         el.cvWithDataMask = tb[ech.payloadOffset];
                         remCvFlags = el.cvWithDataMask;
-                        const std::size_t tsAt = (ech.verMajor == 0) ? ech.payloadOffset + 2
-                                                                    : ech.payloadOffset + 1;
-                        if (tsAt < ee) {
-                            const std::uint8_t encTs = tb[tsAt];
+                        if (el.trackCfg.size() < 8) el.trackCfg.resize(8);
+                        const std::size_t pEnd = std::min<std::size_t>(ech.payloadOffset + ech.size, ee);
+                        std::size_t q = ech.payloadOffset + 1;
+                        if (ech.verMajor == 0 && q < pEnd) {
+                            // v0: NTT global do elemento (vale p/ todas as trilhas).
+                            const int gNtt = tb[q++];
+                            for (int t = 0; t < el.trackCfg.size(); ++t) el.trackCfg[t].ntt = gNtt;
+                        }
+                        if (q < pEnd) {
+                            const std::uint8_t encTs = tb[q++];
                             el.numerator = std::max(1, static_cast<int>(encTs >> 3));
                             el.denominator = std::max(1, 1 << (encTs & 0x07u));
+                        }
+                        if (q < pEnd) {
+                            const int nChord = tb[q++];
+                            const int count = std::min(nChord, 24);
+                            el.chordTable.entryCount = count;
+                            for (int c = 0; c < count && q + static_cast<std::size_t>(c) < pEnd; ++c)
+                                el.chordTable.entries[c] = tb[q + c];
                         }
                         el.hasData = true;
                     } else if (ech.type == 0x02 && ech.size >= 48) { // TrackConfig 8x6
                         el.cfgMsb.clear();
                         el.cfgLsb.clear();
                         el.cfgProg.clear();
+                        if (el.trackCfg.size() < 8) el.trackCfg.resize(8);
                         for (int t = 0; t < 8; ++t) {
-                            el.cfgMsb.append(tb[ech.payloadOffset + t * 6 + 1]);
-                            el.cfgLsb.append(tb[ech.payloadOffset + t * 6 + 2]);
-                            el.cfgProg.append(tb[ech.payloadOffset + t * 6 + 3]);
+                            const std::size_t o = ech.payloadOffset + t * 6;
+                            KorgTrackConfig& tc = el.trackCfg[t];
+                            tc.expression = tb[o + 0];
+                            tc.msb = tb[o + 1];
+                            tc.lsb = tb[o + 2];
+                            tc.program = tb[o + 3];
+                            tc.keyLo = tb[o + 4];
+                            tc.keyHi = tb[o + 5];
+                            el.cfgMsb.append(tc.msb);
+                            el.cfgLsb.append(tc.lsb);
+                            el.cfgProg.append(tc.program);
+                        }
+                        const std::size_t pEnd = std::min<std::size_t>(ech.payloadOffset + ech.size, ee);
+                        std::size_t q = ech.payloadOffset + 48;
+                        if (ech.verMinor >= 1 && q + 24 <= pEnd) q += 24;
+                        if (ech.verMinor >= 2 && q + 8 <= pEnd) {
+                            for (int t = 0; t < 8; ++t) el.trackCfg[t].ntt = tb[q + t];
                         }
                     } else if (ech.type == 0x03) { // Chord Variation
                         while (nextCv < el.cvs.size() && (remCvFlags & 1) == 0) {

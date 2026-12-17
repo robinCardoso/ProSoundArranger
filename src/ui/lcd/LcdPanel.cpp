@@ -211,10 +211,11 @@ void LcdPanel::setStyleStateText(const QString& text) {
 
 void LcdPanel::updateTelemetry(std::uint32_t bar, std::uint32_t beat, std::uint8_t varIdx,
                                std::uint32_t lastFrames, std::uint32_t minFrames, std::uint32_t maxFrames,
-                               std::uint64_t xruns) {
+                               std::uint64_t xruns, int beatsPerBar) {
     if (kbdSetView_) {
         const QChar varChar = QChar('A' + (varIdx < 4 ? varIdx : 0));
         kbdSetView_->setClockText(QString("Bar: %1 | Beat: %2 | Var: %3").arg(bar).arg(beat).arg(varChar));
+        kbdSetView_->setBeatIndicator(static_cast<int>(beat), beatsPerBar);
     }
     if (telemetryLabel_) {
         telemetryLabel_->setText(

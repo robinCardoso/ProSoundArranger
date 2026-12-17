@@ -43,6 +43,7 @@ KbdSetView::KbdSetView(QWidget* parent) : QWidget(parent) {
     beatRow->addStretch(1);
 
     clockLabel_ = new QLabel("Bar: 1 | Beat: 1 | Var: A", styleBox);
+    clockLabel_->setObjectName(QStringLiteral("lcdClock"));
     clockLabel_->setStyleSheet("font-size: 14px; font-weight: bold; color: #4fc3f7; border: none;");
     styleBoxLayout->addWidget(styleStateLabel_);
     styleBoxLayout->addWidget(bankLabel_);
