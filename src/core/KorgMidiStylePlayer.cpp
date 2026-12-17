@@ -23,9 +23,9 @@ void KorgMidiStylePlayer::setDocument(const KorgStyleDocument& doc, midi::Mappin
         std::lock_guard<std::mutex> lock(docMutex_);
         doc_ = doc;
         trustStatus_ = trustStatus;
-        if (doc_.tempoBpm > 0) {
-            bpm_.store(doc_.tempoBpm, std::memory_order_relaxed);
-        }
+        // BPM 0 no arquivo (ex.: Ballada 1): usa 120 SO no relogio interno para o
+        // scheduler andar; o display continua lendo 0 do arquivo.
+        bpm_.store(doc_.tempoBpm > 0 ? doc_.tempoBpm : 120, std::memory_order_relaxed);
         const int num = std::max(1, doc_.numerator);
         beatsPerBar_.store(num, std::memory_order_relaxed);
         const int ticksPerBar = kKorgPpqn * num;
@@ -56,6 +56,17 @@ void KorgMidiStylePlayer::setActiveElement(KorgStyleElementId elem) noexcept {
         variationElement_.store(idx, std::memory_order_relaxed);
     }
     pendingElement_.store(idx, std::memory_order_relaxed);
+}
+
+void KorgMidiStylePlayer::setActiveElementImmediate(KorgStyleElementId elem) noexcept {
+    const int idx = static_cast<int>(elem);
+    if (idx >= static_cast<int>(KorgStyleElementId::Var1) &&
+        idx <= static_cast<int>(KorgStyleElementId::Var4)) {
+        variationElement_.store(idx, std::memory_order_relaxed);
+    }
+    activeElement_.store(idx, std::memory_order_relaxed);
+    pendingElement_.store(-1, std::memory_order_relaxed);
+    pendingCv_.store(-1, std::memory_order_relaxed);
 }
 
 void KorgMidiStylePlayer::setActiveCv(int cv) noexcept {

@@ -108,9 +108,12 @@ RhythmStrip::RhythmStrip(QWidget* parent) : QFrame(parent) {
         mainGroup->addButton(mainButtons_[i], i);
         connect(mainButtons_[i], &QPushButton::clicked, this, [this, i, varChar]() {
             const bool autoFill = autoFillButton_ && autoFillButton_->isChecked();
-            if (!korgMode_) {
-                emit variationSelected(i, autoFill);
+            if (korgMode_) {
+                // Korg: o texto reflete a troca real de secao (sem o caminho Yamaha).
+                emit sectionLabelRequested(QString("Seção: MAIN %1").arg(varChar));
+                return;
             }
+            emit variationSelected(i, autoFill);
             if (autoFill) {
                 emit sectionLabelRequested(QString("Seção: AUTO FILL -> MAIN %1").arg(varChar));
             } else {
@@ -183,6 +186,10 @@ RhythmStrip::RhythmStrip(QWidget* parent) : QFrame(parent) {
         }
     });
     connect(startStopButton_, &QPushButton::toggled, this, &RhythmStrip::playToggled);
+}
+
+bool RhythmStrip::autoFillEnabled() const noexcept {
+    return autoFillButton_ && autoFillButton_->isChecked();
 }
 
 void RhythmStrip::setStyleLoaded(bool loaded) {

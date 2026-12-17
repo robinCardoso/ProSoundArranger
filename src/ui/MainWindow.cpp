@@ -201,25 +201,56 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         korgStylePlayer_->requestElement(static_cast<core::KorgStyleElementId>(std::clamp(idx, 0, 3)));
     });
 
-    // P2.3: clique de secao (modo Korg) -> agenda no player (troca na virada).
+    // P2.3: clique de secao (modo Korg). Parado = troca IMEDIATA; tocando = agenda
+    // na virada. MAIN A..D com AUTO FILL ON toca o FILL correspondente e entra no MAIN.
     connect(rhythmStrip_, &RhythmStrip::elementSelected, this, [this](int id) {
-        const int activeNow =
-            korgStylePlayer_ ? static_cast<int>(korgStylePlayer_->activeElement()) : -1;
-        if (korgStylePlayer_) {
-            korgStylePlayer_->setActiveElement(static_cast<core::KorgStyleElementId>(id));
-        }
-        // VAR ja ativo (sem mudanca) nao fica piscando ate a virada.
-        if (rhythmStrip_ && !(id <= 3 && id == activeNow)) {
-            rhythmStrip_->setPendingElement(id);
+        static const int kFillForMain[4] = {6, 7, 13, 14}; // A->Fill1 B->Fill2 C->Fill3 D->Fill4
+        const bool playing = korgStylePlayer_ && korgStylePlayer_->isPlaying();
+        const bool autoFillOn = rhythmStrip_ && rhythmStrip_->autoFillEnabled();
+        const bool isMain = (id >= 0 && id <= 3);
+
+        if (!playing) {
+            // Parado: aplica JA no MAIN escolhido (sem FILL, sem virada no vazio).
+            if (korgStylePlayer_) {
+                korgStylePlayer_->setActiveElementImmediate(static_cast<core::KorgStyleElementId>(id));
+            }
+            if (rhythmStrip_) {
+                rhythmStrip_->setActiveElement(id);
+                rhythmStrip_->setPendingElement(-1);
+            }
+            lastAppliedKorgElement_ = id;
+            korgPendingElement_ = -1;
+            korgPendingTicks_ = 0;
+        } else if (isMain && autoFillOn) {
+            // Tocando + AUTO FILL ON: base = MAIN, agenda o FILL (toca e volta ao MAIN).
+            const int fillId = kFillForMain[id];
+            if (korgStylePlayer_) {
+                korgStylePlayer_->setActiveElement(static_cast<core::KorgStyleElementId>(id));
+                korgStylePlayer_->setActiveElement(static_cast<core::KorgStyleElementId>(fillId));
+            }
+            if (rhythmStrip_) rhythmStrip_->setPendingElement(id); // pisca no MAIN clicado
             korgPendingElement_ = id;
             korgPendingTicks_ = 0;
         } else {
-            korgPendingElement_ = -1;
-            korgPendingTicks_ = 0;
+            // Tocando: agenda a secao (MAIN com AUTO FILL OFF, ou FILL/INTRO/END/BREAK).
+            const int activeNow = static_cast<int>(korgStylePlayer_->activeElement());
+            if (korgStylePlayer_) {
+                korgStylePlayer_->setActiveElement(static_cast<core::KorgStyleElementId>(id));
+            }
+            if (rhythmStrip_ && !(isMain && id == activeNow)) {
+                rhythmStrip_->setPendingElement(id);
+                korgPendingElement_ = id;
+                korgPendingTicks_ = 0;
+            } else {
+                korgPendingElement_ = -1;
+                korgPendingTicks_ = 0;
+            }
         }
         if (simulateNoKorg_) {
             const QString line =
-                QStringLiteral("SIM SECT pedido=%1 -> aguarda virada").arg(korgElementName(id));
+                QStringLiteral("SIM SECT pedido=%1 -> %2")
+                    .arg(korgElementName(id))
+                    .arg(playing ? QStringLiteral("aguarda virada") : QStringLiteral("imediato"));
             simulationLog_.append(line);
             if (simulationLog_.size() > 4000) simulationLog_.removeFirst();
             qWarning().noquote() << line;
@@ -270,10 +301,12 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
     connect(padsAuxPanel, &PadsAuxPanel::bpmChanged, this, [this](int bpm) {
         lcdPanel_->setBpmValue(bpm);
         core_.setBpm(static_cast<double>(bpm));
+        if (korgStylePlayer_) korgStylePlayer_->setBpm(bpm > 0 ? bpm : 120);
     });
     connect(lcdPanel_, &LcdPanel::bpmChanged, this, [this, padsAuxPanel](int bpm) {
         padsAuxPanel->setBpmValue(bpm);
         core_.setBpm(static_cast<double>(bpm));
+        if (korgStylePlayer_) korgStylePlayer_->setBpm(bpm > 0 ? bpm : 120);
     });
     connect(padsAuxPanel, &PadsAuxPanel::transposeChanged, lcdPanel_, &LcdPanel::setTransposeText);
     connect(lcdPanel_, &LcdPanel::testToneToggled, this, [this](bool checked) {

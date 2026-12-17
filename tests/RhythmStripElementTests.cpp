@@ -112,6 +112,25 @@ int main(int argc, char** argv) {
     assert(fillSpy.takeFirst().at(0).toInt() == 2);
     assert(elemSpy.count() == 0);
 
+    // 9. AUTO FILL accessor + texto de MAIN no modo Korg (sem caminho Yamaha).
+    strip.setKorgElementMode(true);
+    assert(strip.autoFillButton() != nullptr);
+    strip.autoFillButton()->setChecked(true);
+    assert(strip.autoFillEnabled() == true);
+    strip.autoFillButton()->setChecked(false);
+    assert(strip.autoFillEnabled() == false);
+
+    QSignalSpy textSpy(&strip, &RhythmStrip::sectionLabelRequested);
+    QTest::mouseClick(strip.mainButton(2), Qt::LeftButton); // MAIN C
+    bool sawMainC = false, sawAutoFillText = false;
+    for (const auto& a : textSpy) {
+        const QString t = a.at(0).toString();
+        if (t.contains(QStringLiteral("MAIN C"))) sawMainC = true;
+        if (t.contains(QStringLiteral("AUTO FILL"))) sawAutoFillText = true;
+    }
+    assert(sawMainC);
+    assert(!sawAutoFillText); // texto Yamaha removido no modo Korg
+
     std::cout << "RhythmStripElementTests: ALL PASSED\n";
     return 0;
 }

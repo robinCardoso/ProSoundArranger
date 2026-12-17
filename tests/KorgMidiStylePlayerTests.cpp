@@ -249,6 +249,119 @@ int main() {
         }
     }
 
+    // 7. P2.3 - BPM 0 no arquivo: clock interno 120 p/ o scheduler andar.
+    {
+        KorgStyleDocument doc;
+        doc.name = QStringLiteral("BPM0");
+        doc.tempoBpm = 0; // Ballada 1
+        doc.numerator = 1;
+        doc.lengthTicks = kKorgPpqn;
+        KorgStyleTrackData drum;
+        drum.midiChannel = 9;
+        drum.isDrumOrPerc = true;
+        drum.events.push_back({0, 0x90, 36, 100});
+        drum.events.push_back({100, 0x90, 38, 100});
+        drum.events.push_back({200, 0x90, 40, 100});
+        doc.tracks.push_back(drum);
+
+        int notes = 0;
+        KorgMidiStylePlayer p(
+            [&](int, int st, std::uint8_t, std::uint8_t, MappingTrustStatus) {
+                if ((st & 0xF0) == 0x90) ++notes;
+            },
+            []() {});
+        p.setDocument(doc, MappingTrustStatus::Verified);
+        assert(p.bpm() == 120); // fallback interno (nao mostra no display)
+        p.start();
+        std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        p.stop();
+        assert(notes >= 3); // ticks 0/100/200 (>0: relogio andou com 120 interno)
+        p.setBpm(240);
+        assert(p.bpm() == 240); // spinbox do cabecalho obedece
+        p.setBpm(0);
+        assert(p.bpm() == 30); // clamp do setBpm
+    }
+
+    // 8. P2.3 - Troca IMEDIATA (parado) e AUTO FILL (tocando: FILL -> MAIN).
+    {
+        auto mkTrack = [](int ch, int msb, int lsb, int pc, bool drum, std::uint8_t note) {
+            KorgStyleTrackData t;
+            t.midiChannel = ch;
+            t.msb = msb;
+            t.lsb = lsb;
+            t.program = pc;
+            t.isDrumOrPerc = drum;
+            t.events.push_back({0, 0x90, note, 100});
+            return t;
+        };
+        auto mkElem = [](KorgStyleElementId id, QList<KorgStyleTrackData> tr) {
+            KorgStyleElement e;
+            e.id = id;
+            e.hasData = true;
+            e.numerator = 1;
+            e.denominator = 4;
+            e.lengthTicks = kKorgPpqn;
+            e.cvWithDataMask = 1;
+            KorgChordVariation cv;
+            cv.available = true;
+            cv.tracks = tr;
+            cv.lengthTicks = kKorgPpqn;
+            e.cvs.append(cv);
+            return e;
+        };
+        KorgStyleDocument doc;
+        doc.name = QStringLiteral("IMM");
+        doc.tempoBpm = 300;
+        doc.numerator = 1;
+        doc.lengthTicks = kKorgPpqn;
+        doc.elements.resize(15);
+        doc.elements[0] = mkElem(KorgStyleElementId::Var1, {mkTrack(9, 120, 64, 96, true, 36)});
+        doc.elements[2] = mkElem(KorgStyleElementId::Var3, {mkTrack(9, 122, 66, 98, true, 38)});
+        doc.elements[3] = mkElem(KorgStyleElementId::Var4, {mkTrack(9, 123, 67, 99, true, 40)});
+        doc.elements[13] = mkElem(KorgStyleElementId::Fill3, {mkTrack(9, 121, 65, 97, true, 39)});
+
+        auto enc = [](int msb, int lsb, int pc) { return msb * 10000 + lsb * 100 + pc; };
+        std::vector<int> triples;
+        int curMsb = -1, curLsb = -1;
+        KorgMidiStylePlayer p(
+            [&](int ch, std::uint8_t st, std::uint8_t d1, std::uint8_t d2, MappingTrustStatus) {
+                if (ch != 9) return;
+                const int type = st & 0xF0;
+                if (type == 0xB0 && d1 == 0) curMsb = d2;
+                else if (type == 0xB0 && d1 == 32) curLsb = d2;
+                else if (type == 0xC0 && curMsb >= 0 && curLsb >= 0)
+                    triples.push_back(enc(curMsb, curLsb, d1));
+            },
+            []() {});
+        p.setDocument(doc, MappingTrustStatus::Verified);
+
+        // Parado: troca imediata.
+        assert(!p.isPlaying());
+        p.setActiveElementImmediate(KorgStyleElementId::Var4);
+        assert(p.activeElement() == KorgStyleElementId::Var4); // aplicado na hora
+        p.start();
+        std::this_thread::sleep_for(std::chrono::milliseconds(60));
+        p.stop();
+        auto count = [&](int code) {
+            int n = 0;
+            for (int v : triples) if (v == code) ++n;
+            return n;
+        };
+        assert(count(enc(123, 67, 99)) >= 1); // comecou ja na VAR4
+        assert(count(enc(120, 64, 96)) == 0); // VAR1 nem tocou
+
+        // Tocando + AUTO FILL: base=VAR3, agenda FILL3 -> toca FILL3 e volta a VAR3.
+        triples.clear();
+        p.start();
+        std::this_thread::sleep_for(std::chrono::milliseconds(60));
+        p.setActiveElement(KorgStyleElementId::Var3); // base
+        p.setActiveElement(KorgStyleElementId::Fill3); // FILL correspondente
+        std::this_thread::sleep_for(std::chrono::milliseconds(560));
+        p.stop();
+        assert(count(enc(121, 65, 97)) >= 1); // FILL3 tocou
+        assert(count(enc(122, 66, 98)) >= 2); // VAR3: aplicado base + retorno do FILL
+    }
+
     std::cout << "KorgMidiStylePlayerTests: ALL PASSED\n";
     return 0;
 }

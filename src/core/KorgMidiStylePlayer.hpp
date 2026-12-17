@@ -32,6 +32,8 @@ public:
     /// Troca de secao AO VIVO: VAR1..4 viram a variacao base; FILL/INTRO/BREAK/
     /// ENDING sao one-shot (aplicados na virada do compasso).
     void setActiveElement(KorgStyleElementId elem) noexcept;
+    /// Troca IMEDIATA (player parado): aplica agora, sem esperar virada.
+    void setActiveElementImmediate(KorgStyleElementId elem) noexcept;
     void setActiveCv(int cv) noexcept;
     KorgStyleElementId activeElement() const noexcept;
 

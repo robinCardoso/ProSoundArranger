@@ -533,3 +533,16 @@ add_executable(RhythmStripElementTests
 target_include_directories(RhythmStripElementTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(RhythmStripElementTests PRIVATE Qt6::Widgets Qt6::Test)
 add_test(NAME RhythmStripElementTests COMMAND RhythmStripElementTests)
+
+add_executable(P2_3IntegrationTests
+    tests/P2_3IntegrationTests.cpp
+    src/core/KorgStyleModel.hpp
+    src/core/KorgStyleModel.cpp
+    src/core/KorgMidiStylePlayer.hpp
+    src/core/KorgMidiStylePlayer.cpp
+    src/ui/widgets/RhythmStrip.hpp
+    src/ui/widgets/RhythmStrip.cpp
+)
+target_include_directories(P2_3IntegrationTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(P2_3IntegrationTests PRIVATE Qt6::Widgets Qt6::Test)
+add_test(NAME P2_3IntegrationTests COMMAND P2_3IntegrationTests)

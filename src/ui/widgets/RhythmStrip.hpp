@@ -43,6 +43,8 @@ signals:
 public:
     QPushButton* accompButton() const noexcept { return accompButton_; }
     QPushButton* startStopButton() const noexcept { return startStopButton_; }
+    QPushButton* autoFillButton() const noexcept { return autoFillButton_; }
+    bool autoFillEnabled() const noexcept;
     QPushButton* introButton(int i) const noexcept { return (i >= 0 && i < 3) ? introButtons_[i] : nullptr; }
     QPushButton* mainButton(int i) const noexcept { return (i >= 0 && i < 4) ? mainButtons_[i] : nullptr; }
     QPushButton* fillButton(int i) const noexcept { return (i >= 0 && i < 4) ? fillButtons_[i] : nullptr; }
