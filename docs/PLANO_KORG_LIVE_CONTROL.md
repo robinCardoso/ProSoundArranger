@@ -226,3 +226,8 @@ Nao iniciada. Proximo: Fase 3 (FADE IN/OUT + TAP TEMPO + RESET) ou Fase 4 (SYNC 
 - MainWindow: FADE = Fade-Out tocando (para ao terminar) / Fade-In parado (inicia subindo o volume); TAP/RESET = reset ao compasso 1 tocando, ou TAP TEMPO parado (2+ batidas => BPM 32..300 no LCD/player); START/STOP desmarca sozinho quando o player para sozinho (ENDING/FADE OUT).
 - Faders CH 9..16 do MIXER MIDI 16 sincronizados com os volumes do estilo (`TrackConfig.expression`) ao carregar o .STY.
 - Testes: `KorgMidiStylePlayerTests` bloco 11 (fade-in 0->100, fade-out para+panic, reset barra 2->1); `P2_3E2ETests` cenario 4d (FADE OUT desmarca START/STOP, TAP ~150 BPM, FADE IN inicia). CTest 23/23 Release e Debug.
+
+### Fase 4 (SYNC STOP, BASS INVERSION, MANUAL BASS) — DONE
+- Player: `setBassInversion(bool)` (OFF=baixo pela fundamental/root; ON=baixo pela nota mais grave/bass do acorde) e `setManualBassEnabled(bool)` (silencia a trilha Bass do estilo e toca uma nota manual no canal do Bass: 48 + pc, seguindo root/bass conforme BASS INVERSION). Libs de notas ativas/flush do canal mantidas.
+- MainWindow: SYNC STOP (toggle no PadsAuxPanel) — rastreia notas seguradas do MIDI IN (`kbdNotesHeld_[128]`); ao soltar a ultima tecla com o player tocando, desmarca/para o START/STOP. Toggles BASS INV / MAN BASS no PadsAuxPanel (objectNames auxBassInvBtn / auxManualBassBtn / auxSyncStopBtn).
+- Testes: `KorgMidiStylePlayerTests` bloco 12 (inversion ON/OFF, manual bass on/off e volta da linha do estilo); `P2_3E2ETests` cenario 4e (SYNC STOP para ao soltar a tecla + toggles). CTest 23/23 Release e Debug.

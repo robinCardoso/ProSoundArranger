@@ -243,6 +243,32 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
     auxLayout->addLayout(balCol);
 
     auxLayout->addWidget(new ChannelStrip("MASTER", "", "#ffffff", false, auxBox));
+
+    // Fase 4 - toggles Korg: SYNC STOP / BASS INVERSION / MANUAL BASS
+    auto* korgToggleRow = new QHBoxLayout();
+    korgToggleRow->setSpacing(6);
+    auto* syncStopBtn = new QPushButton(QStringLiteral("SYNC STOP"), auxBox);
+    syncStopBtn->setCheckable(true);
+    syncStopBtn->setObjectName(QStringLiteral("auxSyncStopBtn"));
+    syncStopBtn->setToolTip(QStringLiteral("Para o ritmo quando todas as teclas forem soltas"));
+    syncStopBtn->setMinimumHeight(24);
+    connect(syncStopBtn, &QPushButton::toggled, this, &PadsAuxPanel::syncStopToggled);
+    korgToggleRow->addWidget(syncStopBtn);
+    auto* bassInvBtn = new QPushButton(QStringLiteral("BASS INV"), auxBox);
+    bassInvBtn->setCheckable(true);
+    bassInvBtn->setObjectName(QStringLiteral("auxBassInvBtn"));
+    bassInvBtn->setToolTip(QStringLiteral("Baixo segue a nota mais grave do acorde (inversao) em vez da fundamental"));
+    bassInvBtn->setMinimumHeight(24);
+    connect(bassInvBtn, &QPushButton::toggled, this, &PadsAuxPanel::bassInversionToggled);
+    korgToggleRow->addWidget(bassInvBtn);
+    auto* manualBassBtn = new QPushButton(QStringLiteral("MAN BASS"), auxBox);
+    manualBassBtn->setCheckable(true);
+    manualBassBtn->setObjectName(QStringLiteral("auxManualBassBtn"));
+    manualBassBtn->setToolTip(QStringLiteral("Silencia o baixo do estilo e toca o baixo manual"));
+    manualBassBtn->setMinimumHeight(24);
+    connect(manualBassBtn, &QPushButton::toggled, this, &PadsAuxPanel::manualBassToggled);
+    korgToggleRow->addWidget(manualBassBtn);
+    auxLayout->addLayout(korgToggleRow);
     auxLayout->addStretch(1);
     auxCol->addWidget(auxBox, 1);
 }

@@ -99,6 +99,8 @@ private:
     MixerPanel* mixerPanel_{nullptr};
     std::array<bool, 16> midiMixMute_{};
     std::array<bool, 16> midiMixSolo_{};
+    bool syncStopEnabled_{false};
+    std::array<bool, 128> kbdNotesHeld_{};
     qint64 lastTapMs_{0};
     int tapCount_{0};
     qint64 tapAccumMs_{0};

@@ -20,6 +20,9 @@ signals:
     void bpmChanged(int bpm);
     void octaveChanged(int octave);
     void transposeChanged(int transpose);
+    void syncStopToggled(bool enabled);
+    void bassInversionToggled(bool enabled);
+    void manualBassToggled(bool enabled);
 
 private:
     QDial* valueDial_{nullptr};

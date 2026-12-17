@@ -69,7 +69,8 @@ int fitNoteIntoRange(int note, int lo, int hi) noexcept {
 // Drum/Perc nunca transpõem; NTT tipo Fixed ((ntt>>5)&7)==1 nao transpõe.
 int transposeKorgNote(int srcNote, int trackId, bool drumPerc,
                       const KorgTrackConfig* cfgs, int cfgCount,
-                      int root, int quality, int bass, bool chordValid) noexcept {
+                      int root, int quality, int bass, bool chordValid,
+                      bool bassInversion) noexcept {
     const int clampedSrc = std::clamp(srcNote, 0, 127);
     if (drumPerc || trackId <= 1) return clampedSrc;
     if (!chordValid || root < 0 || root > 11) return clampedSrc;
@@ -84,8 +85,8 @@ int transposeKorgNote(int srcNote, int trackId, bool drumPerc,
     constexpr int basePc = 0; // sourceRoot: estilos Korg gravados em C
     const int interval = (srcPc - basePc + 12) % 12;
     int delta = 0;
-    if (trackId == 2) { // Bass segue a fundamental do baixo (slash chords)
-        const int b = (bass >= 0 && bass <= 11) ? bass : root;
+    if (trackId == 2) { // Bass: fundamental (root) ou inversao (nota mais grave) com BASS INVERSION
+        const int b = (bassInversion && bass >= 0 && bass <= 11) ? bass : root;
         delta = (b - basePc + 12) % 12;
         if (delta > 6 || (basePc >= 5 && delta >= 5)) delta -= 12;
     } else {
@@ -376,6 +377,38 @@ void KorgMidiStylePlayer::runLoop() {
             for (auto& row : activeOut) row.fill(-1);
         }
     };
+
+    // Fase 4 - MANUAL BASS: libera o canal de uma trilha e toca a nota manual do baixo.
+    int lastManualBassMode = -1;
+    int manualBassNote = -1;
+    int manualBassChan = -1;
+    auto flushChannel = [&](int ch) {
+        if (!sender_ || ch < 0 || ch > 15) return;
+        for (int n = 0; n < 128; ++n) {
+            const int out = activeOut[ch][n];
+            if (out >= 0) {
+                sender_(ch, static_cast<std::uint8_t>(0x80 | ch),
+                        static_cast<std::uint8_t>(out), 0, localTrust);
+                activeOut[ch][n] = -1;
+            }
+        }
+    };
+    auto setManualBassNote = [&](int ch, int newNote) {
+        if (sender_ && manualBassNote >= 0 && manualBassChan >= 0) {
+            sender_(manualBassChan, static_cast<std::uint8_t>(0x80 | manualBassChan),
+                    static_cast<std::uint8_t>(manualBassNote), 0, localTrust);
+            if (manualBassChan <= 15 && manualBassNote >= 0 && manualBassNote < 128) {
+                activeOut[manualBassChan][manualBassNote] = -1;
+            }
+        }
+        manualBassNote = newNote;
+        manualBassChan = ch;
+        if (sender_ && newNote >= 0 && ch >= 0 && ch <= 15) {
+            sender_(ch, static_cast<std::uint8_t>(0x90 | ch),
+                    static_cast<std::uint8_t>(newNote), 100, localTrust);
+            if (newNote < 128) activeOut[ch][newNote] = newNote;
+        }
+    };
     // Bank/PC por trilha ANTES das notas (Korg: CC0=MSB, CC32=LSB, PC).
     auto sendBankPc = [&](const QList<KorgStyleTrackData>& tracks) {
         if (!sender_) return;
@@ -479,6 +512,8 @@ void KorgMidiStylePlayer::runLoop() {
     // (Re)monta uma secao/CV: solta notas ativas, trilhas, eventos, Bank/PC e compasso.
     auto applySection = [&](int elem, int cv) {
         flushActive();
+        manualBassNote = -1;
+        manualBassChan = -1;
         curElem = elem;
         curCv = cv;
         section = sectionTracks(curElem, curCv);
@@ -572,6 +607,7 @@ void KorgMidiStylePlayer::runLoop() {
         const int chordQ = chordQuality_.load(std::memory_order_relaxed);
         const int chordR = chordRoot_.load(std::memory_order_relaxed);
         const int chordB = chordBass_.load(std::memory_order_relaxed);
+        const bool bassInv = bassInversion_.load(std::memory_order_relaxed);
         const bool isVarCur = useElements &&
             (curElem >= static_cast<int>(KorgStyleElementId::Var1) &&
              curElem <= static_cast<int>(KorgStyleElementId::Var4));
@@ -581,6 +617,29 @@ void KorgMidiStylePlayer::runLoop() {
             if (desired >= 0 && desired != curCv &&
                 pendingElement_.load(std::memory_order_relaxed) < 0) {
                 pendingCv_.store(desired, std::memory_order_relaxed);
+            }
+        }
+
+        // Fase 4 - MANUAL BASS: silencia a trilha Bass do estilo e toca a nota manual do baixo.
+        {
+            const bool manualOn = manualBass_.load(std::memory_order_relaxed);
+            if (lastManualBassMode != (manualOn ? 1 : 0)) {
+                if (manualOn) {
+                    flushChannel(activeChannel_[2].load(std::memory_order_relaxed));
+                }
+                setManualBassNote(-1, -1);
+                lastManualBassMode = manualOn ? 1 : 0;
+            }
+            if (manualOn) {
+                const int ch = activeChannel_[2].load(std::memory_order_relaxed);
+                int desired = -1;
+                if (chordOk && chordR >= 0 && chordR <= 11) {
+                    const int pc = (bassInv && chordB >= 0 && chordB <= 11) ? chordB : chordR;
+                    desired = 48 + pc; // C3..B3
+                }
+                if (desired != manualBassNote || ch != manualBassChan) {
+                    setManualBassNote(ch, desired);
+                }
             }
         }
 
@@ -614,7 +673,8 @@ void KorgMidiStylePlayer::runLoop() {
                    evs[static_cast<std::size_t>(idx)].tick <= loopTick) {
                 const Ev& ev = evs[static_cast<std::size_t>(idx)];
                 const bool accompOff = !accompEnabled_.load(std::memory_order_relaxed);
-                if (sender_ && !(accompOff && ev.ch != 9)) {
+                const bool manualBassOn = manualBass_.load(std::memory_order_relaxed);
+                if (sender_ && !(manualBassOn && ev.trackId == 2) && !(accompOff && ev.ch != 9)) {
                     std::uint8_t outD1 = ev.d1;
                     const int type = ev.status & 0xF0;
                     if (type == 0x80 || type == 0x90) {
@@ -623,7 +683,7 @@ void KorgMidiStylePlayer::runLoop() {
                         if (!isOff) {
                             const int out = transposeKorgNote(ev.d1, ev.trackId, ev.drumPerc,
                                                               cfgPtr, cfgCount, chordR, chordQ,
-                                                              chordB, chordOk);
+                                                              chordB, chordOk, bassInv);
                             activeOut[chIdx][ev.d1 & 0x7F] = out;
                             outD1 = static_cast<std::uint8_t>(out);
                         } else {
@@ -631,7 +691,7 @@ void KorgMidiStylePlayer::runLoop() {
                             const int out = (prev >= 0)
                                 ? prev
                                 : transposeKorgNote(ev.d1, ev.trackId, ev.drumPerc, cfgPtr,
-                                                    cfgCount, chordR, chordQ, chordB, chordOk);
+                                                    cfgCount, chordR, chordQ, chordB, chordOk, bassInv);
                             activeOut[chIdx][ev.d1 & 0x7F] = -1;
                             outD1 = static_cast<std::uint8_t>(out);
                         }

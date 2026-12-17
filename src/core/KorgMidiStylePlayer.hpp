@@ -53,6 +53,16 @@ public:
     void startFadeOut(int ms) noexcept; // rampa para 0 e para o player ao terminar
     void cancelFade() noexcept;         // cancela o fade (volta ao volume cheio)
     void resetToBarStart() noexcept;    // volta ao inicio do compasso 1
+    /// Fase 4: BASS INVERSION (baixo = nota mais grave do acorde) e MANUAL BASS
+    /// (silencia a linha de baixo do estilo e toca o baixo manual na fundamental).
+    void setBassInversion(bool enabled) noexcept {
+        bassInversion_.store(enabled, std::memory_order_relaxed);
+    }
+    bool bassInversion() const noexcept { return bassInversion_.load(std::memory_order_relaxed); }
+    void setManualBassEnabled(bool enabled) noexcept {
+        manualBass_.store(enabled, std::memory_order_relaxed);
+    }
+    bool manualBassEnabled() const noexcept { return manualBass_.load(std::memory_order_relaxed); }
     KorgStyleElementId activeElement() const noexcept;
 
     /// ACCOMP ON/OFF. OFF = so Drums (canal 9); silencia Bass/Perc/Acc.
@@ -104,6 +114,8 @@ private:
     std::atomic<int> fadeTarget_{1000};
     std::atomic<int> fadeDurationMs_{0};
     std::atomic<bool> resetRequested_{false};
+    std::atomic<bool> bassInversion_{false};
+    std::atomic<bool> manualBass_{false};
     void sendTrackVolume(int trackId) noexcept;
     int effectiveTrackVolume(int trackId) const noexcept;
     int scaledTrackVolume(int trackId) const noexcept;

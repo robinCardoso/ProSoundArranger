@@ -307,6 +307,18 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         core_.setBpm(static_cast<double>(bpm));
         if (korgStylePlayer_) korgStylePlayer_->setBpm(bpm > 0 ? bpm : 120);
     });
+    connect(padsAuxPanel, &PadsAuxPanel::syncStopToggled, this, [this](bool enabled) {
+        syncStopEnabled_ = enabled;
+        qWarning() << "[SYNC STOP]" << (enabled ? "armado" : "off");
+    });
+    connect(padsAuxPanel, &PadsAuxPanel::bassInversionToggled, this, [this](bool enabled) {
+        if (korgStylePlayer_) korgStylePlayer_->setBassInversion(enabled);
+        qWarning() << "[BASS INVERSION]" << (enabled ? "ON" : "OFF");
+    });
+    connect(padsAuxPanel, &PadsAuxPanel::manualBassToggled, this, [this](bool enabled) {
+        if (korgStylePlayer_) korgStylePlayer_->setManualBassEnabled(enabled);
+        qWarning() << "[MANUAL BASS]" << (enabled ? "ON" : "OFF");
+    });
     connect(padsAuxPanel, &PadsAuxPanel::transposeChanged, lcdPanel_, &LcdPanel::setTransposeText);
     connect(lcdPanel_, &LcdPanel::testToneToggled, this, [this](bool checked) {
         core_.setTestToneEnabled(checked);
@@ -538,6 +550,8 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
     }
 
     connect(midiInput_, &midi::MidiInputManager::noteOnReceived, this, [this](std::uint8_t ch, std::uint8_t note, std::uint8_t vel) {
+        // SYNC STOP: registra teclas seguradas.
+        kbdNotesHeld_[note & 0x7F] = (vel > 0);
         // Acorde do teclado -> CV por ChordTable + transposicao NTT no motor Korg.
         korgChordRecognizer_.noteOn(note, vel);
         const core::ChordResult kch = korgChordRecognizer_.recognize();
@@ -563,6 +577,24 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         }
     });
     connect(midiInput_, &midi::MidiInputManager::noteOffReceived, this, [this](std::uint8_t ch, std::uint8_t note) {
+        kbdNotesHeld_[note & 0x7F] = false;
+        if (syncStopEnabled_ && korgStylePlayer_ && korgStylePlayer_->isPlaying()) {
+            bool anyHeld = false;
+            for (bool held : kbdNotesHeld_) {
+                if (held) {
+                    anyHeld = true;
+                    break;
+                }
+            }
+            if (!anyHeld) {
+                qWarning() << "[SYNC STOP] ultima tecla solta - parando";
+                if (auto* sb = rhythmStrip_ ? rhythmStrip_->startStopButton() : nullptr) {
+                    if (sb->isChecked()) sb->setChecked(false); // playToggled(false) -> stop
+                } else {
+                    korgStylePlayer_->stop();
+                }
+            }
+        }
         korgChordRecognizer_.noteOff(note);
         const core::ChordResult kch = korgChordRecognizer_.recognize();
         if (korgStylePlayer_) {

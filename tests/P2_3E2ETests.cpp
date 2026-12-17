@@ -346,6 +346,55 @@ int main(int argc, char** argv) {
         QTest::qWait(60);
     }
 
+    // (4e) FASE 4: SYNC STOP (soltar a ultima tecla para) + toggles BASS INV / MAN BASS.
+    {
+        auto findBtn = [](const QString& name) -> QPushButton* {
+            for (QWidget* w : QApplication::allWidgets()) {
+                if (w->objectName() == name) {
+                    if (auto* b = qobject_cast<QPushButton*>(w)) return b;
+                }
+            }
+            return nullptr;
+        };
+        auto* syncStopBtn = findBtn(QStringLiteral("auxSyncStopBtn"));
+        auto* bassInvBtn = findBtn(QStringLiteral("auxBassInvBtn"));
+        auto* manBassBtn = findBtn(QStringLiteral("auxManualBassBtn"));
+        check(syncStopBtn && bassInvBtn && manBassBtn,
+              QStringLiteral("toggles SYNC STOP / BASS INV / MAN BASS presentes"));
+        if (syncStopBtn) QTest::mouseClick(syncStopBtn, Qt::LeftButton); // liga SYNC STOP
+        QTest::mouseClick(strip->mainButton(0), Qt::LeftButton);
+        QTest::qWait(30);
+        QTest::mouseClick(strip->startStopButton(), Qt::LeftButton);
+        check(waitFor([&] { return win.korgPlaying(); }, 1500),
+              QStringLiteral("SYNC STOP: START toca"));
+        auto* midiIn2 = win.findChild<midi::MidiInputManager*>();
+        if (midiIn2) {
+            emit midiIn2->noteOnReceived(0, 60, 100);
+            QTest::qWait(90);
+            check(win.korgPlaying(),
+                  QStringLiteral("SYNC STOP: com tecla segurada continua tocando"));
+            emit midiIn2->noteOffReceived(0, 60);
+            check(waitFor([&] { return !win.korgPlaying(); }, 1500),
+                  QStringLiteral("SYNC STOP: soltar a ultima tecla para o player"));
+            QTest::qWait(130);
+            check(!strip->startStopButton()->isChecked(),
+                  QStringLiteral("SYNC STOP: START/STOP desmarca"));
+        }
+        if (syncStopBtn) QTest::mouseClick(syncStopBtn, Qt::LeftButton); // desliga
+        if (bassInvBtn) {
+            QTest::mouseClick(bassInvBtn, Qt::LeftButton);
+            QTest::qWait(20);
+            check(bassInvBtn->isChecked(), QStringLiteral("BASS INV toggle liga"));
+            QTest::mouseClick(bassInvBtn, Qt::LeftButton);
+        }
+        if (manBassBtn) {
+            QTest::mouseClick(manBassBtn, Qt::LeftButton);
+            QTest::qWait(20);
+            check(manBassBtn->isChecked(), QStringLiteral("MAN BASS toggle liga"));
+            QTest::mouseClick(manBassBtn, Qt::LeftButton);
+        }
+    }
+
     // (5) LIVE sem Korg: START bloqueado; FILL parado fica ARMADO (nao trava).
     win.setOperationMode(midi::OperationMode::LiveShow);
     win.setSimulateNoKorg(true); // em LiveShow a simulacao e forcada OFF

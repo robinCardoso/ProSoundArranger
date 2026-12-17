@@ -761,6 +761,108 @@ int main() {
         p.stop();
     }
 
+    // 12. Fase 4 - BASS INVERSION (baixo na nota mais grave) e MANUAL BASS.
+    {
+        auto mkT = [](int ch, bool drum, std::uint8_t note) {
+            KorgStyleTrackData t;
+            t.midiChannel = ch;
+            t.isDrumOrPerc = drum;
+            t.msb = 120;
+            t.lsb = 64;
+            t.program = 96;
+            if (note > 0) t.events.push_back({0, 0x90, note, 100});
+            return t;
+        };
+        QList<KorgStyleTrackData> tracks = {
+            mkT(9, true, 36),   // 0 Drum
+            mkT(10, true, 0),   // 1 Perc (vazio)
+            mkT(8, false, 55),  // 2 Bass (G3)
+            mkT(11, false, 60), // 3 Acc1
+            mkT(12, false, 0), mkT(13, false, 0), mkT(14, false, 0), mkT(15, false, 0),
+        };
+        KorgStyleElement e;
+        e.id = KorgStyleElementId::Var1;
+        e.hasData = true;
+        e.numerator = 1;
+        e.denominator = 4;
+        e.lengthTicks = kKorgPpqn;
+        e.cvWithDataMask = 1;
+        e.trackCfg.resize(8);
+        KorgChordVariation cv;
+        cv.available = true;
+        cv.lengthTicks = kKorgPpqn;
+        cv.tracks = tracks;
+        e.cvs.append(cv);
+        KorgStyleDocument doc;
+        doc.name = QStringLiteral("BASS");
+        doc.tempoBpm = 300;
+        doc.numerator = 1;
+        doc.lengthTicks = kKorgPpqn;
+        doc.elements.resize(15);
+        doc.elements[0] = e;
+
+        std::mutex mtx;
+        std::vector<std::pair<int, int>> notes; // (ch, note-on)
+        KorgMidiStylePlayer p(
+            [&](int ch, std::uint8_t st, std::uint8_t d1, std::uint8_t d2, MappingTrustStatus) {
+                if ((st & 0xF0) == 0x90 && d2 > 0) {
+                    std::lock_guard<std::mutex> lk(mtx);
+                    notes.emplace_back(ch, static_cast<int>(d1));
+                }
+            },
+            []() {});
+        auto has = [&](int ch, int note) {
+            std::lock_guard<std::mutex> lk(mtx);
+            for (const auto& n : notes) {
+                if (n.first == ch && n.second == note) return true;
+            }
+            return false;
+        };
+        auto clear = [&]() {
+            std::lock_guard<std::mutex> lk(mtx);
+            notes.clear();
+        };
+        p.setDocument(doc, MappingTrustStatus::Verified);
+        p.setActiveElementImmediate(KorgStyleElementId::Var1);
+        p.setChord(0, 0, 4, true); // C maior com E no baixo (inversao)
+
+        // (a) BASS INVERSION OFF (default): baixo usa a fundamental (root=0) -> G3 55 fica 55.
+        clear();
+        p.start();
+        std::this_thread::sleep_for(std::chrono::milliseconds(120));
+        p.stop();
+        assert(has(8, 55));
+        assert(!has(8, 59));
+
+        // (b) BASS INVERSION ON: baixo segue a nota mais grave (bass=4) -> 55 vira 59.
+        p.setBassInversion(true);
+        clear();
+        p.start();
+        std::this_thread::sleep_for(std::chrono::milliseconds(120));
+        p.stop();
+        assert(has(8, 59));
+        assert(!has(8, 55));
+
+        // (c) MANUAL BASS: silencia a linha do baixo do estilo e toca o baixo manual (48+root).
+        p.setBassInversion(false);
+        p.setManualBassEnabled(true);
+        clear();
+        p.start();
+        std::this_thread::sleep_for(std::chrono::milliseconds(130));
+        assert(has(8, 48));   // C3 (root 0) manual
+        assert(!has(8, 55));  // linha do estilo (G3) silenciada
+        clear();
+        p.setChord(9, 1, 9, true); // A menor (root 9)
+        std::this_thread::sleep_for(std::chrono::milliseconds(130));
+        assert(has(8, 57));   // A3 manual (48+9)
+        // Desliga manual bass: linha do estilo volta no proximo compasso (root 9: 55 -> 52).
+        p.setManualBassEnabled(false);
+        clear();
+        std::this_thread::sleep_for(std::chrono::milliseconds(450));
+        assert(has(8, 52));
+        p.stop();
+    }
+
     std::cout << "KorgMidiStylePlayerTests: ALL PASSED\n";
     return 0;
 }
