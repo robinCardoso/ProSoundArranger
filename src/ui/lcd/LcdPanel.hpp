@@ -48,6 +48,10 @@ signals:
 public slots:
     void setOperationModeBadge(prosound::midi::OperationMode mode);
     void setDeviceVerificationBadge(prosound::midi::DeviceVerificationState state);
+    void setSimulationBadge(bool active);
+
+public:
+    QLabel* simulationBadge() const noexcept { return simBadge_; }
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
@@ -61,6 +65,7 @@ private:
     QPushButton* testToneButton_{nullptr};
     QPushButton* opModeBadge_{nullptr};
     QPushButton* korgBadge_{nullptr};
+    QLabel* simBadge_{nullptr};
     QStackedWidget* lcdStack_{nullptr};
     KbdSetView* kbdSetView_{nullptr};
     AudioView* audioView_{nullptr};

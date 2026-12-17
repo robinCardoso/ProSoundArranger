@@ -12,6 +12,7 @@
 #include <QJsonObject>
 #include <QMessageBox>
 #include "core/KorgMidiStylePlayer.hpp"
+#include "core/StyleStartGate.hpp"
 #include "core/SetStyleImporter.hpp"
 #include "ui/dialogs/DeviceVerificationDialog.hpp"
 #include "ui/dialogs/OperationModeDialog.hpp"
@@ -113,8 +114,22 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 libraryController_->setOperationMode(next);
             }
             lcdPanel_->setOperationModeBadge(next);
+            // LiveShow trava o Modo Simulacao (desligado/disabled).
+            if (lcdPanel_->menuView()) {
+                const bool live = (next == midi::OperationMode::LiveShow);
+                lcdPanel_->menuView()->setSimulationLocked(live);
+                if (live) {
+                    simulateNoKorg_ = false;
+                    lcdPanel_->setSimulationBadge(false);
+                }
+            }
         }
     });
+
+    if (lcdPanel_->menuView()) {
+        connect(lcdPanel_->menuView(), &ui::MenuView::simulationToggled, this,
+                [this](bool enabled) { setSimulateNoKorg(enabled); });
+    }
     connect(lcdPanel_, &LcdPanel::deviceVerificationClicked, this, [this]() {
         const auto st = (midiOutput_ && midiOutput_->isOpen())
             ? midi::DeviceVerificationState::PortOpenUnverified
@@ -131,10 +146,24 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
     centerLayout->addWidget(rightColumn, 1);
 
     // --- Bottom Rhythm / Style Strip ---
-    auto* bottomStrip = new RhythmStrip(central);
+    rhythmStrip_ = new RhythmStrip(central);
+    rhythmStrip_->setStyleLoaded(false);
+    if (lcdPanel_) lcdPanel_->setBpmValue(0);
 
     korgStylePlayer_ = std::make_shared<core::KorgMidiStylePlayer>(
         [this](int ch, std::uint8_t status, std::uint8_t d1, std::uint8_t d2, midi::MappingTrustStatus) {
+            if (simulateNoKorg_) {
+                // Modo Simulacao: NAO envia; somente registra o que sairia.
+                const QString line = QStringLiteral("SIM ch=%1 %2 d1=%3 d2=%4")
+                                         .arg(ch)
+                                         .arg(status, 2, 16, QLatin1Char('0'))
+                                         .arg(d1)
+                                         .arg(d2);
+                simulationLog_.append(line);
+                if (simulationLog_.size() > 4000) simulationLog_.removeFirst();
+                qWarning().noquote() << line;
+                return;
+            }
             if (!midiOutput_) return;
             if (status == 0x90) midiOutput_->sendNoteOn(ch, d1, d2);
             else if (status == 0x80) midiOutput_->sendNoteOff(ch, d1);
@@ -145,16 +174,65 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
             if (korgRouter_) korgRouter_->panicActiveChannels();
         });
 
-    connect(bottomStrip, &RhythmStrip::playToggled, this, [this](bool playing) {
-        if (playing) korgStylePlayer_->start();
-        else korgStylePlayer_->stop();
+    connect(rhythmStrip_, &RhythmStrip::playToggled, this, [this](bool playing) {
+        if (!playing) {
+            korgStylePlayer_->stop();
+            // Para o pisca: sem virada, o pendente nao pode ficar preso.
+            if (rhythmStrip_) rhythmStrip_->setPendingElement(-1);
+            korgPendingElement_ = -1;
+            korgPendingTicks_ = 0;
+            return;
+        }
+        const bool korgConnected = (midiOutput_ && midiOutput_->isOpen());
+        const bool liveShow =
+            (midiOutput_ && midiOutput_->operationMode() == midi::OperationMode::LiveShow);
+        const auto decision = core::decideStyleStart(simulateNoKorg_, liveShow, korgConnected);
+        if (decision == core::StyleStartDecision::BlockNoKorg) {
+            if (lcdPanel_) lcdPanel_->setStyleStateText(QStringLiteral("Conecte o Korg"));
+            return;
+        }
+        if (decision == core::StyleStartDecision::Simulate) {
+            clearSimulationLog();
+            qWarning() << "[SIM] START (Modo Simulacao) - sem Korg; apenas log";
+        }
+        korgStylePlayer_->start();
     });
-    connect(bottomStrip, &RhythmStrip::variationSelected, this, [this](int idx, bool) {
+    connect(rhythmStrip_, &RhythmStrip::variationSelected, this, [this](int idx, bool) {
         korgStylePlayer_->requestElement(static_cast<core::KorgStyleElementId>(std::clamp(idx, 0, 3)));
     });
 
+    // P2.3: clique de secao (modo Korg) -> agenda no player (troca na virada).
+    connect(rhythmStrip_, &RhythmStrip::elementSelected, this, [this](int id) {
+        const int activeNow =
+            korgStylePlayer_ ? static_cast<int>(korgStylePlayer_->activeElement()) : -1;
+        if (korgStylePlayer_) {
+            korgStylePlayer_->setActiveElement(static_cast<core::KorgStyleElementId>(id));
+        }
+        // VAR ja ativo (sem mudanca) nao fica piscando ate a virada.
+        if (rhythmStrip_ && !(id <= 3 && id == activeNow)) {
+            rhythmStrip_->setPendingElement(id);
+            korgPendingElement_ = id;
+            korgPendingTicks_ = 0;
+        } else {
+            korgPendingElement_ = -1;
+            korgPendingTicks_ = 0;
+        }
+        if (simulateNoKorg_) {
+            const QString line =
+                QStringLiteral("SIM SECT pedido=%1 -> aguarda virada").arg(korgElementName(id));
+            simulationLog_.append(line);
+            if (simulationLog_.size() > 4000) simulationLog_.removeFirst();
+            qWarning().noquote() << line;
+        }
+    });
+    // Sincroniza ACESO/PISCA com o que o player aplicou (50-100 ms).
+    sectionSyncTimer_ = new QTimer(this);
+    sectionSyncTimer_->setInterval(80);
+    connect(sectionSyncTimer_, &QTimer::timeout, this, &MainWindow::syncKorgSectionState);
+    sectionSyncTimer_->start();
+
     rootLayout->addWidget(centerArea, 1);
-    rootLayout->addWidget(bottomStrip, 0);
+    rootLayout->addWidget(rhythmStrip_, 0);
 
     scene_ = new QGraphicsScene(this);
     scene_->setStickyFocus(true);
@@ -202,23 +280,29 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         core_.setTestToneEnabled(checked);
     });
 
-    connect(bottomStrip, &RhythmStrip::variationSelected, this, [this](int idx, bool autoFill) {
+    connect(rhythmStrip_, &RhythmStrip::variationSelected, this, [this](int idx, bool autoFill) {
         core_.setVariation(idx);
         if (autoFill) {
             core_.triggerFill();
         }
     });
-    connect(bottomStrip, &RhythmStrip::fillTriggered, this, [this](int) {
+    connect(rhythmStrip_, &RhythmStrip::fillTriggered, this, [this](int) {
         core_.triggerFill();
     });
-    connect(bottomStrip, &RhythmStrip::playToggled, this, [this](bool playing) {
+    connect(rhythmStrip_, &RhythmStrip::playToggled, this, [this](bool playing) {
         if (playing) {
             core_.play();
         } else {
             core_.stop();
         }
     });
-    connect(bottomStrip, &RhythmStrip::sectionLabelRequested, lcdPanel_, &LcdPanel::setStyleStateText);
+    connect(rhythmStrip_, &RhythmStrip::sectionLabelRequested, lcdPanel_, &LcdPanel::setStyleStateText);
+    connect(rhythmStrip_, &RhythmStrip::accompToggled, this, [this](bool enabled) {
+        if (korgStylePlayer_) {
+            korgStylePlayer_->setAccompEnabled(enabled);
+        }
+        qWarning() << "[ACCOMP]" << (enabled ? "ON" : "OFF (so Drums)");
+    });
 
     // --- MIDI Input (RtMidi) <-> ArrangerCore <-> LcdPanel ---
     midiInput_ = new midi::MidiInputManager(this);
@@ -228,6 +312,13 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         QDir().mkpath(appDir);
         korgRouter_->setPersistencePath((appDir + "/korg_sysex.json").toStdString());
         korgRouter_->loadMappings();
+    }
+    // Estado inicial do Modo Simulacao: em LiveShow fica TRAVADO (disabled) e OFF.
+    if (lcdPanel_ && lcdPanel_->menuView() && midiOutput_) {
+        const bool liveShow = (midiOutput_->operationMode() == midi::OperationMode::LiveShow);
+        lcdPanel_->menuView()->setSimulationLocked(liveShow);
+        lcdPanel_->menuView()->setSimulationEnabled(false);
+        lcdPanel_->setSimulationBadge(false);
     }
     if (auto* audioView = lcdPanel_->audioView()) {
         audioView->setMidiPorts(midiInput_->availablePorts());
@@ -491,7 +582,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
             *activeBrowserChannel = partIdx;
             *activeBrowserIsVoice = true;
             if (auto* stb = lcdPanel_->styleBrowser()) {
-        auto refreshStyleBrowser = [stb](int catIdx, int bankIdx = -1) {
+        auto refreshStyleBrowser = [this, stb](int catIdx, int bankIdx = -1) {
             const int userIdx = std::clamp(catIdx, 0, 9);
             const int slotIdx = std::clamp(bankIdx >= 0 ? bankIdx : stb->currentBankIndex(), 0, 15);
             stb->setBankNames(core::SetStyleImporter::loadCategoryNames(userIdx));
@@ -512,6 +603,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 }
             }
             stb->setItems(names);
+            if (names.isEmpty() && lcdPanel_) lcdPanel_->setBpmValue(0);
 
             // Vazios: desabilita slots (lateral 1..16) e abas (U1..U10) + visual.
             auto dirHasSty = [](const QDir& d) -> bool {
@@ -584,6 +676,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 if (bank.loadFromFile(fp)) {
                     const auto doc = bank.parseStyleByIndex(internalIdx);
                     korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
+                if (rhythmStrip_) { configureKorgStripForDocument(doc); rhythmStrip_->setStyleLoaded(true); }
+                    if (lcdPanel_) {
+                        lcdPanel_->setBpmValue(doc.tempoBpm);
+                    }
                 }
 
                 lcdPanel_->setStyleStateText(
@@ -698,7 +794,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         *activeBrowserChannel = layer;
         *activeBrowserIsVoice = true;
         if (auto* stb = lcdPanel_->styleBrowser()) {
-        auto refreshStyleBrowser = [stb](int catIdx, int bankIdx = -1) {
+        auto refreshStyleBrowser = [this, stb](int catIdx, int bankIdx = -1) {
             const int userIdx = std::clamp(catIdx, 0, 9);
             const int slotIdx = std::clamp(bankIdx >= 0 ? bankIdx : stb->currentBankIndex(), 0, 15);
             stb->setBankNames(core::SetStyleImporter::loadCategoryNames(userIdx));
@@ -719,6 +815,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 }
             }
             stb->setItems(names);
+            if (names.isEmpty() && lcdPanel_) lcdPanel_->setBpmValue(0);
 
             // Vazios: desabilita slots (lateral 1..16) e abas (U1..U10) + visual.
             auto dirHasSty = [](const QDir& d) -> bool {
@@ -791,6 +888,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 if (bank.loadFromFile(fp)) {
                     const auto doc = bank.parseStyleByIndex(internalIdx);
                     korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
+                if (rhythmStrip_) { configureKorgStripForDocument(doc); rhythmStrip_->setStyleLoaded(true); }
+                    if (lcdPanel_) {
+                        lcdPanel_->setBpmValue(doc.tempoBpm);
+                    }
                 }
 
                 lcdPanel_->setStyleStateText(
@@ -904,7 +1005,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         *activeBrowserChannel = ch;
         *activeBrowserIsVoice = false;
         if (auto* stb = lcdPanel_->styleBrowser()) {
-        auto refreshStyleBrowser = [stb](int catIdx, int bankIdx = -1) {
+        auto refreshStyleBrowser = [this, stb](int catIdx, int bankIdx = -1) {
             const int userIdx = std::clamp(catIdx, 0, 9);
             const int slotIdx = std::clamp(bankIdx >= 0 ? bankIdx : stb->currentBankIndex(), 0, 15);
             stb->setBankNames(core::SetStyleImporter::loadCategoryNames(userIdx));
@@ -925,6 +1026,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 }
             }
             stb->setItems(names);
+            if (names.isEmpty() && lcdPanel_) lcdPanel_->setBpmValue(0);
 
             // Vazios: desabilita slots (lateral 1..16) e abas (U1..U10) + visual.
             auto dirHasSty = [](const QDir& d) -> bool {
@@ -997,6 +1099,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 if (bank.loadFromFile(fp)) {
                     const auto doc = bank.parseStyleByIndex(internalIdx);
                     korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
+                if (rhythmStrip_) { configureKorgStripForDocument(doc); rhythmStrip_->setStyleLoaded(true); }
+                    if (lcdPanel_) {
+                        lcdPanel_->setBpmValue(doc.tempoBpm);
+                    }
                 }
 
                 lcdPanel_->setStyleStateText(
@@ -1401,7 +1507,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                         return;
                     }
                     if (auto* stb = lcdPanel_->styleBrowser()) {
-        auto refreshStyleBrowser = [stb](int catIdx, int bankIdx = -1) {
+        auto refreshStyleBrowser = [this, stb](int catIdx, int bankIdx = -1) {
             const int userIdx = std::clamp(catIdx, 0, 9);
             const int slotIdx = std::clamp(bankIdx >= 0 ? bankIdx : stb->currentBankIndex(), 0, 15);
             stb->setBankNames(core::SetStyleImporter::loadCategoryNames(userIdx));
@@ -1422,6 +1528,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 }
             }
             stb->setItems(names);
+            if (names.isEmpty() && lcdPanel_) lcdPanel_->setBpmValue(0);
 
             // Vazios: desabilita slots (lateral 1..16) e abas (U1..U10) + visual.
             auto dirHasSty = [](const QDir& d) -> bool {
@@ -1494,6 +1601,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 if (bank.loadFromFile(fp)) {
                     const auto doc = bank.parseStyleByIndex(internalIdx);
                     korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
+                if (rhythmStrip_) { configureKorgStripForDocument(doc); rhythmStrip_->setStyleLoaded(true); }
+                    if (lcdPanel_) {
+                        lcdPanel_->setBpmValue(doc.tempoBpm);
+                    }
                 }
 
                 lcdPanel_->setStyleStateText(
@@ -1610,7 +1721,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 menuView->setImportStatus(QString("Catálogo Korg instalado em U%1").arg(targetUser + 1), "#69f0ae");
                 refreshPackList();
                 if (auto* stb = lcdPanel_->styleBrowser()) {
-        auto refreshStyleBrowser = [stb](int catIdx, int bankIdx = -1) {
+        auto refreshStyleBrowser = [this, stb](int catIdx, int bankIdx = -1) {
             const int userIdx = std::clamp(catIdx, 0, 9);
             const int slotIdx = std::clamp(bankIdx >= 0 ? bankIdx : stb->currentBankIndex(), 0, 15);
             stb->setBankNames(core::SetStyleImporter::loadCategoryNames(userIdx));
@@ -1631,6 +1742,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 }
             }
             stb->setItems(names);
+            if (names.isEmpty() && lcdPanel_) lcdPanel_->setBpmValue(0);
 
             // Vazios: desabilita slots (lateral 1..16) e abas (U1..U10) + visual.
             auto dirHasSty = [](const QDir& d) -> bool {
@@ -1703,6 +1815,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 if (bank.loadFromFile(fp)) {
                     const auto doc = bank.parseStyleByIndex(internalIdx);
                     korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
+                if (rhythmStrip_) { configureKorgStripForDocument(doc); rhythmStrip_->setStyleLoaded(true); }
+                    if (lcdPanel_) {
+                        lcdPanel_->setBpmValue(doc.tempoBpm);
+                    }
                 }
 
                 lcdPanel_->setStyleStateText(
@@ -1834,7 +1950,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                     menuView->setLoadingState(false);
                     refreshPackList();
                     if (auto* stb = lcdPanel_->styleBrowser()) {
-        auto refreshStyleBrowser = [stb](int catIdx, int bankIdx = -1) {
+        auto refreshStyleBrowser = [this, stb](int catIdx, int bankIdx = -1) {
             const int userIdx = std::clamp(catIdx, 0, 9);
             const int slotIdx = std::clamp(bankIdx >= 0 ? bankIdx : stb->currentBankIndex(), 0, 15);
             stb->setBankNames(core::SetStyleImporter::loadCategoryNames(userIdx));
@@ -1855,6 +1971,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 }
             }
             stb->setItems(names);
+            if (names.isEmpty() && lcdPanel_) lcdPanel_->setBpmValue(0);
 
             // Vazios: desabilita slots (lateral 1..16) e abas (U1..U10) + visual.
             auto dirHasSty = [](const QDir& d) -> bool {
@@ -1927,6 +2044,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 if (bank.loadFromFile(fp)) {
                     const auto doc = bank.parseStyleByIndex(internalIdx);
                     korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
+                if (rhythmStrip_) { configureKorgStripForDocument(doc); rhythmStrip_->setStyleLoaded(true); }
+                    if (lcdPanel_) {
+                        lcdPanel_->setBpmValue(doc.tempoBpm);
+                    }
                 }
 
                 lcdPanel_->setStyleStateText(
@@ -2040,7 +2161,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
     }
 
     if (auto* stb = lcdPanel_->styleBrowser()) {
-        auto refreshStyleBrowser = [stb](int catIdx, int bankIdx = -1) {
+        auto refreshStyleBrowser = [this, stb](int catIdx, int bankIdx = -1) {
             const int userIdx = std::clamp(catIdx, 0, 9);
             const int slotIdx = std::clamp(bankIdx >= 0 ? bankIdx : stb->currentBankIndex(), 0, 15);
             stb->setBankNames(core::SetStyleImporter::loadCategoryNames(userIdx));
@@ -2061,6 +2182,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 }
             }
             stb->setItems(names);
+            if (names.isEmpty() && lcdPanel_) lcdPanel_->setBpmValue(0);
 
             // Vazios: desabilita slots (lateral 1..16) e abas (U1..U10) + visual.
             auto dirHasSty = [](const QDir& d) -> bool {
@@ -2133,6 +2255,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 if (bank.loadFromFile(fp)) {
                     const auto doc = bank.parseStyleByIndex(internalIdx);
                     korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
+                if (rhythmStrip_) { configureKorgStripForDocument(doc); rhythmStrip_->setStyleLoaded(true); }
+                    if (lcdPanel_) {
+                        lcdPanel_->setBpmValue(doc.tempoBpm);
+                    }
                 }
 
                 lcdPanel_->setStyleStateText(
@@ -2356,6 +2482,78 @@ void MainWindow::updateTelemetry() {
         state.minFrameCount.load(std::memory_order_relaxed),
         state.maxFrameCount.load(std::memory_order_relaxed),
         state.xrunCount.load(std::memory_order_relaxed));
+}
+
+void MainWindow::setSimulateNoKorg(bool enabled) {
+    const bool liveShow =
+        (midiOutput_ && midiOutput_->operationMode() == midi::OperationMode::LiveShow);
+    simulateNoKorg_ = enabled && !liveShow;
+    if (lcdPanel_) {
+        lcdPanel_->setSimulationBadge(simulateNoKorg_);
+        if (lcdPanel_->menuView()) {
+            lcdPanel_->menuView()->setSimulationEnabled(simulateNoKorg_);
+        }
+    }
+    qWarning() << "[SIM] modo simulacao" << (simulateNoKorg_ ? "ON" : "OFF");
+}
+
+void MainWindow::syncKorgSectionState() {
+    if (!korgStylePlayer_ || !rhythmStrip_) {
+        return;
+    }
+    const int active = static_cast<int>(korgStylePlayer_->activeElement());
+    if (active != lastAppliedKorgElement_) {
+        lastAppliedKorgElement_ = active;
+        rhythmStrip_->setActiveElement(active);
+        rhythmStrip_->setPendingElement(-1); // virada aplicada: para o pisca
+        korgPendingElement_ = -1;
+        korgPendingTicks_ = 0;
+        return;
+    }
+    // One-shot curto (troca ida/volta) que o poll nao observou, ou virada que
+    // nao veio: cancela o pisca por timeout (~3 s) para nao ficar preso.
+    if (korgPendingElement_ >= 0) {
+        if (++korgPendingTicks_ > 40) {
+            rhythmStrip_->setPendingElement(-1);
+            korgPendingElement_ = -1;
+            korgPendingTicks_ = 0;
+        }
+    }
+}
+
+void MainWindow::configureKorgStripForDocument(const core::KorgStyleDocument& doc) {
+    if (!rhythmStrip_) {
+        return;
+    }
+    QVector<bool> avail(15, false);
+    const int count = static_cast<int>(doc.elements.size());
+    const int n = count < 15 ? count : 15;
+    for (int i = 0; i < n; ++i) {
+        bool any = false;
+        for (const auto& cv : doc.elements[i].cvs) {
+            if (cv.available) {
+                any = true;
+                break;
+            }
+        }
+        avail[i] = any;
+    }
+    rhythmStrip_->setKorgElementMode(true);
+    rhythmStrip_->setElementAvailability(avail);
+    rhythmStrip_->setPendingElement(-1);
+    const int active = korgStylePlayer_ ? static_cast<int>(korgStylePlayer_->activeElement()) : 0;
+    lastAppliedKorgElement_ = active;
+    rhythmStrip_->setActiveElement(active);
+}
+
+QString MainWindow::korgElementName(int elementId) {
+    static const char* kNames[15] = {"MAIN A", "MAIN B", "MAIN C", "MAIN D", "INTRO 1",
+                                     "INTRO 2", "FILL 1", "FILL 2", "END 1", "END 2",
+                                     "BREAK", "INTRO 3", "END 3", "FILL 3", "FILL 4"};
+    if (elementId < 0 || elementId >= 15) {
+        return QStringLiteral("?");
+    }
+    return QString::fromLatin1(kNames[elementId]);
 }
 
 } // namespace prosound::ui

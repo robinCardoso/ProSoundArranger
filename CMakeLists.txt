@@ -517,3 +517,19 @@ add_executable(KorgMidiStylePlayerTests
 target_include_directories(KorgMidiStylePlayerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(KorgMidiStylePlayerTests PRIVATE Qt6::Core)
 add_test(NAME KorgMidiStylePlayerTests COMMAND KorgMidiStylePlayerTests)
+
+add_executable(KorgStartGateTests
+    tests/KorgStartGateTests.cpp
+    src/core/StyleStartGate.hpp
+)
+target_include_directories(KorgStartGateTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+add_test(NAME KorgStartGateTests COMMAND KorgStartGateTests)
+
+add_executable(RhythmStripElementTests
+    tests/RhythmStripElementTests.cpp
+    src/ui/widgets/RhythmStrip.hpp
+    src/ui/widgets/RhythmStrip.cpp
+)
+target_include_directories(RhythmStripElementTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(RhythmStripElementTests PRIVATE Qt6::Widgets Qt6::Test)
+add_test(NAME RhythmStripElementTests COMMAND RhythmStripElementTests)

@@ -41,8 +41,8 @@ LcdPanel::LcdPanel(bool audioBackendAvailable, bool audioInitialized, QWidget* p
     chordLabel_->setObjectName("lcdChordLabel");
 
     bpmSpin_ = new QSpinBox(lcdTopBar);
-    bpmSpin_->setRange(30, 300);
-    bpmSpin_->setValue(120);
+    bpmSpin_->setRange(0, 300);
+    bpmSpin_->setValue(0);
     bpmSpin_->setSuffix(" BPM");
     bpmSpin_->setObjectName("lcdBpmSpin");
 
@@ -78,7 +78,18 @@ LcdPanel::LcdPanel(bool audioBackendAvailable, bool audioInitialized, QWidget* p
     setOperationModeBadge(midi::OperationMode::LiveShow);
     setDeviceVerificationBadge(midi::DeviceVerificationState::Disconnected);
 
+    simBadge_ = new QLabel("SIMULADO", this);
+    simBadge_->setObjectName("lcdSimBadge");
+    simBadge_->setFixedHeight(22);
+    simBadge_->setAlignment(Qt::AlignCenter);
+    simBadge_->setToolTip(QStringLiteral("Modo Simulacao: o motor roda e loga, sem audio e sem enviar ao Korg"));
+    simBadge_->setStyleSheet(
+        "QLabel { background-color: #b45309; color: #ffffff; border: 1px solid #f59e0b; "
+        "border-radius: 4px; font-size: 10px; font-weight: bold; padding: 0 8px; }");
+    simBadge_->setVisible(false);
+
     lcdHeader->addWidget(opModeBadge_);
+    lcdHeader->addWidget(simBadge_);
     lcdHeader->addWidget(korgBadge_);
     lcdLayout->addWidget(lcdTopBar);
 
@@ -244,6 +255,12 @@ void LcdPanel::setOperationModeBadge(midi::OperationMode mode) {
         opModeBadge_->setStyleSheet(QStringLiteral(
             "QPushButton { background: #163826; color: #81c784; border: 1px solid #4caf50; "
             "border-radius: 10px; padding: 2px 10px; font-weight: bold; font-size: 11px; }"));
+    }
+}
+
+void LcdPanel::setSimulationBadge(bool active) {
+    if (simBadge_) {
+        simBadge_->setVisible(active);
     }
 }
 

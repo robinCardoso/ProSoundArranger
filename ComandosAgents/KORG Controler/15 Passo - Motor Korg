@@ -142,3 +142,24 @@ Não implementa nada fora disso sem aprovar mock / plano antes.
 1. **BPM no cabeçalho:** ao selecionar um `.STY`, atualizar o `bpmSpin_` no cabeçalho do `LcdPanel` com o BPM real do ritmo (quando lido).
 2. **4 barras de compasso piscando (`Beat 1..4`):** adicionar no `KbdSetView` (acima de `Bar: X | Beat: Y | Var: Z`) 4 indicadores visuais que piscam em sequência conforme o compasso ao iniciar o ritmo, igual ao visor do KORG.
 3. **Nome do ritmo e Bank real no `KbdSetView`:** exibir o nome do ritmo em execução (ex.: `Acustico 1 [Draft]`) e o bank/categoria real (ex.: `Bank: U1 - Slot 1` / `Bank: U1 - Sertanejo | Meter: 4/4`), substituindo o texto fixo `Bank: Fty-Pop`.
+
+
+---
+
+## Plano Detalhado — Descompressão `OC31`, Eventos Reais `.STY` e Sincronização de BPM
+
+### 1. Descompressão `OC31` + Extração de Tempo/Eventos (`src/core/KorgStyleModel.hpp/.cpp`)
+- **O que alterar:**
+  - `KorgStyleBank::loadFromFile()`: além dos 24 bytes da tabela `KORF`, ler o `dataOffset` e tamanho de cada entrada `type=2` no TOC.
+  - Adicionar `decompressOc31(const QByteArray& compressed)` (apenas descompressão do stream `OC31` do chunk KORF).
+  - Em `parseStyleByIndex(internalIndex)`: descomprimir o bloco do estilo selecionado, extrair `tempoBpm` do evento `FF 51 03` (sem inventar `120 BPM` se ausente), compasso (`numerator/denominator`) e notas MIDI reais por trilha (`Bass=8`, `Drum=9`, `Perc=10`, `Acc1..5=11..15`, marcando `isDrumOrPerc = true` para `9` e `10`).
+
+### 2. Sincronizar BPM no Cabeçalho (`src/ui/MainWindow.cpp`)
+- **O que alterar:**
+  - Em `stb->itemSelected` (e logo após importar), se `doc.tempoBpm > 0`, chamar `lcdPanel_->setBpmValue(doc.tempoBpm)`.
+  - Se `doc.tempoBpm == 0`, manter o BPM atual do `LcdPanel` sem inventar valor falso.
+
+### 3. Testes (`tests/KorgStyleModelTests.cpp`)
+- **O que alterar:**
+  - Testar `parseStyleByIndex(0)` em `FAVORITE01.STY` (`Ballada 1`) verificando `tracks` não vazias, `isDrumOrPerc` correto e `tempoBpm` extraído (se presente no `OC31`).
+  - Rodar `ctest --test-dir build/release --output-on-failure` (19/19 passando).

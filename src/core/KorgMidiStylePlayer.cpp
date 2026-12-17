@@ -46,7 +46,20 @@ void KorgMidiStylePlayer::setChordRootSemitones(int root0To11) noexcept {
 }
 
 void KorgMidiStylePlayer::requestElement(KorgStyleElementId elem) noexcept {
-    pendingElement_.store(static_cast<int>(elem), std::memory_order_relaxed);
+    setActiveElement(elem);
+}
+
+void KorgMidiStylePlayer::setActiveElement(KorgStyleElementId elem) noexcept {
+    const int idx = static_cast<int>(elem);
+    if (idx >= static_cast<int>(KorgStyleElementId::Var1) &&
+        idx <= static_cast<int>(KorgStyleElementId::Var4)) {
+        variationElement_.store(idx, std::memory_order_relaxed);
+    }
+    pendingElement_.store(idx, std::memory_order_relaxed);
+}
+
+void KorgMidiStylePlayer::setActiveCv(int cv) noexcept {
+    pendingCv_.store(cv, std::memory_order_relaxed);
 }
 
 KorgStyleElementId KorgMidiStylePlayer::activeElement() const noexcept {
@@ -64,17 +77,18 @@ void KorgMidiStylePlayer::start() {
     if (playing_.exchange(true)) {
         return;
     }
+    if (worker_.joinable()) {
+        worker_.join(); // restos de um loop que parou sozinho (ENDING)
+    }
     worker_ = std::thread(&KorgMidiStylePlayer::runLoop, this);
 }
 
 void KorgMidiStylePlayer::stop() {
-    if (!playing_.exchange(false)) {
-        return;
-    }
+    const bool wasPlaying = playing_.exchange(false);
     if (worker_.joinable()) {
-        worker_.join();
+        worker_.join(); // sempre junta: o loop pode ter parado sozinho (ENDING)
     }
-    if (panicCb_) {
+    if (wasPlaying && panicCb_) {
         panicCb_();
     }
 }
@@ -95,21 +109,105 @@ void KorgMidiStylePlayer::runLoop() {
         std::uint8_t d1;
         std::uint8_t d2;
     };
-    std::vector<Ev> evs;
-    for (const auto& track : localDoc.tracks) {
-        for (const auto& e : track.events) {
-            evs.push_back(Ev{static_cast<int>(e.tick), track.midiChannel, e.status, e.data1, e.data2});
+    auto buildEvs = [](const QList<KorgStyleTrackData>& tracks) {
+        std::vector<Ev> v;
+        for (const auto& track : tracks) {
+            for (const auto& e : track.events) {
+                v.push_back(Ev{static_cast<int>(e.tick), track.midiChannel, e.status, e.data1, e.data2});
+            }
         }
+        std::stable_sort(v.begin(), v.end(), [](const Ev& a, const Ev& b) { return a.tick < b.tick; });
+        return v;
+    };
+    // Bank/PC por trilha ANTES das notas (Korg: CC0=MSB, CC32=LSB, PC).
+    auto sendBankPc = [&](const QList<KorgStyleTrackData>& tracks) {
+        if (!sender_) return;
+        for (const auto& track : tracks) {
+            const int ch = track.midiChannel;
+            if (ch < 0 || ch > 15) continue;
+            sender_(ch, static_cast<std::uint8_t>(0xB0 | ch), 0,
+                    static_cast<std::uint8_t>(track.msb & 0x7F), localTrust);
+            sender_(ch, static_cast<std::uint8_t>(0xB0 | ch), 32,
+                    static_cast<std::uint8_t>(track.lsb & 0x7F), localTrust);
+            sender_(ch, static_cast<std::uint8_t>(0xC0 | ch),
+                    static_cast<std::uint8_t>(track.program & 0x7F), 0, localTrust);
+        }
+    };
+
+    const bool useElements = !localDoc.elements.isEmpty();
+    int baseVar = std::clamp(variationElement_.load(std::memory_order_relaxed), 0, 3);
+    int curElem = useElements
+        ? std::clamp(activeElement_.load(std::memory_order_relaxed), 0,
+                     static_cast<int>(localDoc.elements.size()) - 1)
+        : -1;
+    int curCv = 0;
+    if (curElem >= static_cast<int>(KorgStyleElementId::Var1) &&
+        curElem <= static_cast<int>(KorgStyleElementId::Var4)) {
+        baseVar = curElem;
     }
-    std::stable_sort(evs.begin(), evs.end(),
-                     [](const Ev& a, const Ev& b) { return a.tick < b.tick; });
 
-    const int lengthTicks = std::max(1, localDoc.lengthTicks);
-    const int num = std::max(1, localDoc.numerator);
-    const int ticksPerBar = kKorgPpqn * num;
+    auto sectionTracks = [&](int elem, int cv) -> QList<KorgStyleTrackData> {
+        if (!useElements) return localDoc.tracks;
+        if (elem < 0 || elem >= localDoc.elements.size()) return {};
+        const KorgStyleElement& el = localDoc.elements[elem];
+        if (el.cvs.isEmpty()) return {};
+        int c = std::clamp(cv, 0, static_cast<int>(el.cvs.size()) - 1);
+        if (!el.cvs[c].available) {
+            c = -1;
+            for (int i = 0; i < el.cvs.size(); ++i) {
+                if (el.cvs[i].available) { c = i; break; }
+            }
+        }
+        if (c < 0) return {};
+        return el.cvs[c].tracks;
+    };
+    auto sectionLength = [&](int elem, int cv) -> int {
+        if (useElements && elem >= 0 && elem < localDoc.elements.size()) {
+            const KorgStyleElement& el = localDoc.elements[elem];
+            if (!el.cvs.isEmpty()) {
+                return std::max(1, el.cvs[std::clamp(cv, 0, static_cast<int>(el.cvs.size()) - 1)].lengthTicks);
+            }
+        }
+        return std::max(1, localDoc.lengthTicks);
+    };
+    auto sectionNumerator = [&](int elem) -> int {
+        if (useElements && elem >= 0 && elem < localDoc.elements.size()) {
+            return std::max(1, localDoc.elements[elem].numerator);
+        }
+        return std::max(1, localDoc.numerator);
+    };
+    // Ordinais: Intro1=4,Intro2=5,Fill1=6,Fill2=7,Ending1=8,Ending2=9,Break=10,
+    // Intro3=11,Ending3=12,Fill3=13,Fill4=14.
+    auto isEndingElem = [](int e) { return e == 8 || e == 9 || e == 12; };
+    auto isOneShot = [](int e) {
+        return e == 4 || e == 5 || e == 11 /*Intro*/ ||
+               e == 6 || e == 7 || e == 13 || e == 14 /*Fill*/ ||
+               e == 10 /*Break*/;
+    };
 
+    QList<KorgStyleTrackData> section;
+    std::vector<Ev> evs;
+    int lengthTicks = 1;
+    int ticksPerBar = kKorgPpqn;
     int idx = 0;
     int loopTick = 0;
+    // (Re)monta uma secao/CV: trilhas, eventos, Bank/PC e compasso. Usado no
+    // start, na troca agendada e no retorno dos one-shots (evita drift).
+    auto applySection = [&](int elem, int cv) {
+        curElem = elem;
+        curCv = cv;
+        section = sectionTracks(curElem, curCv);
+        evs = buildEvs(section);
+        sendBankPc(section);
+        lengthTicks = sectionLength(curElem, curCv);
+        ticksPerBar = kKorgPpqn * sectionNumerator(curElem);
+        totalBars_.store(std::max(1, lengthTicks / std::max(1, ticksPerBar)),
+                         std::memory_order_relaxed);
+        idx = 0;
+        loopTick = 0;
+        activeElement_.store(curElem, std::memory_order_relaxed);
+    };
+    applySection(curElem, curCv);
     double accUs = 0.0;
     auto last = std::chrono::steady_clock::now();
 
@@ -127,28 +225,50 @@ void KorgMidiStylePlayer::runLoop() {
         while (accUs >= usPerTick) {
             accUs -= usPerTick;
             advanced = true;
-            const int root = chordRootSemitones_.load(std::memory_order_relaxed);
+
+            // Troca agendada: aplicada SO na virada do compasso (nunca no meio).
+            if (ticksPerBar > 0 && (loopTick % ticksPerBar) == 0) {
+                const int pend = pendingElement_.exchange(-1, std::memory_order_relaxed);
+                if (pend >= 0 && useElements) {
+                    const int elem =
+                        std::clamp(pend, 0, static_cast<int>(localDoc.elements.size()) - 1);
+                    const int pcv = pendingCv_.exchange(-1, std::memory_order_relaxed);
+                    if (elem >= static_cast<int>(KorgStyleElementId::Var1) &&
+                        elem <= static_cast<int>(KorgStyleElementId::Var4)) {
+                        baseVar = elem; // nova variacao base p/ retorno dos one-shots
+                    }
+                    applySection(elem, pcv < 0 ? 0 : pcv); // Bank/PC do novo CV antes das notas
+                }
+            }
+
             while (idx < static_cast<int>(evs.size()) && evs[static_cast<std::size_t>(idx)].tick <= loopTick) {
                 const Ev& ev = evs[static_cast<std::size_t>(idx)];
-                if (sender_) {
-                    std::uint8_t d1 = ev.d1;
-                    if (ev.status == 0x90 || ev.status == 0x80) {
-                        const bool drum = (ev.ch == 9 || ev.ch == 10);
-                        d1 = static_cast<std::uint8_t>(transposeNoteForTrack(ev.d1, drum, root));
-                    }
-                    sender_(ev.ch, ev.status, d1, ev.d2, localTrust);
+                const bool accompOff = !accompEnabled_.load(std::memory_order_relaxed);
+                if (sender_ && !(accompOff && ev.ch != 9)) {
+                    // Opcao A: o teclado KORG faz o acompanhamento/transposicao.
+                    // ACCOMP OFF: so Drums (canal 9) passam (em qualquer secao).
+                    sender_(ev.ch, ev.status, ev.d1, ev.d2, localTrust);
                 }
                 ++idx;
             }
             ++loopTick;
             if (loopTick >= lengthTicks) {
-                loopTick = 0;
-                idx = 0;
-                const int pend = pendingElement_.exchange(-1, std::memory_order_relaxed);
-                if (pend >= 0) {
-                    activeElement_.store(pend, std::memory_order_relaxed);
+                if (useElements && isEndingElem(curElem)) {
+                    // ENDING toca ate o fim e para (panic).
+                    playing_.store(false, std::memory_order_relaxed);
+                    if (panicCb_) panicCb_();
+                    break;
+                }
+                if (useElements && isOneShot(curElem)) {
+                    // FILL/INTRO/BREAK: ao terminar, volta para o VAR ativo atual.
+                    baseVar = std::clamp(variationElement_.load(std::memory_order_relaxed), 0, 3);
+                    applySection(baseVar, 0);
+                } else {
+                    loopTick = 0;
+                    idx = 0;
                 }
             }
+            if (!playing_.load(std::memory_order_relaxed)) break;
         }
 
         if (advanced) {

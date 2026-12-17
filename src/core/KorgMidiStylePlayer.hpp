@@ -29,7 +29,19 @@ public:
 
     void setChordRootSemitones(int root0To11) noexcept;
     void requestElement(KorgStyleElementId elem) noexcept;
+    /// Troca de secao AO VIVO: VAR1..4 viram a variacao base; FILL/INTRO/BREAK/
+    /// ENDING sao one-shot (aplicados na virada do compasso).
+    void setActiveElement(KorgStyleElementId elem) noexcept;
+    void setActiveCv(int cv) noexcept;
     KorgStyleElementId activeElement() const noexcept;
+
+    /// ACCOMP ON/OFF. OFF = so Drums (canal 9); silencia Bass/Perc/Acc.
+    void setAccompEnabled(bool enabled) noexcept {
+        accompEnabled_.store(enabled, std::memory_order_relaxed);
+    }
+    bool accompEnabled() const noexcept {
+        return accompEnabled_.load(std::memory_order_relaxed);
+    }
 
     void start();
     void stop();
@@ -58,10 +70,13 @@ private:
     std::atomic<int> chordRootSemitones_{0};
     std::atomic<int> activeElement_{static_cast<int>(KorgStyleElementId::Var1)};
     std::atomic<int> pendingElement_{-1};
+    std::atomic<int> pendingCv_{-1};
+    std::atomic<int> variationElement_{static_cast<int>(KorgStyleElementId::Var1)};
     std::atomic<int> currentBar_{1};
     std::atomic<int> totalBars_{1};
     std::atomic<int> currentBeat_{1};
     std::atomic<int> beatsPerBar_{4};
+    std::atomic<bool> accompEnabled_{true};
 
     std::thread worker_;
 };

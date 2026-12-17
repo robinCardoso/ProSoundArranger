@@ -3,6 +3,7 @@
 #include <QByteArray>
 #include <QList>
 #include <QString>
+#include <QVector>
 #include <cstdint>
 
 namespace prosound::core {
@@ -46,17 +47,51 @@ struct KorgStyleMidiEvent {
 struct KorgStyleTrackData {
     int midiChannel{8}; ///< 8..15 (Bass=8, Drum=9, Perc=10, Acc1..5=11..15)
     bool isDrumOrPerc{false};
+    QString name; ///< "Drum"/"Perc"/"Bass"/"Acc1".."Acc5" (do mapeamento do arquivo)
+    int msb{0};   ///< Bank Select MSB (CC0) do Track Config
+    int lsb{0};   ///< Bank Select LSB (CC32) do Track Config
+    int program{0}; ///< Program Change do Track Config
     QList<KorgStyleMidiEvent> events;
+};
+
+/// Mapeamento do arquivo: qual trilha crua e qual acompanhamento Korg.
+struct KorgCvTrackMapping {
+    int trackType{0};
+    int trackId{0}; ///< 0=Drum 1=Perc 2=Bass 3..7=Acc1..5
+};
+
+/// Uma Chord Variation: mapeamento + 8 trilhas materializadas (com MSB/LSB/PC).
+struct KorgChordVariation {
+    bool available{false};
+    int trackBaseIndex{0};
+    QList<KorgCvTrackMapping> mapping;
+    QList<KorgStyleTrackData> tracks;
+    int lengthTicks{0};
+};
+
+/// Um dos 15 Style Elements (VAR1..4, INTRO1..3, FILL1..4, BREAK, ENDING1..3).
+struct KorgStyleElement {
+    KorgStyleElementId id{KorgStyleElementId::Var1};
+    bool hasData{false};
+    int cvWithDataMask{0};
+    int numerator{4};
+    int denominator{4};
+    QList<int> cfgMsb;  ///< Track Config por trackId (0..7)
+    QList<int> cfgLsb;
+    QList<int> cfgProg;
+    QVector<KorgChordVariation> cvs; ///< ate 6 (VAR) / 2 (demais)
+    int lengthTicks{0};
 };
 
 struct KorgStyleDocument {
     QString name;
     int internalIndex{0};
-    int tempoBpm{0}; ///< 0 = não lido
+    int tempoBpm{0}; ///< 0 = nÃ£o lido
     int numerator{4};
     int denominator{4};
-    int lengthTicks{kKorgPpqn * 4}; ///< 1 compasso 4/4 padrão
-    QList<KorgStyleTrackData> tracks;
+    int lengthTicks{kKorgPpqn * 4}; ///< 1 compasso 4/4 padrÃ£o
+    QList<KorgStyleTrackData> tracks; ///< Compat: VAR1/CV0 (8 trilhas nomeadas)
+    QVector<KorgStyleElement> elements; ///< 15 elementos (P2.0/P2.1)
 };
 
 class KorgStyleBank {

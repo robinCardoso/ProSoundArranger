@@ -1,7 +1,6 @@
 #include "KorgStyleModel.hpp"
 
 #include <QFile>
-#include <QHash>
 #include <QStringList>
 
 #include <algorithm>
@@ -25,7 +24,129 @@ inline std::uint32_t readLe32(const std::uint8_t *p) {
            (static_cast<std::uint32_t>(p[2]) << 16) | (static_cast<std::uint32_t>(p[3]) << 24);
 }
 
-// Descomprime um stream OC31/OC32/OC20 (usado nos objetos de estilo Korg).
+struct RawChunkHeader {
+    std::uint32_t id{0};
+    std::uint8_t type{0};
+    std::uint8_t verMajor{0};
+    std::uint8_t verMinor{0};
+    std::uint8_t flags{0};
+    std::uint32_t size{0};
+    std::size_t payloadOffset{0};
+};
+
+bool readChunkAt(const std::uint8_t *buf, std::size_t len, std::size_t offset,
+                 RawChunkHeader &out) {
+    if (offset + 8 > len) return false;
+    out.id = readBe32(buf + offset);
+    out.type = static_cast<std::uint8_t>(out.id >> 24);
+    out.verMajor = static_cast<std::uint8_t>((out.id >> 16) & 0xFFu);
+    out.verMinor = static_cast<std::uint8_t>((out.id >> 8) & 0xFFu);
+    out.flags = static_cast<std::uint8_t>(out.id & 0xFFu);
+    out.size = readBe32(buf + offset + 4);
+    out.payloadOffset = offset + 8;
+    return out.payloadOffset + out.size <= len;
+}
+
+struct KorgEvent {
+    enum class Type {
+        NoteOff = 0,
+        NoteOn = 1,
+        ControlChange = 3,
+        Aftertouch = 5,
+        PitchBend = 6,
+        MetaEvent = 9,
+        RxNoiseOff = 12,
+        RxNoiseOn = 13,
+        DeltaTime = 100
+    };
+    Type type{Type::NoteOn};
+    std::uint16_t value1{0};
+    std::uint16_t value2{0};
+    std::uint8_t metaType{0};
+    std::uint32_t tempoUs{0};
+    bool hasTempo{false};
+};
+
+bool decodeKorgMidiEvents(const std::uint8_t *ev, std::size_t evLen, QList<KorgEvent> &out) {
+    out.clear();
+    std::size_t i = 0;
+    bool foundEnd = false;
+    while (!foundEnd && i < evLen) {
+        std::uint8_t eventType = ev[i++];
+        if (eventType & 0x80u) {
+            std::uint32_t delta = 0;
+            while (eventType & 0x80u) {
+                delta = (delta << 7) | (eventType & 0x7Fu);
+                if (i >= evLen) return false;
+                eventType = ev[i++];
+            }
+            KorgEvent dt;
+            dt.type = KorgEvent::Type::DeltaTime;
+            dt.value1 = static_cast<std::uint16_t>(std::min<std::uint32_t>(delta, 0xFFFFu));
+            out.push_back(dt);
+        }
+        KorgEvent kev;
+        if (eventType & 0x40u) {
+            eventType &= ~0x40u;
+            if (i >= evLen) return false;
+            ++i;
+        }
+        switch (eventType) {
+        case 0:
+        case 1:
+        case 3:
+        case 12:
+        case 13: {
+            if (i + 2 > evLen) return false;
+            kev.type = static_cast<KorgEvent::Type>(eventType);
+            kev.value1 = ev[i++];
+            kev.value2 = static_cast<std::uint8_t>(ev[i++] & 0x7Fu);
+            out.push_back(kev);
+            break;
+        }
+        case 5: {
+            if (i + 1 > evLen) return false;
+            kev.type = KorgEvent::Type::Aftertouch;
+            kev.value1 = static_cast<std::uint16_t>(ev[i++] & 0x7Fu);
+            out.push_back(kev);
+            break;
+        }
+        case 6: {
+            if (i + 2 > evLen) return false;
+            const std::uint8_t b1 = static_cast<std::uint8_t>(ev[i++] & 0x7Fu);
+            const std::uint8_t b2 = static_cast<std::uint8_t>(ev[i++] & 0x7Fu);
+            kev.type = KorgEvent::Type::PitchBend;
+            kev.value1 = static_cast<std::uint16_t>((static_cast<std::uint16_t>(b2) << 7) | b1);
+            out.push_back(kev);
+            break;
+        }
+        case 9: {
+            if (i + 3 > evLen) return false;
+            kev.type = KorgEvent::Type::MetaEvent;
+            kev.metaType = ev[i++];
+            const std::uint8_t l1 = ev[i++];
+            const std::uint8_t l2 = ev[i++];
+            const std::uint16_t mlen =
+                static_cast<std::uint16_t>((static_cast<std::uint16_t>(l1) << 7) | (l2 & 0x7Fu));
+            if (i + mlen > evLen) return false;
+            if (kev.metaType == 0x51u && mlen == 3u) {
+                kev.tempoUs = (static_cast<std::uint32_t>(ev[i]) << 16) |
+                              (static_cast<std::uint32_t>(ev[i + 1]) << 8) |
+                              static_cast<std::uint32_t>(ev[i + 2]);
+                kev.hasTempo = true;
+            }
+            i += mlen;
+            out.push_back(kev);
+            if (kev.metaType == 0x2Fu) foundEnd = true;
+            break;
+        }
+        default:
+            return false;
+        }
+    }
+    return true;
+}
+
 bool decompressOc31(const std::uint8_t *src, std::size_t srcLen, QByteArray &outData) {
     if (srcLen < 8) return false;
     if (std::memcmp(src, "OC31", 4) != 0 && std::memcmp(src, "OC32", 4) != 0 &&
@@ -120,122 +241,13 @@ bool decompressOc31(const std::uint8_t *src, std::size_t srcLen, QByteArray &out
     return static_cast<std::uint32_t>(outData.size()) == expectedSize;
 }
 
-struct RawChunkHeader {
-    std::uint32_t id{0};
-    std::uint8_t type{0};
-    std::uint8_t verMajor{0};
-    std::uint8_t verMinor{0};
-    std::uint8_t flags{0};
-    std::uint32_t size{0};
-    std::size_t payloadOffset{0};
-};
-
-bool readChunkAt(const std::uint8_t *buf, std::size_t len, std::size_t offset,
-                 RawChunkHeader &out) {
-    if (offset + 8 > len) return false;
-    out.id = readBe32(buf + offset);
-    out.type = static_cast<std::uint8_t>(out.id >> 24);
-    out.verMajor = static_cast<std::uint8_t>((out.id >> 16) & 0xFFu);
-    out.verMinor = static_cast<std::uint8_t>((out.id >> 8) & 0xFFu);
-    out.flags = static_cast<std::uint8_t>(out.id & 0xFFu);
-    out.size = readBe32(buf + offset + 4);
-    out.payloadOffset = offset + 8;
-    return out.payloadOffset + out.size <= len;
+const char *accompTrackName(int id) {
+    static const char *names[8] = {"Drum", "Perc", "Bass", "Acc1", "Acc2", "Acc3", "Acc4", "Acc5"};
+    return (id >= 0 && id < 8) ? names[id] : "Acc1";
 }
-
-// Evento decodificado do stream compacto Korg (opcode + dados).
-struct KorgEvent {
-    enum class Type {
-        NoteOff = 0,
-        NoteOn = 1,
-        ControlChange = 3,
-        Aftertouch = 5,
-        PitchBend = 6,
-        MetaEvent = 9,
-        RxNoiseOff = 12,
-        RxNoiseOn = 13,
-        DeltaTime = 100
-    };
-    Type type{Type::NoteOn};
-    std::uint16_t value1{0};
-    std::uint16_t value2{0};
-    std::uint8_t metaType{0};
-};
-
-// Decodifica o stream compacto de eventos Korg (nao e SMF).
-bool decodeKorgMidiEvents(const std::uint8_t *ev, std::size_t evLen,
-                          QList<KorgEvent> &out) {
-    out.clear();
-    std::size_t i = 0;
-    bool foundEnd = false;
-    while (!foundEnd && i < evLen) {
-        std::uint8_t eventType = ev[i++];
-        if (eventType & 0x80u) {
-            std::uint32_t delta = 0;
-            while (eventType & 0x80u) {
-                delta = (delta << 7) | (eventType & 0x7Fu);
-                if (i >= evLen) return false;
-                eventType = ev[i++];
-            }
-            KorgEvent dt;
-            dt.type = KorgEvent::Type::DeltaTime;
-            dt.value1 = static_cast<std::uint16_t>(std::min<std::uint32_t>(delta, 0xFFFFu));
-            out.push_back(dt);
-        }
-        KorgEvent kev;
-        if (eventType & 0x40u) {
-            eventType &= ~0x40u;
-            if (i >= evLen) return false;
-            ++i; // byte adicional ignorado
-        }
-        switch (eventType) {
-        case 0:
-        case 1:
-        case 3:
-        case 12:
-        case 13: {
-            if (i + 2 > evLen) return false;
-            kev.type = static_cast<KorgEvent::Type>(eventType);
-            kev.value1 = ev[i++];
-            kev.value2 = static_cast<std::uint8_t>(ev[i++] & 0x7Fu);
-            out.push_back(kev);
-            break;
-        }
-        case 5: {
-            if (i + 1 > evLen) return false;
-            kev.type = KorgEvent::Type::Aftertouch;
-            kev.value1 = static_cast<std::uint16_t>(ev[i++] & 0x7Fu);
-            out.push_back(kev);
-            break;
-        }
-        case 6: {
-            if (i + 2 > evLen) return false;
-            const std::uint8_t b1 = static_cast<std::uint8_t>(ev[i++] & 0x7Fu);
-            const std::uint8_t b2 = static_cast<std::uint8_t>(ev[i++] & 0x7Fu);
-            kev.type = KorgEvent::Type::PitchBend;
-            kev.value1 = static_cast<std::uint16_t>((static_cast<std::uint16_t>(b2) << 7) | b1);
-            out.push_back(kev);
-            break;
-        }
-        case 9: {
-            if (i + 3 > evLen) return false;
-            kev.type = KorgEvent::Type::MetaEvent;
-            kev.metaType = ev[i++];
-            const std::uint8_t l1 = ev[i++];
-            const std::uint8_t l2 = ev[i++];
-            const std::uint16_t mlen =
-                static_cast<std::uint16_t>((static_cast<std::uint16_t>(l1) << 7) | (l2 & 0x7Fu));
-            if (i + mlen > evLen) return false;
-            i += mlen;
-            out.push_back(kev);
-            if (kev.metaType == 0x2Fu) foundEnd = true;
-            break;
-        }
-        default:
-            return false; // opcode desconhecido
-        }
-    }
-    return true;
+int accompTrackChannel(int id) {
+    static const int ch[8] = {9, 10, 8, 11, 12, 13, 14, 15};
+    return (id >= 0 && id < 8) ? ch[id] : 11;
 }
 
 } // namespace
@@ -317,7 +329,7 @@ bool KorgStyleBank::loadFromFile(const QString &styFilePath) {
             e.objectType = d[p + 18];
             e.bank = d[p + 19];
             e.pos = d[p + 20];
-            toc_.append(e); // mantem alinhamento com a XRef (inclui entradas sem nome)
+            toc_.append(e);
         }
     } else if (tocVerMajor_ == 1) {
         std::size_t p = tocStart;
@@ -351,7 +363,6 @@ bool KorgStyleBank::loadFromFile(const QString &styFilePath) {
         return false;
     }
 
-    // XRef no fim do arquivo: offsets (dataOffset) de cada objeto da TOC.
     if (n >= 24) {
         const std::uint32_t nXref = readBe32(d + n - 4);
         const std::size_t span = static_cast<std::size_t>(nXref) * 4 + 20;
@@ -396,16 +407,13 @@ KorgStyleDocument KorgStyleBank::parseStyleByIndex(int internalIndex) const {
 
     const auto *d = reinterpret_cast<const std::uint8_t *>(rawData_.constData());
     const std::size_t n = static_cast<std::size_t>(rawData_.size());
-    std::uint32_t rootOff = (internalIndex < dataOffsets_.size()) ? dataOffsets_[internalIndex] : 0u;
+    const std::uint32_t rootOff =
+        (internalIndex < dataOffsets_.size()) ? dataOffsets_[internalIndex] : 0u;
     if (rootOff == 0 || rootOff + 8 > n) return doc;
-
-    // Coleta os streams de MIDI (MIDITrackList): ordena por ordem no arquivo.
-    QList<QList<KorgEvent>> rawTracks;
 
     RawChunkHeader root;
     if (!readChunkAt(d, n, rootOff, root)) return doc;
 
-    // O objeto de estilo costuma ser OC31/OC32/OC20-comprimido.
     QByteArray decomp;
     const std::uint8_t *tb = d;
     std::size_t tn = n;
@@ -421,100 +429,232 @@ KorgStyleDocument KorgStyleBank::parseStyleByIndex(int internalIndex) const {
         walkEnd = tn;
     }
 
-    std::function<void(const std::uint8_t *, std::size_t, std::size_t, std::size_t)> collectTracks;
-    collectTracks = [&](const std::uint8_t *buf, std::size_t len, std::size_t start, std::size_t end) {
-        std::size_t pos = start;
-        while (pos + 8 <= end) {
+    QList<std::uint32_t> mapIdx;
+    QList<QList<KorgEvent>> rawTracks;
+    QList<KorgEvent> masterEvents;
+    QVector<KorgStyleElement> elements;
+    int elementOrdinal = 0;
+    int runningTrackBaseIndex = 0;
+
+    std::function<void(std::size_t, std::size_t)> walk;
+    walk = [&](std::size_t s, std::size_t e) {
+        std::size_t pos = s;
+        while (pos + 8 <= e) {
             RawChunkHeader ch;
-            if (!readChunkAt(buf, len, pos, ch)) break;
-            const bool isContainer =
-                (ch.type == 0x01 || ch.type == 0x02 || ch.type == 0x03 || ch.type == 0x06);
-            if (isContainer) {
-                collectTracks(buf, len, ch.payloadOffset,
-                              std::min<std::size_t>(ch.payloadOffset + ch.size, end));
-            } else if (ch.size >= 8) {
-                const std::uint16_t dataLen = readBe16(buf + ch.payloadOffset + 6);
-                if (8u + dataLen <= ch.size) {
-                    QList<KorgEvent> evs;
-                    if (decodeKorgMidiEvents(buf + ch.payloadOffset + 8, dataLen, evs) && !evs.isEmpty()) {
+            if (!readChunkAt(tb, tn, pos, ch)) break;
+            if (ch.type == 0x02) { // MIDITrackList
+                std::size_t mp = ch.payloadOffset;
+                const std::size_t me = std::min<std::size_t>(ch.payloadOffset + ch.size, e);
+                while (mp + 8 <= me) {
+                    RawChunkHeader mch;
+                    if (!readChunkAt(tb, tn, mp, mch)) break;
+                    if (mch.type == 0x01) {
+                        if (mch.size >= 4) {
+                            const std::uint16_t nE = readBe16(tb + mch.payloadOffset + 2);
+                            for (std::uint16_t i = 0; i < nE && 4u + (i + 1u) * 2u <= mch.size; ++i)
+                                mapIdx.append(readBe16(tb + mch.payloadOffset + 4 + i * 2));
+                        }
+                    } else if (mch.size >= 8) {
+                        const std::uint16_t dataLen = readBe16(tb + mch.payloadOffset + 6);
+                        QList<KorgEvent> evs;
+                        if (8u + dataLen <= mch.size)
+                            decodeKorgMidiEvents(tb + mch.payloadOffset + 8, dataLen, evs);
                         rawTracks.append(evs);
                     }
+                    mp = mch.payloadOffset + mch.size;
                 }
+            } else if (ch.type == 0x03 && elementOrdinal < 15) { // StyleElementData
+                KorgStyleElement el;
+                el.id = static_cast<KorgStyleElementId>(elementOrdinal);
+                el.cvs.resize((elementOrdinal < 4) ? 6 : 2);
+                int remCvFlags = 0;
+                int nextCv = 0;
+                std::size_t ep = ch.payloadOffset;
+                const std::size_t ee = std::min<std::size_t>(ch.payloadOffset + ch.size, e);
+                while (ep + 8 <= ee) {
+                    RawChunkHeader ech;
+                    if (!readChunkAt(tb, tn, ep, ech)) break;
+                    if (ech.type == 0x01 && ech.size >= 4) { // StyleElementInfo
+                        el.cvWithDataMask = tb[ech.payloadOffset];
+                        remCvFlags = el.cvWithDataMask;
+                        const std::size_t tsAt = (ech.verMajor == 0) ? ech.payloadOffset + 2
+                                                                    : ech.payloadOffset + 1;
+                        if (tsAt < ee) {
+                            const std::uint8_t encTs = tb[tsAt];
+                            el.numerator = std::max(1, static_cast<int>(encTs >> 3));
+                            el.denominator = std::max(1, 1 << (encTs & 0x07u));
+                        }
+                        el.hasData = true;
+                    } else if (ech.type == 0x02 && ech.size >= 48) { // TrackConfig 8x6
+                        el.cfgMsb.clear();
+                        el.cfgLsb.clear();
+                        el.cfgProg.clear();
+                        for (int t = 0; t < 8; ++t) {
+                            el.cfgMsb.append(tb[ech.payloadOffset + t * 6 + 1]);
+                            el.cfgLsb.append(tb[ech.payloadOffset + t * 6 + 2]);
+                            el.cfgProg.append(tb[ech.payloadOffset + t * 6 + 3]);
+                        }
+                    } else if (ech.type == 0x03) { // Chord Variation
+                        while (nextCv < el.cvs.size() && (remCvFlags & 1) == 0) {
+                            ++nextCv;
+                            remCvFlags >>= 1;
+                        }
+                        if (nextCv >= el.cvs.size()) {
+                            ep = ech.payloadOffset + ech.size;
+                            continue;
+                        }
+                        const int cvIdx = nextCv++;
+                        remCvFlags >>= 1;
+                        KorgChordVariation &cv = el.cvs[cvIdx];
+                        cv.available = true;
+                        cv.trackBaseIndex = runningTrackBaseIndex;
+                        std::uint16_t masterLen = 0;
+                        if (ech.size >= 8) {
+                            masterLen = readBe16(tb + ech.payloadOffset + 6);
+                        }
+                        if (8u + masterLen <= ech.size) {
+                            QList<KorgEvent> mev;
+                            decodeKorgMidiEvents(tb + ech.payloadOffset + 8, masterLen, mev);
+                            masterEvents.append(mev);
+                        }
+                        const std::size_t mapAt = ech.payloadOffset + 8 + masterLen;
+                        if (mapAt < ee) {
+                            const std::uint8_t nMap = tb[mapAt];
+                            for (std::uint8_t m = 0; m < nMap && mapAt + 1u + m * 2u + 1u < ee; ++m) {
+                                KorgCvTrackMapping tm;
+                                tm.trackType = tb[mapAt + 1u + m * 2u];
+                                tm.trackId = tb[mapAt + 1u + m * 2u + 1u];
+                                cv.mapping.append(tm);
+                            }
+                            runningTrackBaseIndex += nMap;
+                        }
+                        el.hasData = true;
+                    }
+                    ep = ech.payloadOffset + ech.size;
+                }
+                elements.append(el);
+                ++elementOrdinal;
+            } else if (ch.type == 0x01 || ch.type == 0x06) {
+                walk(ch.payloadOffset, std::min<std::size_t>(ch.payloadOffset + ch.size, e));
             }
             pos = ch.payloadOffset + ch.size;
         }
     };
-    collectTracks(tb, tn, walkStart, walkEnd);
+    walk(walkStart, walkEnd);
 
-    // Mapeamento heuristico (ate o port do mapeamento por Elemento/CV): a ordem
-    // de trilhas do arquivo segue a convencao Korg de acompanhamento.
-    static const int kOrder[8] = {9, 10, 8, 11, 12, 13, 14, 15};
-
-    int maxTick = 0;
-    for (int t = 0; t < rawTracks.size(); ++t) {
-        KorgStyleTrackData track;
-        track.midiChannel = kOrder[std::min(t, 7)];
-        track.isDrumOrPerc = (track.midiChannel == 9 || track.midiChannel == 10);
-        const int ch = track.midiChannel;
-
-        int tick = 0;
-        for (const KorgEvent &e : rawTracks[t]) {
-            if (e.type == KorgEvent::Type::DeltaTime) {
-                tick += e.value1;
-                maxTick = std::max(maxTick, tick);
-                continue;
-            }
-            KorgStyleMidiEvent out;
-            out.tick = static_cast<std::uint32_t>(tick);
-            switch (e.type) {
-            case KorgEvent::Type::NoteOn:
-            case KorgEvent::Type::RxNoiseOn:
-                out.status = static_cast<std::uint8_t>(0x90 | ch);
-                out.data1 = static_cast<std::uint8_t>(e.value1 & 0x7F);
-                out.data2 = static_cast<std::uint8_t>(e.value2 & 0x7F);
-                break;
-            case KorgEvent::Type::NoteOff:
-            case KorgEvent::Type::RxNoiseOff:
-                out.status = static_cast<std::uint8_t>(0x80 | ch);
-                out.data1 = static_cast<std::uint8_t>(e.value1 & 0x7F);
-                out.data2 = static_cast<std::uint8_t>(e.value2 & 0x7F);
-                break;
-            case KorgEvent::Type::ControlChange:
-                out.status = static_cast<std::uint8_t>(0xB0 | ch);
-                out.data1 = static_cast<std::uint8_t>(e.value1 & 0x7F);
-                out.data2 = static_cast<std::uint8_t>(e.value2 & 0x7F);
-                break;
-            case KorgEvent::Type::Aftertouch:
-                out.status = static_cast<std::uint8_t>(0xD0 | ch);
-                out.data1 = static_cast<std::uint8_t>(e.value1 & 0x7F);
-                break;
-            case KorgEvent::Type::PitchBend:
-                out.status = static_cast<std::uint8_t>(0xE0 | ch);
-                out.data1 = static_cast<std::uint8_t>(e.value1 & 0x7F);
-                out.data2 = static_cast<std::uint8_t>((e.value1 >> 7) & 0x7F);
-                break;
-            case KorgEvent::Type::MetaEvent:
-                if (e.metaType == 0x51 && doc.tempoBpm == 0) {
-                    // Meta lido 1:1 (raro em track de acompanhamento); mantido p/ futuro.
-                }
-                continue;
-            default:
-                continue;
-            }
-            track.events.append(out);
+    auto materializeCv = [&](const KorgStyleElement &el, const KorgChordVariation &cv,
+                             int *outMaxTick) -> QList<KorgStyleTrackData> {
+        QList<KorgStyleTrackData> out;
+        for (int id = 0; id < 8; ++id) {
+            KorgStyleTrackData track;
+            track.midiChannel = accompTrackChannel(id);
+            track.isDrumOrPerc = (id == 0 || id == 1);
+            track.name = QString::fromLatin1(accompTrackName(id));
+            track.msb = el.cfgMsb.value(id);
+            track.lsb = el.cfgLsb.value(id);
+            track.program = el.cfgProg.value(id);
+            out.append(track);
         }
-        if (!track.events.isEmpty()) doc.tracks.append(track);
+        int maxTick = 0;
+        for (int m = 0; m < cv.mapping.size(); ++m) {
+            const int id = std::clamp(cv.mapping[m].trackId, 0, 7);
+            const int rel = cv.trackBaseIndex + m;
+            const std::uint32_t mapVal = (rel < mapIdx.size()) ? mapIdx[rel] : 0u;
+            if (mapVal == 0 || static_cast<int>(mapVal) - 1 >= rawTracks.size()) continue;
+            const int rawIdx = static_cast<int>(mapVal) - 1;
+            const int ch = out[id].midiChannel;
+            int tick = 0;
+            for (const KorgEvent &e : rawTracks[rawIdx]) {
+                if (e.type == KorgEvent::Type::DeltaTime) {
+                    tick += e.value1;
+                    maxTick = std::max(maxTick, tick);
+                    continue;
+                }
+                KorgStyleMidiEvent ev;
+                ev.tick = static_cast<std::uint32_t>(tick);
+                switch (e.type) {
+                case KorgEvent::Type::NoteOn:
+                case KorgEvent::Type::RxNoiseOn:
+                    ev.status = static_cast<std::uint8_t>(0x90 | ch);
+                    ev.data1 = static_cast<std::uint8_t>(e.value1 & 0x7F);
+                    ev.data2 = static_cast<std::uint8_t>(e.value2 & 0x7F);
+                    break;
+                case KorgEvent::Type::NoteOff:
+                case KorgEvent::Type::RxNoiseOff:
+                    ev.status = static_cast<std::uint8_t>(0x80 | ch);
+                    ev.data1 = static_cast<std::uint8_t>(e.value1 & 0x7F);
+                    ev.data2 = static_cast<std::uint8_t>(e.value2 & 0x7F);
+                    break;
+                case KorgEvent::Type::ControlChange:
+                    ev.status = static_cast<std::uint8_t>(0xB0 | ch);
+                    ev.data1 = static_cast<std::uint8_t>(e.value1 & 0x7F);
+                    ev.data2 = static_cast<std::uint8_t>(e.value2 & 0x7F);
+                    break;
+                case KorgEvent::Type::Aftertouch:
+                    ev.status = static_cast<std::uint8_t>(0xD0 | ch);
+                    ev.data1 = static_cast<std::uint8_t>(e.value1 & 0x7F);
+                    break;
+                case KorgEvent::Type::PitchBend:
+                    ev.status = static_cast<std::uint8_t>(0xE0 | ch);
+                    ev.data1 = static_cast<std::uint8_t>(e.value1 & 0x7F);
+                    ev.data2 = static_cast<std::uint8_t>((e.value1 >> 7) & 0x7F);
+                    break;
+                default:
+                    continue;
+                }
+                out[id].events.append(ev);
+            }
+        }
+        for (KorgStyleTrackData &t : out) {
+            std::stable_sort(t.events.begin(), t.events.end(),
+                             [](const KorgStyleMidiEvent &a, const KorgStyleMidiEvent &b) {
+                                 return a.tick < b.tick;
+                             });
+        }
+        if (outMaxTick) *outMaxTick = maxTick;
+        return out;
+    };
+
+    int globalMaxTick = 0;
+    for (KorgStyleElement &el : elements) {
+        for (KorgChordVariation &cv : el.cvs) {
+            if (!cv.available) continue;
+            int cvMax = 0;
+            cv.tracks = materializeCv(el, cv, &cvMax);
+            const int elBarTicks = kKorgPpqn * std::max(1, el.numerator);
+            cv.lengthTicks = (cvMax > 0)
+                                 ? std::max(1, (cvMax + elBarTicks - 1) / elBarTicks) * elBarTicks
+                                 : elBarTicks;
+            globalMaxTick = std::max(globalMaxTick, cvMax);
+        }
     }
 
-    doc.numerator = 4;
-    doc.denominator = 4;
-    const int barTicks = kKorgPpqn * doc.numerator;
-    if (maxTick > 0) {
-        const int bars = std::max(1, (maxTick + barTicks - 1) / barTicks);
-        doc.lengthTicks = bars * barTicks;
+    const int var1 = static_cast<int>(KorgStyleElementId::Var1);
+    if (var1 < elements.size() && !elements[var1].cvs.isEmpty() &&
+        elements[var1].cvs[0].available) {
+        doc.tracks = elements[var1].cvs[0].tracks;
+        doc.numerator = elements[var1].numerator;
+        doc.denominator = elements[var1].denominator;
+    }
+
+    int tempoBpm = 0;
+    auto scanTempo = [&tempoBpm](const KorgEvent &e) {
+        if (tempoBpm == 0 && e.hasTempo && e.tempoUs >= 200000u && e.tempoUs <= 2000000u) {
+            tempoBpm = static_cast<int>(60000000u / e.tempoUs);
+        }
+    };
+    for (const auto &tr : rawTracks)
+        for (const auto &e : tr) scanTempo(e);
+    for (const auto &e : masterEvents) scanTempo(e);
+    doc.tempoBpm = tempoBpm;
+
+    const int barTicks = kKorgPpqn * std::max(1, doc.numerator);
+    if (globalMaxTick > 0) {
+        doc.lengthTicks = std::max(1, (globalMaxTick + barTicks - 1) / barTicks) * barTicks;
     } else {
         doc.lengthTicks = barTicks;
     }
+    doc.elements = elements;
     return doc;
 }
 

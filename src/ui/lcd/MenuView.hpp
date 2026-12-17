@@ -33,12 +33,20 @@ public:
     void setLoadingState(bool loading, const QString& fileName = QString{});
     void setLibraries(const std::vector<PackLibraryRow>& rows);
 
+    // Configuracoes: switch "START sem Korg (Modo Simulacao)".
+    QPushButton* configButton() const noexcept { return configBtn_; }
+    QPushButton* simSwitchButton() const noexcept { return simSwitchBtn_; }
+    bool simulationEnabled() const noexcept { return simEnabled_; }
+    void setSimulationEnabled(bool enabled);
+    void setSimulationLocked(bool locked);
+
 signals:
     void importSf2Requested(const QString& filePath, int targetUserIndex);
     void importKorgRequested(const QString& filePath, int targetUserIndex);
     void removeLibraryRequested(const QString& libraryId);
     void moveLibraryPriorityRequested(const QString& libraryId, int delta);
     void backRequested();
+    void simulationToggled(bool enabled);
 
 private:
     QString selectedLibraryId() const;
@@ -54,6 +62,10 @@ private:
     QPushButton* prioUpBtn_{nullptr};
     QPushButton* prioDownBtn_{nullptr};
     QPushButton* removeLibBtn_{nullptr};
+    QPushButton* configBtn_{nullptr};
+    QPushButton* simSwitchBtn_{nullptr};
+    bool simEnabled_{false};
+    bool simLocked_{false};
 };
 
 } // namespace prosound::ui

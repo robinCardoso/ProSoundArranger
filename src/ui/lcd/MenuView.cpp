@@ -1,4 +1,4 @@
-#include "ui/lcd/MenuView.hpp"
+﻿#include "ui/lcd/MenuView.hpp"
 
 #include <QApplication>
 #include <QComboBox>
@@ -35,6 +35,13 @@ MenuView::MenuView(QWidget* parent) : QWidget(parent) {
     packBtn->setMinimumHeight(44);
     packBtn->setStyleSheet("QPushButton { background-color: #141d26; border: 1px solid #2e3f52; border-radius: 6px; font-size: 13px; font-weight: bold; color: #4fc3f7; text-align: left; padding: 8px 14px; } QPushButton:hover { border-color: #4fc3f7; }");
     mainMenuLayout->addWidget(packBtn);
+
+    configBtn_ = new QPushButton("Configuracoes", mainMenuPage);
+    configBtn_->setObjectName("menuConfigBtn");
+    configBtn_->setMinimumHeight(44);
+    configBtn_->setStyleSheet("QPushButton { background-color: #141d26; border: 1px solid #2e3f52; border-radius: 6px; font-size: 13px; font-weight: bold; color: #4fc3f7; text-align: left; padding: 8px 14px; } QPushButton:hover { border-color: #4fc3f7; }");
+    connect(configBtn_, &QPushButton::clicked, this, [this]() { stack_->setCurrentIndex(2); });
+    mainMenuLayout->addWidget(configBtn_);
     mainMenuLayout->addStretch(1);
 
     auto* backRow = new QHBoxLayout();
@@ -137,6 +144,61 @@ MenuView::MenuView(QWidget* parent) : QWidget(parent) {
     packLayout->addLayout(packBackRow);
 
     stack_->addWidget(packPage);
+
+    // Page 2: Configuracoes (switch START sem Korg / Modo Simulacao)
+    auto* cfgPage = new QWidget(stack_);
+    auto* cfgLayout = new QVBoxLayout(cfgPage);
+    cfgLayout->setContentsMargins(4, 4, 4, 4);
+    cfgLayout->setSpacing(8);
+
+    auto* cfgTitle = new QLabel("CONFIGURACOES", cfgPage);
+    cfgTitle->setStyleSheet("font-size: 13px; font-weight: bold; color: #ffb74d;");
+    cfgLayout->addWidget(cfgTitle);
+
+    auto* simBox = new QFrame(cfgPage);
+    simBox->setStyleSheet("QFrame { background-color: #14181f; border: 1px solid #262e3d; border-radius: 6px; }");
+    auto* simLay = new QHBoxLayout(simBox);
+    simLay->setContentsMargins(12, 12, 12, 12);
+    simLay->setSpacing(12);
+    auto* simTextWrap = new QVBoxLayout();
+    auto* simTitle = new QLabel("START sem Korg (Modo Simulacao)", simBox);
+    simTitle->setStyleSheet("font-size: 12px; font-weight: bold; color: #e6e8ec; border: none;");
+    auto* simDesc = new QLabel(
+        "Roda o motor e registra no LOG o que seria enviado ao teclado.\n"
+        "Nao gera audio no PC. Nao envia SysEx.", simBox);
+    simDesc->setStyleSheet("font-size: 10px; color: #90a4ae; border: none;");
+    simTextWrap->addWidget(simTitle);
+    simTextWrap->addWidget(simDesc);
+    simLay->addLayout(simTextWrap, 1);
+
+    simSwitchBtn_ = new QPushButton("OFF", simBox);
+    simSwitchBtn_->setObjectName("menuSimSwitch");
+    simSwitchBtn_->setCheckable(true);
+    simSwitchBtn_->setFixedSize(70, 30);
+    simSwitchBtn_->setCursor(Qt::PointingHandCursor);
+    connect(simSwitchBtn_, &QPushButton::clicked, this, [this]() {
+        if (simLocked_) {
+            // LiveShow: switch TRAVADO (disabled). Nao ha modal nem troca de modo
+            // por aqui; trocar de modo so pelo OperationModeDialog.
+            return;
+        }
+        setSimulationEnabled(!simEnabled_);
+        emit simulationToggled(simEnabled_);
+    });
+    simLay->addWidget(simSwitchBtn_, 0);
+    cfgLayout->addWidget(simBox);
+    cfgLayout->addStretch(1);
+
+    auto* cfgBackRow = new QHBoxLayout();
+    cfgBackRow->addStretch(1);
+    auto* cfgBackBtn = new QPushButton("Voltar ao Menu", cfgPage);
+    cfgBackBtn->setStyleSheet("QPushButton { background-color: #23262d; border: 1px solid #3e4552; border-radius: 4px; font-size: 11px; padding: 5px 14px; color: #e6e8ec; }");
+    connect(cfgBackBtn, &QPushButton::clicked, stack_, [this]() { stack_->setCurrentIndex(0); });
+    cfgBackRow->addWidget(cfgBackBtn);
+    cfgLayout->addLayout(cfgBackRow);
+
+    stack_->addWidget(cfgPage);
+
     root->addWidget(stack_, 1);
 
     connect(packBtn, &QPushButton::clicked, stack_, [this]() { stack_->setCurrentIndex(1); });
@@ -213,6 +275,42 @@ void MenuView::setLoadingState(bool loading, const QString& fileName) {
     if (loading) {
         setImportStatus(QString("Estado: Carregando %1...").arg(fileName), "#ffb74d");
     }
+}
+
+void MenuView::setSimulationEnabled(bool enabled) {
+    if (simLocked_) {
+        enabled = false; // LiveShow: travado total, nunca ON
+    }
+    simEnabled_ = enabled;
+    if (!simSwitchBtn_) {
+        return;
+    }
+    simSwitchBtn_->setChecked(enabled);
+    simSwitchBtn_->setText(enabled ? "ON" : "OFF");
+    const QString onStyle =
+        "QPushButton { background-color: #2e7d32; border: 1px solid #66bb6a; border-radius: 4px; "
+        "color: #ffffff; font-size: 12px; font-weight: bold; }";
+    const QString offStyle =
+        "QPushButton { background-color: #1c2026; border: 1px solid #3e4552; border-radius: 4px; "
+        "color: #90a4ae; font-size: 12px; font-weight: bold; }";
+    const QString lockStyle =
+        "QPushButton { background-color: #10141a; border: 1px solid #1e2731; border-radius: 4px; "
+        "color: #4a525c; font-size: 12px; font-weight: bold; }";
+    simSwitchBtn_->setEnabled(!simLocked_); // travado total em LiveShow: sem clique
+    simSwitchBtn_->setCursor(simLocked_ ? Qt::ArrowCursor : Qt::PointingHandCursor);
+    simSwitchBtn_->setStyleSheet(simLocked_ ? lockStyle : (enabled ? onStyle : offStyle));
+    simSwitchBtn_->setToolTip(
+        simLocked_
+            ? QStringLiteral("Modo Simulacao so em Laboratory (LAB). Trocar de modo: LIVE (topo).")
+            : QStringLiteral("Liga/desliga o Modo Simulacao (START sem Korg)."));
+}
+
+void MenuView::setSimulationLocked(bool locked) {
+    simLocked_ = locked;
+    if (locked) {
+        simEnabled_ = false;
+    }
+    setSimulationEnabled(simEnabled_);
 }
 
 } // namespace prosound::ui

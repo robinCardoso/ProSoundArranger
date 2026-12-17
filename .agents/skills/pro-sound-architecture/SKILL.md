@@ -63,3 +63,11 @@ Sem aprova√ß√£o, a etapa de UI n√£o come√ßa.
 - O browser (`refreshStyleBrowser`) l√™ de `user_<U>/slot_<S>/`; **clique (`itemSelected`), `deleteRequested` e `promoteRequested` DEVEM usar o mesmo caminho** `user_<U>/slot_<S>/`, mapeando `absSlot` dentro do slot atual (`stb->currentBankIndex()`).
 - Nunca ler o diret√≥rio "flat" `user_<U>/` (sem `slot_<S>`) ‚Äî o arquivo n√£o est√° l√°.
 - Slots/abas **vazios** ficam desabilitados e com visual apagado (opacidade) no `BrowserView`.
+
+## Motor Korg ó estado atual e invariantes (2026-12-16)
+
+- **`src/core/KorgStyleModel.cpp` (N√O sobrescrever):** decoder KORF propriet·rio ó container `0x01`/`0x02 "KORF"`, **TOC v0/v1** + **XRef `KBEG`** (`dataOffset` por objeto), **decompress„o OC31/OC32/OC20**, decode do **stream compacto** (NoteOn/Off, CC, Aftertouch, PitchBend, Meta, DeltaTime). `parseStyleByIndex` mapeia via **MIDITrackMap** + **CV.trackMapping** + **TrackConfig** ? **8 trilhas nomeadas** (Drum/Perc/Bass/Acc1..5) com **MSB/LSB/PC**. `tempoBpm` = **meta 0x51** se existir, sen„o **0** (nunca 120 default). BPM real Korg vive no **STS/StylePerformances** (futuro).
+- **`src/core/KorgMidiStylePlayer.cpp`:** no `start()` envia **Bank/PC por trilha ANTES das notas** (`CC0=MSB`, `CC32=LSB`, `PC` ó status **channel-encoded** `0xB0|ch` / `0xC0|ch`); **sem transposiÁ„o** no app (OpÁ„o A: o teclado KORG faz NTT/acompanhamento); **ACCOMP ON/OFF** (OFF ? sÛ **Drums**/canal 9); **STOP ? panic**; **Modo SimulaÁ„o** loga sem enviar (sem ·udio/SysEx).
+- **`src/ui/widgets/RhythmStrip.cpp`:** controles do ritmo (START/STOP, INTRO/MAIN/FILL/BREAK/ENDING, SYNC START, **ACCOMP**, AUTO FILL) **desabilitados** quando **nenhum ritmo** est· selecionado (`setStyleLoaded`).
+- **BPM no LCD:** sempre o do ritmo selecionado; **sem ritmo ? 0** (`LcdPanel` range `0..300`).
+- **Trava de regress„o:** `KorgStyleModelTests` exige **8 trilhas** + `tempoBpm == 0` (Ballada 1). Se `KorgStyleModel.cpp` for trocado por um stub, o teste **quebra** ó È o guarda contra sobrescrita. **N„o rodar outro agente/writer sobre esse arquivo.**
