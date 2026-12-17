@@ -199,3 +199,23 @@ Configuração do teclado (exemplo Pa700; ajuste por modelo):
 2. **Quer misturar teclado + app simultaneamente?** (usuário fechando acorde no teclado, acomp no app, ambos ouvindo pelo Korg) — se sim, confirmar "Local Control = Off" nas partes do Korg; se não, extornar com "Local Control = On".
 3. **O usuário quer o LCD mostrar o acorde detectado** (via nosso reconhecimento ou via Chord channel do Korg)?
 4. **Quanto tempo / quais fases** (Fases 1–3 primeiro?)
+
+---
+
+## 10. Progresso (sessao 2026-12-17)
+
+### Fase 1 (documentacao/hardware) — DONE
+- `docs/PA700_SETUP.md` criado: ligacao USB/MIDI, MIDI IN Channels do Pa700 (Bass=8, Drum=9, Perc=10, Acc1..5=11..15), Local/arranger OFF, teste de 5 minutos.
+- Nada no Pa700 e automatico; o usuario faz as atribuicoes uma unica vez.
+
+### Fase 2 (Mixer) — PARCIAL (core pronto)
+- `KorgStyleModel`: `KorgStyleTrackData.expression` lido do TrackConfig do arquivo.
+- `KorgMidiStylePlayer`: envia **CC7** por trilha ao (re)montar a secao (junto com Bank/PC), API publica:
+  - `setTrackMute(trackId 0..7, bool muted)` — envia CC7=0/RESTORE imediatamente,
+  - `setTrackVolume(trackId, 0..127 | -1 auto)` — override persistente.
+- UI: novo bloco **STYLE MIX** no painel auxiliar (PadsAuxPanel) com 8 toggles DRM/PRC/BASS/A1..A5 (mute por trilha), ligados a `setTrackMute`.
+- Testado: `KorgMidiStylePlayerTests` (novo bloco 10) — CC7 por trilha do arquivo, mute->0, restore, override e retorno ao estilo.
+- Falta da Fase 2: faders de volume (so mute por enquanto); opcao CC11 (Expression) no lugar de CC7.
+
+### Fase 3+
+Nao iniciada. Proximo: Fase 3 (FADE IN/OUT + TAP TEMPO + RESET) ou Fase 4 (SYNC STOP / MANUAL BASS / BASS INVERSION).

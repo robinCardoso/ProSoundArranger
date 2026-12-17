@@ -3,6 +3,7 @@
 #include "core/KorgStyleModel.hpp"
 #include "midi/MidiSecurityTypes.hpp"
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <functional>
@@ -40,6 +41,10 @@ public:
     /// Troca IMEDIATA (player parado): aplica agora, sem esperar virada.
     void setActiveElementImmediate(KorgStyleElementId elem) noexcept;
     void setActiveCv(int cv) noexcept;
+    /// Mixer de estilo (Fase 2): mute/volume por trilha (trackId 0..7: Drum=0, Perc=1, Bass=2, Acc1..5=3..7).
+    /// Volume: 0..127 = valor fixo; -1 = usar o volume gravado no estilo (TrackConfig expression).
+    void setTrackMute(int trackId, bool muted) noexcept;
+    void setTrackVolume(int trackId, int volume) noexcept;
     KorgStyleElementId activeElement() const noexcept;
 
     /// ACCOMP ON/OFF. OFF = so Drums (canal 9); silencia Bass/Perc/Acc.
@@ -83,6 +88,12 @@ private:
     std::atomic<int> pendingElement_{-1};
     std::atomic<int> pendingCv_{-1};
     std::atomic<int> variationElement_{static_cast<int>(KorgStyleElementId::Var1)};
+    std::array<std::atomic<int>, 8> activeChannel_{{-1, -1, -1, -1, -1, -1, -1, -1}};
+    std::array<std::atomic<int>, 8> trackExpression_{{127, 127, 127, 127, 127, 127, 127, 127}};
+    std::array<std::atomic<int>, 8> trackVolumeOverride_{{-1, -1, -1, -1, -1, -1, -1, -1}};
+    std::array<std::atomic<bool>, 8> trackMuted_{};
+    void sendTrackVolume(int trackId) noexcept;
+    int effectiveTrackVolume(int trackId) const noexcept;
     std::atomic<int> currentBar_{1};
     std::atomic<int> totalBars_{1};
     std::atomic<int> currentBeat_{1};

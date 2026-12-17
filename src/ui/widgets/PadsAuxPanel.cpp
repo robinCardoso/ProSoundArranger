@@ -243,6 +243,28 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
     auxLayout->addLayout(balCol);
 
     auxLayout->addWidget(new ChannelStrip("MASTER", "", "#ffffff", false, auxBox));
+
+    // Fase 2 - Mixer do estilo: 8 toggles de MUTE (CC7=0) para Drum..Acc5
+    auto* mixRow = new QHBoxLayout();
+    mixRow->setSpacing(4);
+    auto* mixLbl = new QLabel("STYLE MIX", auxBox);
+    mixLbl->setObjectName("auxTitle");
+    mixRow->addWidget(mixLbl);
+    const char* mixNames[8] = {"DRM", "PRC", "BASS", "A1", "A2", "A3", "A4", "A5"};
+    for (int i = 0; i < 8; ++i) {
+        auto* b = new QPushButton(mixNames[i], auxBox);
+        b->setCheckable(true);
+        b->setObjectName("mixMuteBtn");
+        b->setMinimumWidth(36);
+        b->setMinimumHeight(24);
+        b->setToolTip(QStringLiteral("Mute/Unmute trilha %1").arg(mixNames[i]));
+        connect(b, &QPushButton::toggled, this, [this, i](bool on) {
+            emit trackMuted(i, on);
+        });
+        mixRow->addWidget(b);
+    }
+    mixRow->addStretch(1);
+    auxLayout->addLayout(mixRow);
     auxLayout->addStretch(1);
     auxCol->addWidget(auxBox, 1);
 }

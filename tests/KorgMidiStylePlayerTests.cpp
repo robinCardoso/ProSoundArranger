@@ -6,6 +6,8 @@
 #include <iostream>
 #include <thread>
 #include <vector>
+#include <map>
+#include <mutex>
 
 #include <QFile>
 #include <QString>
@@ -14,7 +16,7 @@ using namespace prosound::core;
 using namespace prosound::midi;
 
 int main() {
-    // 1. Drum / Percussion nunca transpõem; Bass / Acc transpõem
+    // 1. Drum / Percussion nunca transp�em; Bass / Acc transp�em
     assert(KorgMidiStylePlayer::transposeNoteForTrack(36, true, 5) == 36);
     assert(KorgMidiStylePlayer::transposeNoteForTrack(42, true, 7) == 42);
     assert(KorgMidiStylePlayer::transposeNoteForTrack(48, false, 5) == 53);
@@ -552,6 +554,89 @@ int main() {
         }
     }
 
+    // 10. Fase 2 - Mixer: CC7 por trilha com o volume do estilo (TrackConfig expression),
+    //     mute/unmute por trilha e override de volume.
+    {
+        auto mkT = [](int ch, bool drum, std::uint8_t note, int expr) {
+            KorgStyleTrackData t;
+            t.midiChannel = ch;
+            t.isDrumOrPerc = drum;
+            t.msb = 120;
+            t.lsb = 64;
+            t.program = 96;
+            t.expression = expr;
+            t.events.push_back({0, 0x90, note, 100});
+            return t;
+        };
+        QList<KorgStyleTrackData> tracks = {
+            mkT(9, true, 36, 100),  // Drum
+            mkT(10, true, 37, 90),  // Perc
+            mkT(8, false, 48, 110), // Bass
+            mkT(11, false, 60, 127), // Acc1
+            mkT(12, false, 62, 118), // Acc2
+            mkT(13, false, 64, 115), // Acc3
+            mkT(14, false, 65, 112), // Acc4
+            mkT(15, false, 67, 108), // Acc5
+        };
+        KorgStyleElement e;
+        e.id = KorgStyleElementId::Var1;
+        e.hasData = true;
+        e.numerator = 1;
+        e.denominator = 4;
+        e.lengthTicks = kKorgPpqn;
+        e.cvWithDataMask = 1;
+        for (int i = 0; i < 8; ++i) {
+            KorgTrackConfig tc;
+            tc.expression = tracks[i].expression;
+            e.trackCfg.append(tc);
+        }
+        KorgChordVariation cv;
+        cv.available = true;
+        cv.lengthTicks = kKorgPpqn;
+        cv.tracks = tracks;
+        e.cvs.append(cv);
+        KorgStyleDocument doc;
+        doc.name = QStringLiteral("MIX");
+        doc.tempoBpm = 300;
+        doc.numerator = 1;
+        doc.lengthTicks = kKorgPpqn;
+        doc.elements.resize(15);
+        doc.elements[0] = e;
+
+        std::mutex mtx;
+        std::map<int, int> cc7;
+        KorgMidiStylePlayer p(
+            [&](int ch, std::uint8_t st, std::uint8_t d1, std::uint8_t d2, MappingTrustStatus) {
+                if ((st & 0xF0) == 0xB0 && d1 == 7) {
+                    std::lock_guard<std::mutex> lk(mtx);
+                    cc7[ch] = d2;
+                }
+            },
+            []() {});
+        p.setDocument(doc, MappingTrustStatus::Verified);
+        p.start();
+        std::this_thread::sleep_for(std::chrono::milliseconds(120));
+        auto cc7Of = [&](int ch) {
+            std::lock_guard<std::mutex> lk(mtx);
+            auto it = cc7.find(ch);
+            return (it == cc7.end()) ? -1 : it->second;
+        };
+        assert(cc7Of(9) == 100);   // Drum
+        assert(cc7Of(10) == 90);   // Perc
+        assert(cc7Of(8) == 110);   // Bass
+        assert(cc7Of(11) == 127);  // Acc1
+        assert(cc7Of(15) == 108);  // Acc5
+
+        p.setTrackMute(0, true);  // mute drums
+        assert(cc7Of(9) == 0);
+        p.setTrackMute(0, false); // unmute
+        assert(cc7Of(9) == 100);
+        p.setTrackVolume(2, 42);  // override bass
+        assert(cc7Of(8) == 42);
+        p.setTrackVolume(2, -1);  // volta ao volume do estilo
+        assert(cc7Of(8) == 110);
+        p.stop();
+    }
     std::cout << "KorgMidiStylePlayerTests: ALL PASSED\n";
     return 0;
 }

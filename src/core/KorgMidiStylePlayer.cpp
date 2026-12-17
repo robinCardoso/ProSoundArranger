@@ -182,6 +182,48 @@ void KorgMidiStylePlayer::setActiveCv(int cv) noexcept {
     pendingCv_.store(cv, std::memory_order_relaxed);
 }
 
+int KorgMidiStylePlayer::effectiveTrackVolume(int trackId) const noexcept {
+    if (trackId < 0 || trackId >= 8) {
+        return 100;
+    }
+    if (trackMuted_[trackId].load(std::memory_order_relaxed)) {
+        return 0;
+    }
+    const int overrideVal = trackVolumeOverride_[trackId].load(std::memory_order_relaxed);
+    const int value = (overrideVal >= 0) ? overrideVal
+                                          : trackExpression_[trackId].load(std::memory_order_relaxed);
+    return std::clamp(value, 0, 127);
+}
+
+void KorgMidiStylePlayer::sendTrackVolume(int trackId) noexcept {
+    if (trackId < 0 || trackId >= 8 || !sender_) {
+        return;
+    }
+    const int ch = activeChannel_[trackId].load(std::memory_order_relaxed);
+    if (ch < 0) {
+        return;
+    }
+    sender_(ch, static_cast<std::uint8_t>(0xB0 | (ch & 0x0F)), 7,
+            static_cast<std::uint8_t>(effectiveTrackVolume(trackId)),
+            midi::MappingTrustStatus::Draft);
+}
+
+void KorgMidiStylePlayer::setTrackMute(int trackId, bool muted) noexcept {
+    if (trackId < 0 || trackId >= 8) {
+        return;
+    }
+    trackMuted_[trackId].store(muted, std::memory_order_relaxed);
+    sendTrackVolume(trackId);
+}
+
+void KorgMidiStylePlayer::setTrackVolume(int trackId, int volume) noexcept {
+    if (trackId < 0 || trackId >= 8) {
+        return;
+    }
+    trackVolumeOverride_[trackId].store(std::clamp(volume, -1, 127), std::memory_order_relaxed);
+    sendTrackVolume(trackId);
+}
+
 KorgStyleElementId KorgMidiStylePlayer::activeElement() const noexcept {
     return static_cast<KorgStyleElementId>(activeElement_.load(std::memory_order_relaxed));
 }
@@ -266,7 +308,9 @@ void KorgMidiStylePlayer::runLoop() {
     // Bank/PC por trilha ANTES das notas (Korg: CC0=MSB, CC32=LSB, PC).
     auto sendBankPc = [&](const QList<KorgStyleTrackData>& tracks) {
         if (!sender_) return;
-        for (const auto& track : tracks) {
+        const int nTracks = std::min(static_cast<int>(tracks.size()), 8);
+        for (int i = 0; i < nTracks; ++i) {
+            const auto& track = tracks[i];
             const int ch = track.midiChannel;
             if (ch < 0 || ch > 15) continue;
             sender_(ch, static_cast<std::uint8_t>(0xB0 | ch), 0,
@@ -275,6 +319,9 @@ void KorgMidiStylePlayer::runLoop() {
                     static_cast<std::uint8_t>(track.lsb & 0x7F), localTrust);
             sender_(ch, static_cast<std::uint8_t>(0xC0 | ch),
                     static_cast<std::uint8_t>(track.program & 0x7F), 0, localTrust);
+            // Fase 2 (Mixer): aplica o volume do estilo (TrackConfig expression) por trilha.
+            sender_(ch, static_cast<std::uint8_t>(0xB0 | ch), 7,
+                    static_cast<std::uint8_t>(effectiveTrackVolume(i)), localTrust);
         }
     };
 
@@ -364,6 +411,12 @@ void KorgMidiStylePlayer::runLoop() {
         curElem = elem;
         curCv = cv;
         section = sectionTracks(curElem, curCv);
+        const int nTracksCfg = std::min<int>(static_cast<int>(section.size()), 8);
+        for (int i = 0; i < nTracksCfg; ++i) {
+            activeChannel_[i].store(section[i].midiChannel, std::memory_order_relaxed);
+            trackExpression_[i].store(std::clamp(section[i].expression, 0, 127),
+                                      std::memory_order_relaxed);
+        }
         evs = buildEvs(section);
         sendBankPc(section);
         lengthTicks = sectionLength(curElem, curCv);

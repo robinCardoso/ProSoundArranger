@@ -51,6 +51,7 @@ struct KorgStyleTrackData {
     int msb{0};   ///< Bank Select MSB (CC0) do Track Config
     int lsb{0};   ///< Bank Select LSB (CC32) do Track Config
     int program{0}; ///< Program Change do Track Config
+    int expression{127}; ///< Volume do Track Config (0..127) — enviado como CC7
     QList<KorgStyleMidiEvent> events;
 };
 

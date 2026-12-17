@@ -304,6 +304,12 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         core_.setBpm(static_cast<double>(bpm));
         if (korgStylePlayer_) korgStylePlayer_->setBpm(bpm > 0 ? bpm : 120);
     });
+    connect(padsAuxPanel, &PadsAuxPanel::trackMuted, this, [this](int trackId, bool muted) {
+        if (korgStylePlayer_) {
+            korgStylePlayer_->setTrackMute(trackId, muted);
+        }
+        qWarning() << "[MIX] track" << trackId << (muted ? "MUTE" : "unmute");
+    });
     connect(padsAuxPanel, &PadsAuxPanel::transposeChanged, lcdPanel_, &LcdPanel::setTransposeText);
     connect(lcdPanel_, &LcdPanel::testToneToggled, this, [this](bool checked) {
         core_.setTestToneEnabled(checked);

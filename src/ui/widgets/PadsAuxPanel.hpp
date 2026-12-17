@@ -17,6 +17,7 @@ public:
 
 signals:
     void padTriggered(int padIndex, const QString& padName);
+    void trackMuted(int trackId, bool muted);  ///< Fase 2: mixer do estilo (0=Drum .. 7=Acc5)
     void bpmChanged(int bpm);
     void octaveChanged(int octave);
     void transposeChanged(int transpose);
