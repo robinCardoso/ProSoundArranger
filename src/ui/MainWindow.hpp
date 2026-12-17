@@ -9,6 +9,7 @@
 #include "core/SoundLibraryController.hpp"
 
 #include <QMainWindow>
+#include <array>
 #include <atomic>
 #include <memory>
 #include <thread>
@@ -31,6 +32,8 @@ class KorgMidiRouter;
 }
 
 namespace prosound::ui {
+
+class MixerPanel;
 
 class LcdPanel;
 class RhythmStrip;
@@ -68,6 +71,7 @@ private slots:
 
 private:
     void configureKorgStripForDocument(const core::KorgStyleDocument& doc);
+    void refreshKorgMixerMutes();
     static QString korgElementName(int elementId);
 
     core::ArrangerCore& core_;
@@ -92,6 +96,9 @@ private:
     bool syncStartArmed_{false};
     bool korgStyleLoaded_{false};
     RhythmStrip* rhythmStrip_{nullptr};
+    MixerPanel* mixerPanel_{nullptr};
+    std::array<bool, 16> midiMixMute_{};
+    std::array<bool, 16> midiMixSolo_{};
     bool simulateNoKorg_{false};
     QStringList simulationLog_;
     QTimer* midiPlaybackTimer_{nullptr};

@@ -208,6 +208,22 @@ void KorgMidiStylePlayer::sendTrackVolume(int trackId) noexcept {
             midi::MappingTrustStatus::Draft);
 }
 
+namespace {
+int korgTrackIdForChannel(int ch) noexcept {
+    switch (ch) {
+    case 9: return 0;  // Drum
+    case 10: return 1; // Perc
+    case 8: return 2;  // Bass
+    case 11: return 3; // Acc1
+    case 12: return 4; // Acc2
+    case 13: return 5; // Acc3
+    case 14: return 6; // Acc4
+    case 15: return 7; // Acc5
+    default: return -1;
+    }
+}
+} // namespace
+
 void KorgMidiStylePlayer::setTrackMute(int trackId, bool muted) noexcept {
     if (trackId < 0 || trackId >= 8) {
         return;
@@ -222,6 +238,24 @@ void KorgMidiStylePlayer::setTrackVolume(int trackId, int volume) noexcept {
     }
     trackVolumeOverride_[trackId].store(std::clamp(volume, -1, 127), std::memory_order_relaxed);
     sendTrackVolume(trackId);
+}
+
+bool KorgMidiStylePlayer::setTrackMuteByChannel(int channel, bool muted) noexcept {
+    const int id = korgTrackIdForChannel(channel);
+    if (id < 0) {
+        return false;
+    }
+    setTrackMute(id, muted);
+    return true;
+}
+
+bool KorgMidiStylePlayer::setTrackVolumeByChannel(int channel, int volume) noexcept {
+    const int id = korgTrackIdForChannel(channel);
+    if (id < 0) {
+        return false;
+    }
+    setTrackVolume(id, volume);
+    return true;
 }
 
 KorgStyleElementId KorgMidiStylePlayer::activeElement() const noexcept {

@@ -635,6 +635,22 @@ int main() {
         assert(cc7Of(8) == 42);
         p.setTrackVolume(2, -1);  // volta ao volume do estilo
         assert(cc7Of(8) == 110);
+
+        // MIXER MIDI 16 -> trilhas Korg por canal (9=Drum,10=Perc,8=Bass,11..15=Acc1..5)
+        assert(p.setTrackMuteByChannel(9, true));
+        assert(cc7Of(9) == 0);
+        assert(p.setTrackMuteByChannel(9, false));
+        assert(cc7Of(9) == 100);
+        assert(p.setTrackVolumeByChannel(8, 55));
+        assert(cc7Of(8) == 55);
+        assert(p.setTrackVolumeByChannel(8, -1));
+        assert(cc7Of(8) == 110);
+        assert(p.setTrackMuteByChannel(11, true)); // Acc1
+        assert(cc7Of(11) == 0);
+        assert(p.setTrackMuteByChannel(11, false));
+        assert(cc7Of(11) == 127);
+        assert(!p.setTrackMuteByChannel(3, true)); // ch3 nao e trilha de estilo
+        assert(!p.setTrackVolumeByChannel(0, 10));
         p.stop();
     }
     std::cout << "KorgMidiStylePlayerTests: ALL PASSED\n";

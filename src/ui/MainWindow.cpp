@@ -90,6 +90,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
     leftGrid->setSpacing(10);
 
     auto* mixerPanel = new MixerPanel(leftWorkspace);
+    mixerPanel_ = mixerPanel;
     auto* padsAuxPanel = new PadsAuxPanel(leftWorkspace);
     leftGrid->addWidget(mixerPanel, 5);
     leftGrid->addWidget(padsAuxPanel, 4);
@@ -303,12 +304,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         padsAuxPanel->setBpmValue(bpm);
         core_.setBpm(static_cast<double>(bpm));
         if (korgStylePlayer_) korgStylePlayer_->setBpm(bpm > 0 ? bpm : 120);
-    });
-    connect(padsAuxPanel, &PadsAuxPanel::trackMuted, this, [this](int trackId, bool muted) {
-        if (korgStylePlayer_) {
-            korgStylePlayer_->setTrackMute(trackId, muted);
-        }
-        qWarning() << "[MIX] track" << trackId << (muted ? "MUTE" : "unmute");
     });
     connect(padsAuxPanel, &PadsAuxPanel::transposeChanged, lcdPanel_, &LcdPanel::setTransposeText);
     connect(lcdPanel_, &LcdPanel::testToneToggled, this, [this](bool checked) {
@@ -1422,12 +1417,20 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 (*midiUserVolOverride)[static_cast<std::size_t>(ch)].store(true, std::memory_order_relaxed);
             }
             if (libraryController_) libraryController_->setMidiChannelVolume(ch, vol);
+            // Reuso do MIXER MIDI 16: canais 8..15 (CH 9..16) tambem controlam as trilhas Korg.
+            if (korgStylePlayer_ && ch >= 8 && ch <= 15) {
+                korgStylePlayer_->setTrackVolumeByChannel(ch, vol);
+            }
         });
         connect(mixerPanel, &MixerPanel::midiChannelMuteToggled, this, [this](int ch, bool muted) {
+            if (ch >= 0 && ch < 16) midiMixMute_[static_cast<std::size_t>(ch)] = muted;
             if (libraryController_) libraryController_->setMidiChannelMute(ch, muted);
+            refreshKorgMixerMutes();
         });
         connect(mixerPanel, &MixerPanel::midiChannelSoloToggled, this, [this](int ch, bool soloed) {
+            if (ch >= 0 && ch < 16) midiMixSolo_[static_cast<std::size_t>(ch)] = soloed;
             if (libraryController_) libraryController_->setMidiChannelSolo(ch, soloed);
+            refreshKorgMixerMutes();
         });
 
         if (auto* menuView = lcdPanel_->menuView()) {
@@ -2563,6 +2566,24 @@ bool MainWindow::korgPlaying() const {
     return korgStylePlayer_ && korgStylePlayer_->isPlaying();
 }
 
+void MainWindow::refreshKorgMixerMutes() {
+    if (!korgStylePlayer_) {
+        return;
+    }
+    bool anySolo = false;
+    for (int ch = 8; ch <= 15; ++ch) {
+        if (midiMixSolo_[static_cast<std::size_t>(ch)]) {
+            anySolo = true;
+            break;
+        }
+    }
+    for (int ch = 8; ch <= 15; ++ch) {
+        const bool muted = anySolo ? !midiMixSolo_[static_cast<std::size_t>(ch)]
+                                   : midiMixMute_[static_cast<std::size_t>(ch)];
+        korgStylePlayer_->setTrackMuteByChannel(ch, muted);
+    }
+}
+
 bool MainWindow::loadKorgStyleFile(const QString& styFilePath, int internalIndex) {
     core::KorgStyleBank bank;
     if (!bank.loadFromFile(styFilePath)) {
@@ -2580,6 +2601,14 @@ bool MainWindow::loadKorgStyleFile(const QString& styFilePath, int internalIndex
         lcdPanel_->setBpmValue(doc.tempoBpm);
         // Nome do ritmo no LCD (nunca sobrescrito por clique de secao).
         lcdPanel_->setStyleStateText(QFileInfo(styFilePath).completeBaseName());
+    }
+    if (mixerPanel_) {
+        // Nomes das trilhas do estilo nos canais do MIXER MIDI 16 (CH 9..16 = indice 8..15).
+        static const int kStyleChIdx[8] = {8, 9, 7, 10, 11, 12, 13, 14}; // Drum,Perc,Bass,Acc1..5
+        static const char* kStyleNames[8] = {"Drums", "Perc", "Bass", "Acc1", "Acc2", "Acc3", "Acc4", "Acc5"};
+        for (int i = 0; i < 8; ++i) {
+            mixerPanel_->setMidiChannelInstrument(kStyleChIdx[i], QString::fromLatin1(kStyleNames[i]));
+        }
     }
     korgStyleLoaded_ = true;
     korgChordRecognizer_.clear();

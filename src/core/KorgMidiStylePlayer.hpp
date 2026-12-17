@@ -45,6 +45,9 @@ public:
     /// Volume: 0..127 = valor fixo; -1 = usar o volume gravado no estilo (TrackConfig expression).
     void setTrackMute(int trackId, bool muted) noexcept;
     void setTrackVolume(int trackId, int volume) noexcept;
+    /// Variantes por canal MIDI (9=Drum,10=Perc,8=Bass,11..15=Acc1..5), usadas pelo MIXER MIDI 16.
+    bool setTrackMuteByChannel(int channel, bool muted) noexcept;
+    bool setTrackVolumeByChannel(int channel, int volume) noexcept;
     KorgStyleElementId activeElement() const noexcept;
 
     /// ACCOMP ON/OFF. OFF = so Drums (canal 9); silencia Bass/Perc/Acc.

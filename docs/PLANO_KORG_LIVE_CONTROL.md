@@ -213,7 +213,7 @@ Configuração do teclado (exemplo Pa700; ajuste por modelo):
 - `KorgMidiStylePlayer`: envia **CC7** por trilha ao (re)montar a secao (junto com Bank/PC), API publica:
   - `setTrackMute(trackId 0..7, bool muted)` — envia CC7=0/RESTORE imediatamente,
   - `setTrackVolume(trackId, 0..127 | -1 auto)` — override persistente.
-- UI: novo bloco **STYLE MIX** no painel auxiliar (PadsAuxPanel) com 8 toggles DRM/PRC/BASS/A1..A5 (mute por trilha), ligados a `setTrackMute`.
+- UI: **reaproveita o MIXER MIDI 16** (MixerPanel) em vez de um bloco novo: CH 9..16 (canais 8..15) controlam as trilhas Korg via `setTrackVolumeByChannel` / `setTrackMuteByChannel` (fader, M, S com logica de solo, nomes Drums/Perc/Bass/Acc1..5 ao carregar o .STY). O bloco STYLE MIX do PadsAuxPanel foi REMOVIDO.
 - Testado: `KorgMidiStylePlayerTests` (novo bloco 10) — CC7 por trilha do arquivo, mute->0, restore, override e retorno ao estilo.
 - Falta da Fase 2: faders de volume (so mute por enquanto); opcao CC11 (Expression) no lugar de CC7.
 
