@@ -49,6 +49,7 @@ private:
     QLabel* transposeLabel_{nullptr};
     QDial* balanceDial_{nullptr};
     QDial* masterDial_{nullptr};
+    QLabel* bpmLabel_{nullptr};
     QLabel* balanceLabel_{nullptr};
     QLabel* masterLabel_{nullptr};
     int octave_{0};

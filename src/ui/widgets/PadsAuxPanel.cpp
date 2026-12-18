@@ -99,22 +99,6 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
     auxLayout->setContentsMargins(10, 10, 10, 10);
     auxLayout->setSpacing(10);
 
-    auto* dialOctTrRow = new QHBoxLayout();
-    dialOctTrRow->setSpacing(8);
-    auto* dialCol = new QVBoxLayout();
-    auto* dialTitle = new QLabel("VALUE", auxBox);
-    dialTitle->setAlignment(Qt::AlignCenter);
-    dialTitle->setObjectName("auxTitle");
-    valueDial_ = new RoundKnob(auxBox);
-    valueDial_->setRange(30, 300);
-    valueDial_->setValue(120);
-    valueDial_->setNotchesVisible(true);
-    valueDial_->setFixedSize(54, 54);
-    connect(valueDial_, &QDial::valueChanged, this, &PadsAuxPanel::bpmChanged);
-    dialCol->addWidget(dialTitle);
-    dialCol->addWidget(valueDial_, 0, Qt::AlignCenter);
-    dialOctTrRow->addLayout(dialCol);
-
     auto makeCompactHwBtn = [this](const QString& text, const QString& ledColor) {
         auto* container = new QWidget(this);
         container->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
@@ -153,9 +137,38 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
         return std::pair<QWidget*, QPushButton*>{container, btn};
     };
 
+    // OPCAO A — linha unica: VALUE | OCT/TR (2x3) | BALANCE (+C) | MASTER
+    auto* generalRow = new QHBoxLayout();
+    generalRow->setSpacing(10);
+
+    // VALUE (BPM)
+    auto* valCol = new QVBoxLayout();
+    valCol->setSpacing(2);
+    auto* valTitle = new QLabel("VALUE", auxBox);
+    valTitle->setAlignment(Qt::AlignCenter);
+    valTitle->setObjectName("auxTitle");
+    valueDial_ = new RoundKnob(auxBox);
+    valueDial_->setRange(30, 300);
+    valueDial_->setValue(120);
+    valueDial_->setFixedSize(52, 52);
+    valueDial_->setToolTip("VALUE / BPM do ritmo");
+    bpmLabel_ = new QLabel("120", auxBox);
+    bpmLabel_->setAlignment(Qt::AlignCenter);
+    bpmLabel_->setObjectName("bpmValueLabel");
+    connect(valueDial_, &QDial::valueChanged, this, [this](int v) {
+        if (bpmLabel_) bpmLabel_->setText(QString::number(v));
+        emit bpmChanged(v);
+    });
+    valCol->addWidget(valTitle);
+    valCol->addWidget(valueDial_, 0, Qt::AlignCenter);
+    valCol->addWidget(bpmLabel_);
+    generalRow->addLayout(valCol);
+
+    // OCT / TR (2 linhas x 3)
     auto* octTrCol = new QVBoxLayout();
-    octTrCol->setSpacing(6);
+    octTrCol->setSpacing(4);
     auto* octRow = new QHBoxLayout();
+    octRow->setSpacing(6);
     auto [octDownW, octDown] = makeCompactHwBtn("OCT -", "#4fc3f7");
     octaveLabel_ = new QLabel("OCT: 0", auxBox);
     octaveLabel_->setAlignment(Qt::AlignCenter);
@@ -177,6 +190,7 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
     octTrCol->addLayout(octRow);
 
     auto* trRow = new QHBoxLayout();
+    trRow->setSpacing(6);
     auto [trDownW, trDown] = makeCompactHwBtn("TR -", "#ffb74d");
     transposeLabel_ = new QLabel("TR: 0", auxBox);
     transposeLabel_->setAlignment(Qt::AlignCenter);
@@ -196,25 +210,30 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
     trRow->addWidget(transposeLabel_);
     trRow->addWidget(trUpW);
     octTrCol->addLayout(trRow);
+    generalRow->addLayout(octTrCol);
 
-    dialOctTrRow->addLayout(octTrCol, 1);
-    auxLayout->addLayout(dialOctTrRow);
-
-    // BALANCE / MASTER — knobs redondos no mesmo padrao do VALUE (RoundKnob)
-    auto* knobsRow = new QHBoxLayout();
-    knobsRow->setSpacing(10);
-
+    // BALANCE (+ botao C ao lado do titulo)
     auto* balCol = new QVBoxLayout();
     balCol->setSpacing(2);
     auto* balTitle = new QLabel("BALANCE", auxBox);
     balTitle->setAlignment(Qt::AlignCenter);
     balTitle->setObjectName("auxTitle");
+    auto* balCenterBtn = new QPushButton("C", auxBox);
+    balCenterBtn->setFixedSize(18, 16);
+    balCenterBtn->setToolTip("Centralizar Balance (0)");
+    balCenterBtn->setObjectName("balCenterBtn");
+    auto* balHeader = new QHBoxLayout();
+    balHeader->setSpacing(4);
+    balHeader->addStretch();
+    balHeader->addWidget(balTitle);
+    balHeader->addWidget(balCenterBtn);
+    balHeader->addStretch();
     balanceDial_ = new RoundKnob(auxBox);
     balanceDial_->setRange(-64, 64);
     balanceDial_->setSingleStep(1);
     balanceDial_->setPageStep(8);
     balanceDial_->setValue(0);
-    balanceDial_->setFixedSize(54, 54);
+    balanceDial_->setFixedSize(52, 52);
     balanceDial_->setToolTip("Balance KORG: STYLE x KBD (centro = igual)");
     balanceLabel_ = new QLabel("CENTER (0)", auxBox);
     balanceLabel_->setAlignment(Qt::AlignCenter);
@@ -235,17 +254,13 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
         balanceLabel_->style()->polish(balanceLabel_);
         emit balanceChanged(val);
     });
-    auto* balCenterBtn = new QPushButton("C", auxBox);
-    balCenterBtn->setFixedSize(22, 18);
-    balCenterBtn->setToolTip("Centralizar Balance (0)");
-    balCenterBtn->setObjectName("balCenterBtn");
     connect(balCenterBtn, &QPushButton::clicked, balanceDial_, [this]() { balanceDial_->setValue(0); });
-    balCol->addWidget(balTitle);
+    balCol->addLayout(balHeader);
     balCol->addWidget(balanceDial_, 0, Qt::AlignCenter);
     balCol->addWidget(balanceLabel_);
-    balCol->addWidget(balCenterBtn, 0, Qt::AlignCenter);
-    knobsRow->addLayout(balCol, 1);
+    generalRow->addLayout(balCol);
 
+    // MASTER
     auto* masCol = new QVBoxLayout();
     masCol->setSpacing(2);
     auto* masTitle = new QLabel("MASTER", auxBox);
@@ -256,7 +271,7 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
     masterDial_->setSingleStep(1);
     masterDial_->setPageStep(8);
     masterDial_->setValue(127);
-    masterDial_->setFixedSize(54, 54);
+    masterDial_->setFixedSize(52, 52);
     masterDial_->setToolTip("Master Volume: volume geral de tudo que sai do sistema");
     masterLabel_ = new QLabel("100%", auxBox);
     masterLabel_->setAlignment(Qt::AlignCenter);
@@ -268,13 +283,11 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
     masCol->addWidget(masTitle);
     masCol->addWidget(masterDial_, 0, Qt::AlignCenter);
     masCol->addWidget(masterLabel_);
-    masCol->addStretch(1);
-    knobsRow->addLayout(masCol, 1);
+    generalRow->addLayout(masCol);
 
-    auxLayout->addLayout(knobsRow);
-
-    auxLayout->addStretch(1);
-    auxCol->addWidget(auxBox, 1);
+    auxLayout->addLayout(generalRow);
+    auxCol->addWidget(auxBox, 0);
+    auxCol->addStretch(1);
 
     // (C) KORG CONTROLS Card — padrao da barra inferior (label + hwStripBtn + LED)
     auto* korgCard = new QFrame(this);
@@ -340,6 +353,7 @@ void PadsAuxPanel::setBpmValue(int bpm) {
         valueDial_->blockSignals(true);
         valueDial_->setValue(bpm);
         valueDial_->blockSignals(false);
+        if (bpmLabel_) bpmLabel_->setText(QString::number(bpm));
     }
 }
 

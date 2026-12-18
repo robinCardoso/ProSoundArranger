@@ -382,6 +382,20 @@ QLabel#transposeLabel {
     color: @role-pads;
     border: none;
 }
+QLabel#bpmValueLabel {
+    font-size: 10px;
+    font-weight: bold;
+    color: @led-cyan;
+    border: none;
+}
+
+QLabel#masterLabel {
+    font-size: 10px;
+    font-weight: bold;
+    color: @text-primary;
+    border: none;
+}
+
 QLabel#balanceLabel {
     font-size: 10px;
     font-weight: bold;
