@@ -608,11 +608,11 @@ int main(int argc, char** argv) {
                   QStringLiteral("VALUE: alvo inicial = None (nao mexe em BPM sem clicar)"));
             check(pads->valueDial() && !pads->valueDial()->isEnabled(),
                   QStringLiteral("VALUE: dial desabilitado sem alvo"));
-            // clique no BPM -> VALUE vira BPM
-            QTest::mouseClick(pads->bpmLabel(), Qt::LeftButton);
+            // clique no BPM do LCD -> VALUE vira BPM
+            QTest::mouseClick(spin, Qt::LeftButton);
             QTest::qWait(30);
             check(pads->valueTarget() == ui::PadsAuxPanel::ValueTarget::Bpm,
-                  QStringLiteral("VALUE: clique no label BPM seleciona Bpm"));
+                  QStringLiteral("VALUE: clique no BPM do LCD seleciona Bpm"));
             check(pads->valueDial() && pads->valueDial()->isEnabled(),
                   QStringLiteral("VALUE: dial habilitado com alvo"));
             pads->valueDial()->setValue(150);

@@ -14,6 +14,7 @@
 #include <QMouseEvent>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QStyle>
 #include <QStackedWidget>
 #include <QVBoxLayout>
 
@@ -45,6 +46,8 @@ LcdPanel::LcdPanel(bool audioBackendAvailable, bool audioInitialized, QWidget* p
     bpmSpin_->setValue(0);
     bpmSpin_->setSuffix(" BPM");
     bpmSpin_->setObjectName("lcdBpmSpin");
+    bpmSpin_->setToolTip("BPM (Tempo): clique para o VALUE editar o tempo");
+    bpmSpin_->installEventFilter(this);
 
     testToneButton_ = new QPushButton("440 Hz", lcdTopBar);
     testToneButton_->setCheckable(true);
@@ -191,6 +194,13 @@ void LcdPanel::setBpmValue(int bpm) {
     }
 }
 
+void LcdPanel::setBpmFieldFocused(bool focused) {
+    if (!bpmSpin_) return;
+    bpmSpin_->setProperty("valueFocus", focused);
+    bpmSpin_->style()->unpolish(bpmSpin_);
+    bpmSpin_->style()->polish(bpmSpin_);
+}
+
 int LcdPanel::bpmValue() const {
     return bpmSpin_ ? bpmSpin_->value() : 0;
 }
@@ -238,6 +248,9 @@ void LcdPanel::showMidiPlayer() {
 }
 
 bool LcdPanel::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == bpmSpin_ && event->type() == QEvent::MouseButtonPress) {
+        emit bpmFieldClicked(); // Fase 11: clique no BPM do LCD seleciona o alvo do VALUE
+    }
     if (watched == lcdStack_ && event->type() == QEvent::MouseButtonPress) {
         if (auto* me = static_cast<QMouseEvent*>(event)) {
             QWidget* hit = lcdStack_->childAt(me->pos());

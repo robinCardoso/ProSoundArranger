@@ -26,6 +26,7 @@ public:
 
     void setBpmValue(int bpm);
     int bpmValue() const;
+    void setBpmFieldFocused(bool focused);
     void setTransposeText(int transpose);
     void setChordText(const QString& chordName);
     void setStyleStateText(const QString& text);
@@ -42,6 +43,7 @@ public:
 
 signals:
     void bpmChanged(int bpm);
+    void bpmFieldClicked();
     void testToneToggled(bool enabled);
     void operationModeClicked();
     void deviceVerificationClicked();

@@ -154,16 +154,13 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
     valueDial_->setRange(30, 300);
     valueDial_->setValue(120);
     valueDial_->setFixedSize(52, 52);
-    bpmLabel_ = new QLabel("BPM 120", auxBox);
-    bpmLabel_->setAlignment(Qt::AlignCenter);
-    bpmLabel_->setObjectName("bpmValueLabel");
+    // (sem label fixo sob o VALUE: o alvo e mostrado pelo campo focado; BPM fica no LCD)
     connect(valueDial_, &QDial::valueChanged, this, [this](int v) {
         switch (valueTarget_) {
         case ValueTarget::None:
             break;
         case ValueTarget::Bpm:
             bpm_ = std::clamp(v, 30, 300);
-            if (bpmLabel_) bpmLabel_->setText(QString("BPM %1").arg(bpm_));
             emit bpmChanged(bpm_);
             break;
         case ValueTarget::Balance:
@@ -193,7 +190,6 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
     });
     valCol->addWidget(valTitle);
     valCol->addWidget(valueDial_, 0, Qt::AlignCenter);
-    valCol->addWidget(bpmLabel_);
     generalRow->addLayout(valCol);
 
     // OCT / TR (2 linhas x 3)
@@ -410,7 +406,6 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
         l->setToolTip(tip);
         l->installEventFilter(this);
     };
-    setupField(bpmLabel_, "Clique para o VALUE editar o BPM");
     setupField(balanceLabel_, "Clique para o VALUE editar o BALANCE (STYLE x KBD)");
     setupField(masterLabel_, "Clique para o VALUE editar o MASTER");
     setupField(octaveLabel_, "Clique para o VALUE editar o OCTAVE");
@@ -425,7 +420,6 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
 
 void PadsAuxPanel::setBpmValue(int bpm) {
     bpm_ = std::clamp(bpm, 30, 300);
-    if (bpmLabel_) bpmLabel_->setText(QString("BPM %1").arg(bpm_));
     if (valueTarget_ == ValueTarget::Bpm && valueDial_ && valueDial_->value() != bpm_) {
         QSignalBlocker b(valueDial_);
         valueDial_->setValue(bpm_);
@@ -459,7 +453,6 @@ void PadsAuxPanel::setValueTarget(ValueTarget target, int mixerChannel) {
         l->style()->unpolish(l);
         l->style()->polish(l);
     };
-    setFocusProp(bpmLabel_, target == ValueTarget::Bpm);
     setFocusProp(balanceLabel_, target == ValueTarget::Balance);
     setFocusProp(masterLabel_, target == ValueTarget::Master);
     setFocusProp(octaveLabel_, target == ValueTarget::Octave);
@@ -515,7 +508,6 @@ void PadsAuxPanel::setValueTarget(ValueTarget target, int mixerChannel) {
 
 bool PadsAuxPanel::eventFilter(QObject* watched, QEvent* event) {
     if (event->type() == QEvent::MouseButtonPress) {
-        if (watched == bpmLabel_) { setValueTarget(ValueTarget::Bpm); return true; }
         if (watched == balanceLabel_ || watched == balanceDial_) {
             setValueTarget(ValueTarget::Balance);
             return watched == balanceLabel_;

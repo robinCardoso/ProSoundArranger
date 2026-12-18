@@ -33,7 +33,6 @@ public:
     void setValueTarget(ValueTarget target, int mixerChannel = -1);
     void setValueDialValue(int value);
     QString valueTargetName() const;
-    QLabel* bpmLabel() const noexcept { return bpmLabel_; }
     QLabel* balanceLabel() const noexcept { return balanceLabel_; }
     QLabel* masterLabel() const noexcept { return masterLabel_; }
     QLabel* octaveLabel() const noexcept { return octaveLabel_; }
@@ -73,7 +72,6 @@ private:
     QLabel* transposeLabel_{nullptr};
     QDial* balanceDial_{nullptr};
     QDial* masterDial_{nullptr};
-    QLabel* bpmLabel_{nullptr};
     QLabel* balanceLabel_{nullptr};
     QLabel* masterLabel_{nullptr};
     int octave_{0};

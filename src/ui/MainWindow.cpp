@@ -340,9 +340,17 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 if (target == PadsAuxPanel::ValueTarget::MixerChannel && padsAuxPanel_ && mixerPanel_) {
                     padsAuxPanel_->setValueDialValue(mixerPanel_->midiChannelVolume(ch));
                 }
+                if (lcdPanel_) {
+                    lcdPanel_->setBpmFieldFocused(target == PadsAuxPanel::ValueTarget::Bpm);
+                }
                 qWarning() << "[VALUE] alvo:"
                            << (padsAuxPanel_ ? padsAuxPanel_->valueTargetName() : QString());
             });
+    if (lcdPanel_) {
+        connect(lcdPanel_, &LcdPanel::bpmFieldClicked, this, [this]() {
+            if (padsAuxPanel_) padsAuxPanel_->setValueTarget(PadsAuxPanel::ValueTarget::Bpm);
+        });
+    }
     connect(padsAuxPanel, &PadsAuxPanel::mixerValueChanged, this, [this](int ch, int val) {
         if (mixerPanel_) mixerPanel_->nudgeMidiChannelVolume(ch, val);
     });

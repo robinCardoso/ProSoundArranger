@@ -396,6 +396,11 @@ QLabel#masterLabel {
     border: none;
 }
 
+QSpinBox#lcdBpmSpin[valueFocus="true"] {
+    border: 1px solid @led-cyan;
+    border-radius: 3px;
+}
+
 QLabel[valueFocus="true"] {
     border: 1px solid @led-cyan;
     border-radius: 3px;
