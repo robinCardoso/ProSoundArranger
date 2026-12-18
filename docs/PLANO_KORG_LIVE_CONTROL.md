@@ -208,6 +208,12 @@ Configuração do teclado (exemplo Pa700; ajuste por modelo):
 3. **Opcional (performance)**: mover **SYNC STOP** para a barra inferior, ao lado do **SYNC START** (toggle de performance; o resto continua no card).
 4. **Critérios de aceite**: paridade visual com a barra inferior (mesmo label/LED/altura), nenhum `QPushButton` sem LED nos controles novos, card GENERAL restaurado, screenshot 1366x768 sem sobreposição, E2E 4e/4f + CTest 23/23 verdes (Release e Debug).
 
+**Fase 8 — Registration Memory / unificar os dois `MEMORY`** — A FAZER (diagnostico 2026-12-18)
+- Situacao: existem **dois botoes `MEMORY`** na tela:
+  1. `RegistrationBar` (barra sob o LCD: `BANK | MEMORY | 1..10 | FREEZE`): **UI-only, sem backend** (o botao MEMORY e descartado em `RegistrationBar.cpp`); e uma Registration Memory (bancos/slots) que nunca foi implementada.
+  2. `KORG CONTROLS` (card do PadsAuxPanel): toggle **MEMORY** implementado na Fase 5 — snapshot local (`KorgMemorySnapshot` no `MainWindow`: ligar guarda BPM, volumes/mute/solo do MIDI 16, BASS INV, MAN BASS, SYNC STOP, TEMPO LOCK, AUTO FILL e variacao; desligar restaura).
+- Proposta: implementar de verdade a **Registration Memory** na `RegistrationBar` (bancos 1..10 -> JSON em config; `MEMORY` arma o modo de gravacao; clicar slot 1..10 grava se armado else restaura; `FREEZE` trava os campos) usando `KorgMemorySnapshot` como payload; e **renomear** o toggle do card para **SNAPSHOT** (ou remove-lo, se for redundante). Ate decidir: o `MEMORY` do card e o unico funcional.
+
 **Fase 7 — Polimento**
 - Testes E2E (tempo real com loopback MIDI virtual — loop MIDI); validação no hardware; atualizar skill `korg-style-engine-roadmap` e o README.
 
