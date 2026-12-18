@@ -863,6 +863,83 @@ int main() {
         p.stop();
     }
 
+    // 13. UI/VOLUME - MASTER e BALANCE lado STYLE (permille) no KorgMidiStylePlayer.
+    {
+        KorgStyleTrackData track;
+        track.midiChannel = 9;
+        track.isDrumOrPerc = true;
+        track.msb = 120;
+        track.lsb = 64;
+        track.program = 96;
+        track.expression = 100;
+        track.events.push_back({0, 0x90, 36, 100});
+        KorgStyleElement e;
+        e.id = KorgStyleElementId::Var1;
+        e.hasData = true;
+        e.numerator = 1;
+        e.denominator = 4;
+        e.lengthTicks = kKorgPpqn;
+        e.cvWithDataMask = 1;
+        KorgTrackConfig tc;
+        tc.expression = 100;
+        e.trackCfg.append(tc);
+        KorgChordVariation cv;
+        cv.available = true;
+        cv.lengthTicks = kKorgPpqn;
+        cv.tracks.append(track);
+        e.cvs.append(cv);
+        KorgStyleDocument doc;
+        doc.name = QStringLiteral("VOL");
+        doc.tempoBpm = 300;
+        doc.numerator = 1;
+        doc.lengthTicks = kKorgPpqn;
+        doc.elements.resize(15);
+        doc.elements[0] = e;
+
+        std::mutex mtx;
+        int lastCc7 = -1;
+        KorgMidiStylePlayer p(
+            [&](int ch, std::uint8_t st, std::uint8_t d1, std::uint8_t d2, MappingTrustStatus) {
+                if (ch == 9 && (st & 0xF0) == 0xB0 && d1 == 7) {
+                    std::lock_guard<std::mutex> lk(mtx);
+                    lastCc7 = d2;
+                }
+            },
+            []() {});
+        auto cc7 = [&]() {
+            std::lock_guard<std::mutex> lk(mtx);
+            return lastCc7;
+        };
+        p.setDocument(doc, MappingTrustStatus::Verified);
+        p.setActiveElementImmediate(KorgStyleElementId::Var1);
+
+        p.start();
+        std::this_thread::sleep_for(std::chrono::milliseconds(80));
+        assert(cc7() == 100);
+        p.stop();
+
+        p.setMasterGainPermille(500); // MASTER 50%
+        p.start();
+        std::this_thread::sleep_for(std::chrono::milliseconds(80));
+        assert(cc7() == 50);
+        p.stop();
+
+        p.setMasterGainPermille(1000);
+        p.setStyleBalanceGainPermille(200); // BALANCE: STYLE em 20%
+        p.start();
+        std::this_thread::sleep_for(std::chrono::milliseconds(80));
+        assert(cc7() == 20);
+        p.stop();
+
+        p.setStyleBalanceGainPermille(1000);
+        p.setMasterGainPermille(0); // MASTER 0 = silencio
+        p.start();
+        std::this_thread::sleep_for(std::chrono::milliseconds(80));
+        assert(cc7() == 0);
+        p.stop();
+        p.setMasterGainPermille(1000);
+    }
+
     std::cout << "KorgMidiStylePlayerTests: ALL PASSED\n";
     return 0;
 }

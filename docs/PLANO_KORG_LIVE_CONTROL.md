@@ -228,6 +228,13 @@ Implementado em 2026-12-18:
 - Testes: E2E 4h (slot grava voz+ritmo; FREEZE ON -> so voz; FREEZE OFF -> voz+BPM; `registrations.json` contem o `stylePath`). CTest 23/23 Release e Debug.
 - Hook de automacao: `MainWindow::automationSetVoice(layer, msb, lsb, program, name)` / `automationVoiceName(layer)`.
 
+**Fase 10 — Knobs redondos BALANCE / MASTER (RoundKnob) + backend (KORG Pa)** — DONE (2026-12-18)
+- Semantica KORG (manual Pa700/Pa4X): **MASTER VOLUME** = volume geral do instrumento; **BALANCE** = balanco entre Acompanhamento (**Style**) e Teclado (**Keyboard Set**), centro = igual (pode ser reprogramado em Global > Controllers > Hand para "Accompaniment Volume only").
+- UI: novo widget `ui/widgets/RoundKnob` (QDial com pintura propria: trilho escuro + arco ativo + ticks + ponteiro) usado nos 3: VALUE (30..300), BALANCE (-64..64, centro 0, botao C), MASTER (0..127, label em %). Substituem o QSlider `balanceSlider` e o `ChannelStrip("MASTER")` (que eram UI-only). Accessors `valueDial()/balanceDial()/masterDial()`; sinais `balanceChanged(int)`, `masterVolumeChanged(int)`.
+- Backend: `KorgMidiStylePlayer::setMasterGainPermille` / `setStyleBalanceGainPermille` (multiplicam `scaledTrackVolume`: base x fade x master x style; reenviam CC7 das trilhas ativas). `KorgMidiRouter::setMasterGainPermille` / `setKeyboardBalanceGainPermille` (multiplicam `effectiveVoiceVolume`; `applyLayerVolumes`). `balanceChanged`: >0 (KBD) -> styleGain = (64-val)/64; <0 (STYLE) -> kbdGain = (64+val)/64; 0 = 1000/1000. `masterVolumeChanged`: permille = round(val*1000/127).
+- Testes: `KorgMidiStylePlayerTests` bloco 13 (master 50% -> CC7 50; style 20% -> 20; master 0 -> 0) e E2E 4i (master 0 -> CC7 0; master 127 -> CC7 > 0; balance +64 -> STYLE atenuado CC7 0). CTest 23/23 Release e Debug.
+- Fora do escopo: BALANCE/MASTER nao entram no slot de Registration Memory; modo alternativo "Accompaniment Volume only" do BALANCE nao implementado.
+
 **Fase 7 — Polimento**
 - Testes E2E (tempo real com loopback MIDI virtual — loop MIDI); validação no hardware; atualizar skill `korg-style-engine-roadmap` e o README.
 

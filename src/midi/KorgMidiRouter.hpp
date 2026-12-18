@@ -5,6 +5,7 @@
 #include <QByteArray>
 #include <QObject>
 #include <array>
+#include <atomic>
 #include <functional>
 #include <string>
 #include <utility>
@@ -74,6 +75,8 @@ public:
     int splitPoint() const noexcept { return splitPoint_; }
 
     void setVoiceVolume(int layer0To3, int volume0To127);
+    void setMasterGainPermille(int permille);
+    void setKeyboardBalanceGainPermille(int permille);
     int voiceVolume(int layer0To3) const noexcept;
     bool voiceMuted(int layer0To3) const noexcept;
     bool voiceSoloed(int layer0To3) const noexcept;
@@ -140,6 +143,8 @@ private:
     ReceivedBankProgram lastReceived_{};
     int splitPoint_{60}; // C3
     std::array<VoiceLayerState, 4> layers_{};
+    std::atomic<int> masterGainPermille_{1000};
+    std::atomic<int> kbdBalanceGainPermille_{1000};
     std::string persistencePath_;
     std::array<bool, 16> activeChannels_{};
     std::array<std::vector<int>, 16> activeNotes_;

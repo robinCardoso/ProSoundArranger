@@ -48,6 +48,9 @@ public:
     /// Variantes por canal MIDI (9=Drum,10=Perc,8=Bass,11..15=Acc1..5), usadas pelo MIXER MIDI 16.
     bool setTrackMuteByChannel(int channel, bool muted) noexcept;
     bool setTrackVolumeByChannel(int channel, int volume) noexcept;
+    /// MASTER (volume geral 0..1000 permille) e BALANCE lado STYLE (0..1000 permille).
+    void setMasterGainPermille(int permille) noexcept;
+    void setStyleBalanceGainPermille(int permille) noexcept;
     /// Fase 3: FADE IN/OUT (ramp de CC7 nas trilhas) e RESET ao compasso 1.
     void armFadeIn(int ms) noexcept;    // chamar antes de start(): comeca em volume 0 e sobe
     void startFadeOut(int ms) noexcept; // rampa para 0 e para o player ao terminar
@@ -111,6 +114,8 @@ private:
     std::array<std::atomic<int>, 8> trackVolumeOverride_{{-1, -1, -1, -1, -1, -1, -1, -1}};
     std::array<std::atomic<bool>, 8> trackMuted_{};
     std::atomic<int> fadeGainPermille_{1000};
+    std::atomic<int> masterGainPermille_{1000};
+    std::atomic<int> styleBalanceGainPermille_{1000};
     std::atomic<int> fadeTarget_{1000};
     std::atomic<int> fadeDurationMs_{0};
     std::atomic<bool> resetRequested_{false};

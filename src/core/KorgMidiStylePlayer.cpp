@@ -262,8 +262,22 @@ bool KorgMidiStylePlayer::setTrackVolumeByChannel(int channel, int volume) noexc
 
 int KorgMidiStylePlayer::scaledTrackVolume(int trackId) const noexcept {
     const int base = effectiveTrackVolume(trackId);
-    const int gain = std::clamp(fadeGainPermille_.load(std::memory_order_relaxed), 0, 1000);
-    return (base * gain + 500) / 1000;
+    const int fade = std::clamp(fadeGainPermille_.load(std::memory_order_relaxed), 0, 1000);
+    const int master = std::clamp(masterGainPermille_.load(std::memory_order_relaxed), 0, 1000);
+    const int style = std::clamp(styleBalanceGainPermille_.load(std::memory_order_relaxed), 0, 1000);
+    const long long div = 1000LL * 1000LL * 1000LL;
+    const long long v = static_cast<long long>(base) * fade * master * style;
+    return static_cast<int>(std::clamp<long long>((v + div / 2) / div, 0, 127));
+}
+
+void KorgMidiStylePlayer::setMasterGainPermille(int permille) noexcept {
+    masterGainPermille_.store(std::clamp(permille, 0, 1000), std::memory_order_relaxed);
+    for (int i = 0; i < 8; ++i) sendTrackVolume(i);
+}
+
+void KorgMidiStylePlayer::setStyleBalanceGainPermille(int permille) noexcept {
+    styleBalanceGainPermille_.store(std::clamp(permille, 0, 1000), std::memory_order_relaxed);
+    for (int i = 0; i < 8; ++i) sendTrackVolume(i);
 }
 
 void KorgMidiStylePlayer::armFadeIn(int ms) noexcept {

@@ -1,5 +1,6 @@
 #include "ui/widgets/PadsAuxPanel.hpp"
 #include "ui/widgets/HwStripButton.hpp"
+#include "ui/widgets/RoundKnob.hpp"
 #include "ui/widgets/ChannelStrip.hpp"
 
 #include <QButtonGroup>
@@ -104,7 +105,7 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
     auto* dialTitle = new QLabel("VALUE", auxBox);
     dialTitle->setAlignment(Qt::AlignCenter);
     dialTitle->setObjectName("auxTitle");
-    valueDial_ = new QDial(auxBox);
+    valueDial_ = new RoundKnob(auxBox);
     valueDial_->setRange(30, 300);
     valueDial_->setValue(120);
     valueDial_->setNotchesVisible(true);
@@ -199,51 +200,78 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
     dialOctTrRow->addLayout(octTrCol, 1);
     auxLayout->addLayout(dialOctTrRow);
 
-    // Korg-style BALANCE fader
-    auto* balCol = new QVBoxLayout();
-    balCol->setContentsMargins(6, 2, 0, 2);
-    balCol->setSpacing(2);
+    // BALANCE / MASTER — knobs redondos no mesmo padrao do VALUE (RoundKnob)
+    auto* knobsRow = new QHBoxLayout();
+    knobsRow->setSpacing(10);
 
-    auto* balHeader = new QHBoxLayout();
-    auto* balLbl = new QLabel("BALANCE: CENTER (0)", auxBox);
-    balLbl->setObjectName("balanceLabel");
-    balLbl->setProperty("balState", QStringLiteral("center"));
+    auto* balCol = new QVBoxLayout();
+    balCol->setSpacing(2);
+    auto* balTitle = new QLabel("BALANCE", auxBox);
+    balTitle->setAlignment(Qt::AlignCenter);
+    balTitle->setObjectName("auxTitle");
+    balanceDial_ = new RoundKnob(auxBox);
+    balanceDial_->setRange(-64, 64);
+    balanceDial_->setSingleStep(1);
+    balanceDial_->setPageStep(8);
+    balanceDial_->setValue(0);
+    balanceDial_->setFixedSize(54, 54);
+    balanceDial_->setToolTip("Balance KORG: STYLE x KBD (centro = igual)");
+    balanceLabel_ = new QLabel("CENTER (0)", auxBox);
+    balanceLabel_->setAlignment(Qt::AlignCenter);
+    balanceLabel_->setObjectName("balanceLabel");
+    balanceLabel_->setProperty("balState", QStringLiteral("center"));
+    connect(balanceDial_, &QDial::valueChanged, this, [this](int val) {
+        if (val == 0) {
+            balanceLabel_->setText("CENTER (0)");
+            balanceLabel_->setProperty("balState", QStringLiteral("center"));
+        } else if (val < 0) {
+            balanceLabel_->setText(QString("STYLE +%1").arg(-val));
+            balanceLabel_->setProperty("balState", QStringLiteral("style"));
+        } else {
+            balanceLabel_->setText(QString("KBD +%1").arg(val));
+            balanceLabel_->setProperty("balState", QStringLiteral("kbd"));
+        }
+        balanceLabel_->style()->unpolish(balanceLabel_);
+        balanceLabel_->style()->polish(balanceLabel_);
+        emit balanceChanged(val);
+    });
     auto* balCenterBtn = new QPushButton("C", auxBox);
     balCenterBtn->setFixedSize(22, 18);
     balCenterBtn->setToolTip("Centralizar Balance (0)");
     balCenterBtn->setObjectName("balCenterBtn");
-    balHeader->addWidget(balLbl);
-    balHeader->addStretch(1);
-    balHeader->addWidget(balCenterBtn);
+    connect(balCenterBtn, &QPushButton::clicked, balanceDial_, [this]() { balanceDial_->setValue(0); });
+    balCol->addWidget(balTitle);
+    balCol->addWidget(balanceDial_, 0, Qt::AlignCenter);
+    balCol->addWidget(balanceLabel_);
+    balCol->addWidget(balCenterBtn, 0, Qt::AlignCenter);
+    knobsRow->addLayout(balCol, 1);
 
-    auto* balSlider = new QSlider(Qt::Horizontal, auxBox);
-    balSlider->setRange(-64, 64);
-    balSlider->setValue(0);
-    balSlider->setObjectName("balanceSlider");
-
-    connect(balSlider, &QSlider::valueChanged, this, [balLbl](int val) {
-        if (val == 0) {
-            balLbl->setText("BALANCE: CENTER (0)");
-            balLbl->setProperty("balState", QStringLiteral("center"));
-        } else if (val < 0) {
-            balLbl->setText(QString("BALANCE: STYLE +%1").arg(-val));
-            balLbl->setProperty("balState", QStringLiteral("style"));
-        } else {
-            balLbl->setText(QString("BALANCE: KBD +%1").arg(val));
-            balLbl->setProperty("balState", QStringLiteral("kbd"));
-        }
-        balLbl->style()->unpolish(balLbl);
-        balLbl->style()->polish(balLbl);
+    auto* masCol = new QVBoxLayout();
+    masCol->setSpacing(2);
+    auto* masTitle = new QLabel("MASTER", auxBox);
+    masTitle->setAlignment(Qt::AlignCenter);
+    masTitle->setObjectName("auxTitle");
+    masterDial_ = new RoundKnob(auxBox);
+    masterDial_->setRange(0, 127);
+    masterDial_->setSingleStep(1);
+    masterDial_->setPageStep(8);
+    masterDial_->setValue(127);
+    masterDial_->setFixedSize(54, 54);
+    masterDial_->setToolTip("Master Volume: volume geral de tudo que sai do sistema");
+    masterLabel_ = new QLabel("100%", auxBox);
+    masterLabel_->setAlignment(Qt::AlignCenter);
+    masterLabel_->setObjectName("masterLabel");
+    connect(masterDial_, &QDial::valueChanged, this, [this](int val) {
+        masterLabel_->setText(QString("%1%").arg((val * 100 + 63) / 127));
+        emit masterVolumeChanged(val);
     });
-    connect(balCenterBtn, &QPushButton::clicked, balSlider, [balSlider]() {
-        balSlider->setValue(0);
-    });
+    masCol->addWidget(masTitle);
+    masCol->addWidget(masterDial_, 0, Qt::AlignCenter);
+    masCol->addWidget(masterLabel_);
+    masCol->addStretch(1);
+    knobsRow->addLayout(masCol, 1);
 
-    balCol->addLayout(balHeader);
-    balCol->addWidget(balSlider);
-    auxLayout->addLayout(balCol);
-
-    auxLayout->addWidget(new ChannelStrip("MASTER", "", "#ffffff", false, auxBox));
+    auxLayout->addLayout(knobsRow);
 
     auxLayout->addStretch(1);
     auxCol->addWidget(auxBox, 1);

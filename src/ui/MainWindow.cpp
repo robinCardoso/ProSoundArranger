@@ -306,6 +306,26 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         core_.setBpm(static_cast<double>(bpm));
         if (korgStylePlayer_) korgStylePlayer_->setBpm(bpm > 0 ? bpm : 120);
     });
+    connect(padsAuxPanel, &PadsAuxPanel::balanceChanged, this, [this](int val) {
+        // BALANCE (KORG Pa): <0 prioriza STYLE (atenua KBD); >0 prioriza KBD (atenua STYLE); 0 = centro.
+        int styleGain = 1000;
+        int kbdGain = 1000;
+        if (val > 0) {
+            styleGain = 1000 * (64 - std::clamp(val, 0, 64)) / 64;
+        } else if (val < 0) {
+            kbdGain = 1000 * (64 + std::clamp(val, -64, 0)) / 64;
+        }
+        if (korgStylePlayer_) korgStylePlayer_->setStyleBalanceGainPermille(styleGain);
+        if (korgRouter_) korgRouter_->setKeyboardBalanceGainPermille(kbdGain);
+        qWarning() << "[BALANCE]" << val << "styleGain" << styleGain << "kbdGain" << kbdGain;
+    });
+    connect(padsAuxPanel, &PadsAuxPanel::masterVolumeChanged, this, [this](int val) {
+        // MASTER (KORG Pa): volume geral de tudo que o sistema envia (estilo + vozes).
+        const int permille = (std::clamp(val, 0, 127) * 1000 + 63) / 127;
+        if (korgStylePlayer_) korgStylePlayer_->setMasterGainPermille(permille);
+        if (korgRouter_) korgRouter_->setMasterGainPermille(permille);
+        qWarning() << "[MASTER]" << val << "(" << permille << "permille)";
+    });
     connect(lcdPanel_, &LcdPanel::bpmChanged, this, [this, padsAuxPanel](int bpm) {
         padsAuxPanel->setBpmValue(bpm);
         core_.setBpm(static_cast<double>(bpm));

@@ -42,7 +42,21 @@ bool KorgMidiRouter::isVoiceAudible(int layer0To3) const {
 
 int KorgMidiRouter::effectiveVoiceVolume(int layer0To3) const {
     if (!isVoiceAudible(layer0To3)) return 0;
-    return layers_[static_cast<std::size_t>(layer0To3)].volume;
+    const int base = layers_[static_cast<std::size_t>(layer0To3)].volume;
+    const int master = std::clamp(masterGainPermille_.load(std::memory_order_relaxed), 0, 1000);
+    const int kbdBal = std::clamp(kbdBalanceGainPermille_.load(std::memory_order_relaxed), 0, 1000);
+    const long long v = static_cast<long long>(base) * master * kbdBal;
+    return static_cast<int>(std::clamp<long long>((v + 500000) / 1000000, 0, 127));
+}
+
+void KorgMidiRouter::setMasterGainPermille(int permille) {
+    masterGainPermille_.store(std::clamp(permille, 0, 1000), std::memory_order_relaxed);
+    applyLayerVolumes();
+}
+
+void KorgMidiRouter::setKeyboardBalanceGainPermille(int permille) {
+    kbdBalanceGainPermille_.store(std::clamp(permille, 0, 1000), std::memory_order_relaxed);
+    applyLayerVolumes();
 }
 
 int KorgMidiRouter::voiceVolume(int layer0To3) const noexcept {

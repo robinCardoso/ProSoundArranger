@@ -104,6 +104,8 @@ set(PROSOUND_APP_SOURCES
     src/ui/widgets/ChannelStrip.hpp
     src/ui/widgets/MixerPanel.hpp
     src/ui/widgets/MixerPanel.cpp
+    src/ui/widgets/RoundKnob.hpp
+    src/ui/widgets/RoundKnob.cpp
     src/ui/widgets/PadsAuxPanel.hpp
     src/ui/widgets/PadsAuxPanel.cpp
     src/ui/widgets/RegistrationBar.hpp

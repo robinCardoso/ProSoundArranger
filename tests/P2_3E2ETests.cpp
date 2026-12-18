@@ -18,6 +18,7 @@
 #include <iostream>
 
 #include <QApplication>
+#include <QDial>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -543,6 +544,48 @@ int main(int argc, char** argv) {
                 hasStyle = QString::fromUtf8(rf.readAll()).contains(QStringLiteral("FAVORITE01"));
             }
             check(hasStyle, QStringLiteral("REG: registrations.json guarda o ritmo (stylePath) do slot"));
+        }
+    }
+
+    // (4i) KNOBS BALANCE/MASTER (RoundKnob): master 0 silencia CC7 do estilo; balance p/ KBD atenua STYLE.
+    {
+        auto* pads = findPadsPanel();
+        auto* balDial = pads ? pads->balanceDial() : nullptr;
+        auto* masDial = pads ? pads->masterDial() : nullptr;
+        check(balDial && masDial, QStringLiteral("knobs BALANCE/MASTER (RoundKnob) presentes"));
+        if (balDial && masDial) {
+            check(pads->valueDial() != nullptr, QStringLiteral("knob VALUE presente"));
+            QTest::mouseClick(strip->mainButton(0), Qt::LeftButton);
+            QTest::qWait(30);
+            QTest::mouseClick(strip->startStopButton(), Qt::LeftButton);
+            check(waitFor([&] { return win.korgPlaying(); }, 1500),
+                  QStringLiteral("KNOBS: player tocando"));
+            win.clearSimulationLog();
+            masDial->setValue(0); // MASTER 0 -> CC7 0
+            QTest::qWait(60);
+            check(logHas(win.simulationLog(), QStringLiteral("d1=7 d2=0")),
+                  QStringLiteral("MASTER 0: CC7=0 no log de simulacao"));
+            win.clearSimulationLog();
+            masDial->setValue(127);
+            QTest::qWait(60);
+            bool nonZero = false;
+            for (const QString& l : win.simulationLog()) {
+                const int pos = l.indexOf(QStringLiteral("d1=7 d2="));
+                if (pos >= 0) {
+                    const int v = l.mid(pos + 8).trimmed().toInt();
+                    if (v > 0) { nonZero = true; break; }
+                }
+            }
+            check(nonZero, QStringLiteral("MASTER 127: CC7 volta a > 0"));
+            win.clearSimulationLog();
+            balDial->setValue(64); // BALANCE p/ KBD -> atenua STYLE a 0
+            QTest::qWait(60);
+            check(logHas(win.simulationLog(), QStringLiteral("d1=7 d2=0")),
+                  QStringLiteral("BALANCE +64 (KBD): STYLE atenuado (CC7=0)"));
+            balDial->setValue(0);
+            QTest::qWait(40);
+            QTest::mouseClick(strip->startStopButton(), Qt::LeftButton); // STOP
+            QTest::qWait(60);
         }
     }
 
