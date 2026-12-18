@@ -619,33 +619,35 @@ int main(int argc, char** argv) {
             QTest::qWait(40);
             check(spin && spin->value() == 150,
                   QStringLiteral("VALUE (BPM): girar altera BPM (%1)").arg(spin ? spin->value() : -1));
-            // clique no BALANCE -> VALUE controla balance
+            // BALANCE/MASTER/OCT sao INDEPENDENTES: clicar/girar nao muda o alvo nem o VALUE.
             QTest::mouseClick(pads->balanceLabel(), Qt::LeftButton);
-            QTest::qWait(30);
-            check(pads->valueTarget() == ui::PadsAuxPanel::ValueTarget::Balance,
-                  QStringLiteral("VALUE: clique no label BALANCE seleciona Balance"));
-            pads->valueDial()->setValue(40);
-            QTest::qWait(40);
-            check(pads->balanceDial() && pads->balanceDial()->value() == 40,
-                  QStringLiteral("VALUE (BALANCE): girar move o balanceDial (%1)")
-                      .arg(pads->balanceDial() ? pads->balanceDial()->value() : -1));
-            check(pads->balanceLabel() && pads->balanceLabel()->text().contains(QStringLiteral("KBD +40")),
-                  QStringLiteral("VALUE (BALANCE): label atualiza (%1)")
-                      .arg(pads->balanceLabel() ? pads->balanceLabel()->text() : QString()));
-            pads->balanceDial()->setValue(0);
-            QTest::qWait(30);
-            // clique no OCT -> VALUE controla octave
-            QTest::mouseClick(pads->octaveLabel(), Qt::LeftButton);
-            QTest::qWait(30);
-            check(pads->valueTarget() == ui::PadsAuxPanel::ValueTarget::Octave,
-                  QStringLiteral("VALUE: clique no label OCT seleciona Octave"));
-            pads->valueDial()->setValue(2);
-            QTest::qWait(30);
-            check(pads->octaveLabel() && pads->octaveLabel()->text().contains(QStringLiteral("OCT: 2")),
-                  QStringLiteral("VALUE (OCT): girar altera octave (%1)")
-                      .arg(pads->octaveLabel() ? pads->octaveLabel()->text() : QString()));
-            pads->valueDial()->setValue(0);
             QTest::qWait(20);
+            check(pads->valueTarget() == ui::PadsAuxPanel::ValueTarget::Bpm,
+                  QStringLiteral("BALANCE independente: clique no label nao muda o alvo do VALUE"));
+            pads->balanceDial()->setValue(40);
+            QTest::qWait(30);
+            check(pads->balanceLabel() && pads->balanceLabel()->text().contains(QStringLiteral("KBD +40")),
+                  QStringLiteral("BALANCE independente: dial atualiza label (%1)")
+                      .arg(pads->balanceLabel() ? pads->balanceLabel()->text() : QString()));
+            check(pads->valueDial() && pads->valueDial()->value() == 150,
+                  QStringLiteral("BALANCE independente: nao mexe no VALUE (%1)")
+                      .arg(pads->valueDial() ? pads->valueDial()->value() : -1));
+            pads->balanceDial()->setValue(0);
+            QTest::qWait(20);
+            pads->masterDial()->setValue(100);
+            QTest::qWait(30);
+            check(pads->masterLabel() && pads->masterLabel()->text().contains(QStringLiteral("79%")),
+                  QStringLiteral("MASTER independente: dial atualiza label (%1)")
+                      .arg(pads->masterLabel() ? pads->masterLabel()->text() : QString()));
+            check(pads->valueDial() && pads->valueDial()->value() == 150,
+                  QStringLiteral("MASTER independente: nao mexe no VALUE (%1)")
+                      .arg(pads->valueDial() ? pads->valueDial()->value() : -1));
+            pads->masterDial()->setValue(127);
+            QTest::qWait(20);
+            QTest::mouseClick(pads->octaveLabel(), Qt::LeftButton);
+            QTest::qWait(20);
+            check(pads->valueTarget() == ui::PadsAuxPanel::ValueTarget::Bpm,
+                  QStringLiteral("OCT/TR independentes: clique no label nao muda o alvo do VALUE"));
             // MIXER: clicar no fader do CH 9 (chIndex 8) seleciona o canal p/ o VALUE
             auto* mixer = findMixerPanel();
             check(mixer != nullptr, QStringLiteral("MixerPanel encontrado"));

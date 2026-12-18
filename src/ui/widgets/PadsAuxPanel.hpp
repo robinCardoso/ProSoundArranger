@@ -19,10 +19,6 @@ public:
     enum class ValueTarget {
         None = 0,
         Bpm,
-        Balance,
-        Master,
-        Octave,
-        Transpose,
         MixerChannel
     };
     Q_ENUM(ValueTarget)
@@ -86,8 +82,6 @@ private:
     QPushButton* styleChangeBtn_{nullptr};
     std::array<QPushButton*, 4> stsBtns_{};
 
-protected:
-    bool eventFilter(QObject* watched, QEvent* event) override;
 };
 
 } // namespace prosound::ui

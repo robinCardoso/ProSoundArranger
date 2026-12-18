@@ -163,26 +163,6 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
             bpm_ = std::clamp(v, 30, 300);
             emit bpmChanged(bpm_);
             break;
-        case ValueTarget::Balance:
-            if (balanceDial_ && balanceDial_->value() != v) {
-                balanceDial_->setValue(v); // lambda do balance atualiza label e emite balanceChanged
-            }
-            break;
-        case ValueTarget::Master:
-            if (masterDial_ && masterDial_->value() != v) {
-                masterDial_->setValue(v);
-            }
-            break;
-        case ValueTarget::Octave:
-            octave_ = std::clamp(v, -3, 3);
-            if (octaveLabel_) octaveLabel_->setText(QString("OCT: %1").arg(octave_));
-            emit octaveChanged(octave_);
-            break;
-        case ValueTarget::Transpose:
-            transpose_ = std::clamp(v, -12, 12);
-            if (transposeLabel_) transposeLabel_->setText(QString("TR: %1").arg(transpose_));
-            emit transposeChanged(transpose_);
-            break;
         case ValueTarget::MixerChannel:
             emit mixerValueChanged(valueTargetMixerChannel_, std::clamp(v, 0, 127));
             break;
@@ -205,19 +185,11 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
     connect(octDown, &QPushButton::clicked, this, [this]() {
         octave_ = std::max(-3, octave_ - 1);
         octaveLabel_->setText(QString("OCT: %1").arg(octave_));
-        if (valueTarget_ == ValueTarget::Octave && valueDial_ && valueDial_->value() != octave_) {
-            QSignalBlocker b(valueDial_);
-            valueDial_->setValue(octave_);
-        }
         emit octaveChanged(octave_);
     });
     connect(octUp, &QPushButton::clicked, this, [this]() {
         octave_ = std::min(3, octave_ + 1);
         octaveLabel_->setText(QString("OCT: %1").arg(octave_));
-        if (valueTarget_ == ValueTarget::Octave && valueDial_ && valueDial_->value() != octave_) {
-            QSignalBlocker b(valueDial_);
-            valueDial_->setValue(octave_);
-        }
         emit octaveChanged(octave_);
     });
     octRow->addWidget(octDownW);
@@ -235,19 +207,11 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
     connect(trDown, &QPushButton::clicked, this, [this]() {
         transpose_ = std::max(-12, transpose_ - 1);
         transposeLabel_->setText(QString("TR: %1").arg(transpose_));
-        if (valueTarget_ == ValueTarget::Transpose && valueDial_ && valueDial_->value() != transpose_) {
-            QSignalBlocker b(valueDial_);
-            valueDial_->setValue(transpose_);
-        }
         emit transposeChanged(transpose_);
     });
     connect(trUp, &QPushButton::clicked, this, [this]() {
         transpose_ = std::min(12, transpose_ + 1);
         transposeLabel_->setText(QString("TR: %1").arg(transpose_));
-        if (valueTarget_ == ValueTarget::Transpose && valueDial_ && valueDial_->value() != transpose_) {
-            QSignalBlocker b(valueDial_);
-            valueDial_->setValue(transpose_);
-        }
         emit transposeChanged(transpose_);
     });
     trRow->addWidget(trDownW);
@@ -296,10 +260,6 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
         }
         balanceLabel_->style()->unpolish(balanceLabel_);
         balanceLabel_->style()->polish(balanceLabel_);
-        if (valueTarget_ == ValueTarget::Balance && valueDial_ && valueDial_->value() != val) {
-            QSignalBlocker b(valueDial_);
-            valueDial_->setValue(val);
-        }
         emit balanceChanged(val);
     });
     connect(balCenterBtn, &QPushButton::clicked, balanceDial_, [this]() { balanceDial_->setValue(0); });
@@ -326,10 +286,6 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
     masterLabel_->setObjectName("masterLabel");
     connect(masterDial_, &QDial::valueChanged, this, [this](int val) {
         masterLabel_->setText(QString("%1%").arg((val * 100 + 63) / 127));
-        if (valueTarget_ == ValueTarget::Master && valueDial_ && valueDial_->value() != val) {
-            QSignalBlocker b(valueDial_);
-            valueDial_->setValue(val);
-        }
         emit masterVolumeChanged(val);
     });
     masCol->addWidget(masTitle);
@@ -399,22 +355,11 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
 
     auxCol->addWidget(korgCard, 0);
 
-    // Fase 11 - VALUE contextual: campos clicaveis selecionam o alvo do VALUE.
-    const auto setupField = [this](QLabel* l, const QString& tip) {
-        if (!l) return;
-        l->setCursor(Qt::PointingHandCursor);
-        l->setToolTip(tip);
-        l->installEventFilter(this);
-    };
-    setupField(balanceLabel_, "Clique para o VALUE editar o BALANCE (STYLE x KBD)");
-    setupField(masterLabel_, "Clique para o VALUE editar o MASTER");
-    setupField(octaveLabel_, "Clique para o VALUE editar o OCTAVE");
-    setupField(transposeLabel_, "Clique para o VALUE editar o TRANSPOSE");
-    if (balanceDial_) balanceDial_->installEventFilter(this);
-    if (masterDial_) masterDial_->installEventFilter(this);
+    // Fase 11 - VALUE contextual (KORG): so campos da tela — BPM (LCD) e faders virtuais do MIXER.
+    // BALANCE / MASTER / OCT / TR sao controles independentes (como os knobs/botoes fisicos do KORG).
     if (valueDial_) {
         valueDial_->setEnabled(false); // como no KORG: selecione o campo primeiro
-        valueDial_->setToolTip("VALUE: clique em BPM / BALANCE / MASTER / OCT / TR ou num fader do MIXER e gire");
+        valueDial_->setToolTip("VALUE: clique no BPM do LCD ou num fader do MIXER e gire");
     }
 }
 
@@ -435,10 +380,6 @@ void PadsAuxPanel::setValueDialValue(int value) {
 QString PadsAuxPanel::valueTargetName() const {
     switch (valueTarget_) {
     case ValueTarget::Bpm: return QStringLiteral("BPM");
-    case ValueTarget::Balance: return QStringLiteral("BALANCE");
-    case ValueTarget::Master: return QStringLiteral("MASTER");
-    case ValueTarget::Octave: return QStringLiteral("OCT");
-    case ValueTarget::Transpose: return QStringLiteral("TR");
     case ValueTarget::MixerChannel: return QStringLiteral("MIX CH %1").arg(valueTargetMixerChannel_ + 1);
     default: return QStringLiteral("-");
     }
@@ -447,16 +388,6 @@ QString PadsAuxPanel::valueTargetName() const {
 void PadsAuxPanel::setValueTarget(ValueTarget target, int mixerChannel) {
     valueTarget_ = target;
     valueTargetMixerChannel_ = (target == ValueTarget::MixerChannel) ? std::clamp(mixerChannel, 0, 15) : -1;
-    const auto setFocusProp = [](QLabel* l, bool on) {
-        if (!l) return;
-        l->setProperty("valueFocus", on);
-        l->style()->unpolish(l);
-        l->style()->polish(l);
-    };
-    setFocusProp(balanceLabel_, target == ValueTarget::Balance);
-    setFocusProp(masterLabel_, target == ValueTarget::Master);
-    setFocusProp(octaveLabel_, target == ValueTarget::Octave);
-    setFocusProp(transposeLabel_, target == ValueTarget::Transpose);
     if (valueDial_) {
         const bool enabled = target != ValueTarget::None;
         valueDial_->setEnabled(enabled);
@@ -468,30 +399,6 @@ void PadsAuxPanel::setValueTarget(ValueTarget target, int mixerChannel) {
                 valueDial_->setSingleStep(1);
                 valueDial_->setPageStep(10);
                 valueDial_->setValue(std::clamp(bpm_, 30, 300));
-                break;
-            case ValueTarget::Balance:
-                valueDial_->setRange(-64, 64);
-                valueDial_->setSingleStep(1);
-                valueDial_->setPageStep(8);
-                valueDial_->setValue(balanceDial_ ? balanceDial_->value() : 0);
-                break;
-            case ValueTarget::Master:
-                valueDial_->setRange(0, 127);
-                valueDial_->setSingleStep(1);
-                valueDial_->setPageStep(8);
-                valueDial_->setValue(masterDial_ ? masterDial_->value() : 127);
-                break;
-            case ValueTarget::Octave:
-                valueDial_->setRange(-3, 3);
-                valueDial_->setSingleStep(1);
-                valueDial_->setPageStep(1);
-                valueDial_->setValue(octave_);
-                break;
-            case ValueTarget::Transpose:
-                valueDial_->setRange(-12, 12);
-                valueDial_->setSingleStep(1);
-                valueDial_->setPageStep(2);
-                valueDial_->setValue(transpose_);
                 break;
             case ValueTarget::MixerChannel:
                 valueDial_->setRange(0, 127);
@@ -506,20 +413,6 @@ void PadsAuxPanel::setValueTarget(ValueTarget target, int mixerChannel) {
     emit valueTargetChanged(valueTarget_, valueTargetMixerChannel_);
 }
 
-bool PadsAuxPanel::eventFilter(QObject* watched, QEvent* event) {
-    if (event->type() == QEvent::MouseButtonPress) {
-        if (watched == balanceLabel_ || watched == balanceDial_) {
-            setValueTarget(ValueTarget::Balance);
-            return watched == balanceLabel_;
-        }
-        if (watched == masterLabel_ || watched == masterDial_) {
-            setValueTarget(ValueTarget::Master);
-            return watched == masterLabel_;
-        }
-        if (watched == octaveLabel_) { setValueTarget(ValueTarget::Octave); return true; }
-        if (watched == transposeLabel_) { setValueTarget(ValueTarget::Transpose); return true; }
-    }
-    return QWidget::eventFilter(watched, event);
-}
+
 
 } // namespace prosound::ui
