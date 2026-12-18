@@ -326,6 +326,33 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         if (korgRouter_) korgRouter_->setMasterGainPermille(permille);
         qWarning() << "[MASTER]" << val << "(" << permille << "permille)";
     });
+
+    // Fase 11 - VALUE contextual: alvo selecionado por clique (labels) ou fader do MIXER.
+    connect(mixerPanel, &MixerPanel::midiChannelFocused, this, [this](int ch) {
+        if (padsAuxPanel_) {
+            padsAuxPanel_->setValueTarget(PadsAuxPanel::ValueTarget::MixerChannel, ch);
+            padsAuxPanel_->setValueDialValue(mixerPanel_->midiChannelVolume(ch));
+            qWarning() << "[VALUE] foco no canal" << (ch + 1) << "(MIXER)";
+        }
+    });
+    connect(padsAuxPanel, &PadsAuxPanel::valueTargetChanged, this,
+            [this](PadsAuxPanel::ValueTarget target, int ch) {
+                if (target == PadsAuxPanel::ValueTarget::MixerChannel && padsAuxPanel_ && mixerPanel_) {
+                    padsAuxPanel_->setValueDialValue(mixerPanel_->midiChannelVolume(ch));
+                }
+                qWarning() << "[VALUE] alvo:"
+                           << (padsAuxPanel_ ? padsAuxPanel_->valueTargetName() : QString());
+            });
+    connect(padsAuxPanel, &PadsAuxPanel::mixerValueChanged, this, [this](int ch, int val) {
+        if (mixerPanel_) mixerPanel_->nudgeMidiChannelVolume(ch, val);
+    });
+    connect(mixerPanel, &MixerPanel::midiChannelVolumeChanged, this, [this](int ch, int vol) {
+        if (padsAuxPanel_ &&
+            padsAuxPanel_->valueTarget() == PadsAuxPanel::ValueTarget::MixerChannel &&
+            padsAuxPanel_->valueTargetMixerChannel() == ch) {
+            padsAuxPanel_->setValueDialValue(vol);
+        }
+    });
     connect(lcdPanel_, &LcdPanel::bpmChanged, this, [this, padsAuxPanel](int bpm) {
         padsAuxPanel->setBpmValue(bpm);
         core_.setBpm(static_cast<double>(bpm));

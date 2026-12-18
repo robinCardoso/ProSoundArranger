@@ -90,6 +90,7 @@ public:
         col->addLayout(row);
 
         connect(fader_, &QSlider::valueChanged, this, &ChannelStrip::volumeChanged);
+        connect(fader_, &QSlider::sliderPressed, this, [this]() { emit focusRequested(); });
         connect(soloBtn_, &QPushButton::toggled, this, &ChannelStrip::soloToggled);
         connect(muteBtn_, &QPushButton::toggled, this, &ChannelStrip::muteToggled);
     }
@@ -99,6 +100,7 @@ signals:
     void muteToggled(bool muted);
     void soloToggled(bool soloed);
     void presetPickRequested();
+    void focusRequested(); ///< usuario tocou no fader (seleciona o canal como alvo do VALUE)
 
 public:
     void resetMuteSolo() {
@@ -128,6 +130,7 @@ public:
     }
 
     int volume() const { return fader_ ? fader_->value() : 0; }
+    QSlider* fader() const noexcept { return fader_; }
 
     void setMuted(bool muted) {
         if (muteBtn_) {

@@ -138,6 +138,9 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
                 connect(strip, &ChannelStrip::presetPickRequested, this, [this, chIdx]() {
                     emit midiChannelPresetRequested(chIdx);
                 });
+                connect(strip, &ChannelStrip::focusRequested, this, [this, chIdx]() {
+                    emit midiChannelFocused(chIdx);
+                });
             }
             m24Strips->append(strip);
             pageRows->addWidget(strip);
@@ -246,6 +249,18 @@ int MixerPanel::midiChannelVolume(int ch) const {
         return midiStrips_[static_cast<std::size_t>(ch)]->volume();
     }
     return 100;
+}
+
+void MixerPanel::nudgeMidiChannelVolume(int ch, int value0To127) {
+    if (ch < 0 || ch >= 16 || !midiStrips_[static_cast<std::size_t>(ch)]) return;
+    const int v = std::clamp(value0To127, 0, 127);
+    midiStrips_[static_cast<std::size_t>(ch)]->setVolume(v); // bloqueia signals do fader
+    emit midiChannelVolumeChanged(ch, v);                    // mesmo caminho do usuario
+}
+
+QSlider* MixerPanel::midiChannelFader(int ch) const {
+    if (ch < 0 || ch >= 16 || !midiStrips_[static_cast<std::size_t>(ch)]) return nullptr;
+    return midiStrips_[static_cast<std::size_t>(ch)]->fader();
 }
 
 void MixerPanel::setMidiChannelMute(int ch, bool muted) {

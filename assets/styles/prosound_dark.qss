@@ -396,6 +396,11 @@ QLabel#masterLabel {
     border: none;
 }
 
+QLabel[valueFocus="true"] {
+    border: 1px solid @led-cyan;
+    border-radius: 3px;
+}
+
 QLabel#balanceLabel {
     font-size: 10px;
     font-weight: bold;

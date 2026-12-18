@@ -4,6 +4,7 @@
 #include <array>
 
 class QPushButton;
+class QSlider;
 class QStackedWidget;
 
 namespace prosound::ui {
@@ -21,6 +22,8 @@ public:
     int midiChannelVolume(int ch) const;
     void setMidiChannelMute(int ch, bool muted);
     void setMidiChannelSolo(int ch, bool soloed);
+    void nudgeMidiChannelVolume(int ch, int value0To127); ///< seta fader e emite midiChannelVolumeChanged
+    QSlider* midiChannelFader(int ch) const;
     void setVoiceInstrument(int layer0To3, const QString& name);
     void setVoiceVolume(int layer0To3, int value0To127);
     void setVoiceMute(int layer0To3, bool muted);
@@ -35,6 +38,7 @@ signals:
     void voiceMuteToggled(int layer0To3, bool muted);
     void voiceSoloToggled(int layer0To3, bool soloed);
     void midiChannelPresetRequested(int ch);
+    void midiChannelFocused(int ch); ///< fader do canal tocado (alvo do VALUE)
     void voicePresetRequested(int layer0To3);
 
 private:

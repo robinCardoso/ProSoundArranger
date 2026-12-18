@@ -9,6 +9,7 @@
 #include "core/ArrangerCore.hpp"
 #include "midi/MidiInputManager.hpp"
 #include "ui/MainWindow.hpp"
+#include "ui/widgets/MixerPanel.hpp"
 #include "ui/widgets/PadsAuxPanel.hpp"
 #include "ui/widgets/RegistrationBar.hpp"
 #include "ui/widgets/RhythmStrip.hpp"
@@ -25,6 +26,7 @@
 #include <QFrame>
 #include <QLabel>
 #include <QPushButton>
+#include <QSlider>
 #include <QSpinBox>
 #include <QStandardPaths>
 #include <QString>
@@ -58,6 +60,13 @@ void check(bool cond, const QString& msg) {
 ui::PadsAuxPanel* findPadsPanel() {
     for (QWidget* w : QApplication::allWidgets()) {
         if (auto* p = qobject_cast<ui::PadsAuxPanel*>(w)) return p;
+    }
+    return nullptr;
+}
+
+ui::MixerPanel* findMixerPanel() {
+    for (QWidget* w : QApplication::allWidgets()) {
+        if (auto* m = qobject_cast<ui::MixerPanel*>(w)) return m;
     }
     return nullptr;
 }
@@ -586,6 +595,80 @@ int main(int argc, char** argv) {
             QTest::qWait(40);
             QTest::mouseClick(strip->startStopButton(), Qt::LeftButton); // STOP
             QTest::qWait(60);
+        }
+    }
+
+    // (4j) FASE 11: VALUE contextual (default None; clicar no campo define o alvo;
+    //      inclui faders do MIXER; so muda BPM quando BPM e o alvo).
+    {
+        auto* pads = findPadsPanel();
+        check(pads != nullptr, QStringLiteral("PadsAuxPanel presente (VALUE)"));
+        if (pads) {
+            check(pads->valueTarget() == ui::PadsAuxPanel::ValueTarget::None,
+                  QStringLiteral("VALUE: alvo inicial = None (nao mexe em BPM sem clicar)"));
+            check(pads->valueDial() && !pads->valueDial()->isEnabled(),
+                  QStringLiteral("VALUE: dial desabilitado sem alvo"));
+            // clique no BPM -> VALUE vira BPM
+            QTest::mouseClick(pads->bpmLabel(), Qt::LeftButton);
+            QTest::qWait(30);
+            check(pads->valueTarget() == ui::PadsAuxPanel::ValueTarget::Bpm,
+                  QStringLiteral("VALUE: clique no label BPM seleciona Bpm"));
+            check(pads->valueDial() && pads->valueDial()->isEnabled(),
+                  QStringLiteral("VALUE: dial habilitado com alvo"));
+            pads->valueDial()->setValue(150);
+            QTest::qWait(40);
+            check(spin && spin->value() == 150,
+                  QStringLiteral("VALUE (BPM): girar altera BPM (%1)").arg(spin ? spin->value() : -1));
+            // clique no BALANCE -> VALUE controla balance
+            QTest::mouseClick(pads->balanceLabel(), Qt::LeftButton);
+            QTest::qWait(30);
+            check(pads->valueTarget() == ui::PadsAuxPanel::ValueTarget::Balance,
+                  QStringLiteral("VALUE: clique no label BALANCE seleciona Balance"));
+            pads->valueDial()->setValue(40);
+            QTest::qWait(40);
+            check(pads->balanceDial() && pads->balanceDial()->value() == 40,
+                  QStringLiteral("VALUE (BALANCE): girar move o balanceDial (%1)")
+                      .arg(pads->balanceDial() ? pads->balanceDial()->value() : -1));
+            check(pads->balanceLabel() && pads->balanceLabel()->text().contains(QStringLiteral("KBD +40")),
+                  QStringLiteral("VALUE (BALANCE): label atualiza (%1)")
+                      .arg(pads->balanceLabel() ? pads->balanceLabel()->text() : QString()));
+            pads->balanceDial()->setValue(0);
+            QTest::qWait(30);
+            // clique no OCT -> VALUE controla octave
+            QTest::mouseClick(pads->octaveLabel(), Qt::LeftButton);
+            QTest::qWait(30);
+            check(pads->valueTarget() == ui::PadsAuxPanel::ValueTarget::Octave,
+                  QStringLiteral("VALUE: clique no label OCT seleciona Octave"));
+            pads->valueDial()->setValue(2);
+            QTest::qWait(30);
+            check(pads->octaveLabel() && pads->octaveLabel()->text().contains(QStringLiteral("OCT: 2")),
+                  QStringLiteral("VALUE (OCT): girar altera octave (%1)")
+                      .arg(pads->octaveLabel() ? pads->octaveLabel()->text() : QString()));
+            pads->valueDial()->setValue(0);
+            QTest::qWait(20);
+            // MIXER: clicar no fader do CH 9 (chIndex 8) seleciona o canal p/ o VALUE
+            auto* mixer = findMixerPanel();
+            check(mixer != nullptr, QStringLiteral("MixerPanel encontrado"));
+            if (mixer) {
+                auto* fader = mixer->midiChannelFader(8);
+                check(fader != nullptr, QStringLiteral("fader do CH 9 acessivel"));
+                if (fader) {
+                    QTest::mouseClick(fader, Qt::LeftButton);
+                    QTest::qWait(30);
+                    check(pads->valueTarget() == ui::PadsAuxPanel::ValueTarget::MixerChannel &&
+                              pads->valueTargetMixerChannel() == 8,
+                          QStringLiteral("VALUE: clique no fader seleciona MIX CH 9"));
+                    pads->valueDial()->setValue(64);
+                    QTest::qWait(40);
+                    check(mixer->midiChannelVolume(8) == 64,
+                          QStringLiteral("VALUE (MIXER): girar muda o volume do CH 9 (%1)")
+                              .arg(mixer->midiChannelVolume(8)));
+                    mixer->nudgeMidiChannelVolume(8, 100);
+                    QTest::qWait(20);
+                }
+            }
+            if (spin) spin->setValue(300); // restaura BPM 300 das cenarios seguintes
+            QTest::qWait(30);
         }
     }
 

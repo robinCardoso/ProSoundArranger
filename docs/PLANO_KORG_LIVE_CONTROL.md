@@ -236,6 +236,13 @@ Implementado em 2026-12-18:
 - **Layout escolhido: Opcao A (linha unica)** (mockups em `docs/ui_mockups/`): `VALUE(52) + label BPM` · `OCT/TR 2x3` · `BALANCE(52) + botao C no titulo` · `MASTER(52) + label %`, tudo numa linha; card GENERAL sem `addStretch` interno (hug content) e `auxCol` com stretch antes do KORG CONTROLS. `RoundKnob` ajustado (knob maior ~0.62 do arco, anel 4px, ticks discretos); QSS: `QLabel#bpmValueLabel` (cyan) e `QLabel#masterLabel` (cor primaria).
 - Fora do escopo: BALANCE/MASTER nao entram no slot de Registration Memory; modo alternativo "Accompaniment Volume only" do BALANCE nao implementado.
 
+**Fase 11 — VALUE contextual (estilo KORG) + alvo no MIXER** — DONE (2026-12-18)
+- KORG: VALUE e um **encoder de contexto** ("selecione o campo, depois gire"); TEMPO so muda quando o campo Tempo e o focado (botoes TEMPO dedicados sao outro controle).
+- `PadsAuxPanel::ValueTarget { None, Bpm, Balance, Master, Octave, Transpose, MixerChannel }` (`valueTarget()`, `setValueTarget()`, `valueDialValue`, `valueTargetName()`, sinais `valueTargetChanged`, `mixerValueChanged`).
+- Default **None** -> `valueDial_` **desabilitado** (nao mexe em BPM sem selecionar). Clique no label (`BPM 120`, `CENTER (0)`, `100%`, `OCT: 0`, `TR: 0`) ou no dial `balanceDial_/masterDial_` seleciona o alvo (highlight `valueFocus=true` via QSS). Giro do VALUE aplica no alvo (faixa/passo de cada um), sincroniza o controle do alvo nos dois sentidos (VALUE <-> balanceDial_/masterDial_/labels) e emite o mesmo sinal de cada parametro (`bpmChanged/balanceChanged/masterVolumeChanged/octaveChanged/transposeChanged`).
+- MIXER: `ChannelStrip::focusRequested` (sliderPressed do fader) -> `MixerPanel::midiChannelFocused(ch)`; `MixerPanel::nudgeMidiChannelVolume(ch, v)` (set fader + emite `midiChannelVolumeChanged` como o usuario) e `midiChannelFader(ch)`. MainWindow: foco no fader -> VALUE target `MixerChannel` (0..127) com valor atual; giro -> `nudgeMidiChannelVolume`; fader movido -> VALUE acompanha.
+- Testes: E2E 4j (alvo None + dial desabilitado; clique BPM -> VALUE 150 muda LCD; clique BALANCE -> VALUE 40 move balanceDial/label; clique OCT -> VALUE 2; clique no fader CH 9 -> VALUE 64 muda volume do canal). CTest 23/23 Release e Debug.
+
 **Fase 7 — Polimento**
 - Testes E2E (tempo real com loopback MIDI virtual — loop MIDI); validação no hardware; atualizar skill `korg-style-engine-roadmap` e o README.
 
