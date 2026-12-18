@@ -3,7 +3,7 @@ name: korg-style-engine-roadmap
 description: Estado completo e atual (2026-12-18) do motor de ritmos KORG no ProSound Arranger — parser .STY (KORF), Elementos/CVs/NTT, motor real-time, botoes Korg (MAIN/INTRO/FILL/BREAK/ENDING/SYNC START/AUTO FILL/ACCOMP/SYNC STOP/FADE/TAP-RESET), MIXER MIDI 16 reaproveitado (CC7/mute/solo das trilhas), BASS INVERSION/MANUAL BASS, STS 1..4 via Control channel, TEMPO LOCK/MEMORY/STYLE CHANGE, telemetria no LCD, acordes->CV/NTT, testes e invariantes. Use ao mexer em KorgStyleModel / KorgMidiStylePlayer / RhythmStrip / MixerPanel / PadsAuxPanel / MainWindow.
 ---
 
-# KORG Style Engine + Controles (P2.0 → Fase 5) — Estado Atual
+# KORG Style Engine + Controles + Registration Memory (P2.0 → Fase 9) — Estado Atual
 
 > Leia junto com `pro-sound-architecture/SKILL.md` (regras de camadas) e `korg-set-style-importer/SKILL.md` (importacao `.SET`/`.STY`). Nunca sobrescreva `KorgStyleModel.cpp` inteiro: alteracoes sao incrementais e o `KorgStyleModelTests` guarda a regressao.
 > Docs do plano: `docs/PLANO_KORG_LIVE_CONTROL.md` (arquitetura App=arranjador, Korg=modulo sonoro + fases 1..5) e `docs/PA700_SETUP.md` (setup do Pa700: canais MIDI IN, Control, STS).
@@ -47,10 +47,10 @@ Arquivos principais:
 - `src/core/ChordRecognizer.{hpp,cpp}` — `ChordResult{valid, root, bass, name, quality}`; `quality` = indice do template (0=Major, 1=Minor, 2=Dim, 3=Aug, 4=Sus2, 5=Sus4, 6=Maj7, 7=Dom7, 8=m7, 9=mMaj7, 10=dim7, 11=m7b5, 12=6, 13=m6, 14=add9).
 - `src/ui/widgets/HwStripButton.{hpp,cpp}` — componente padrao de botao do sistema: label (`hwStripLabel`) + `QPushButton` (`hwStripBtn`) + LED (`hwLed`, `ledRole`/`ledOn`); `Mode::Toggle` (LED aceso quando checked) e `Mode::Momentary` (LED aceso enquanto pressionado); `setAvailable()`, `setChecked()` (sem sinais), `button()`. Usado pelo `RhythmStrip` e pelo card KORG CONTROLS.
 - `src/ui/widgets/RhythmStrip.{hpp,cpp}` — botoes de secao (`elementSelected(id)`), disponibilidade (`setElementAvailability`), ativo/pendente (`setActiveElement`/`setPendingElement`, blink 80 ms), `setKorgElementMode` (Korg vs Yamaha), **SYNC START** e **SYNC STOP** (na barra, lado a lado: `syncStartToggled`/`syncStopToggled`, accessors `syncStartButton()`/`syncStopButton()`), **FADE** (`fadeRequested`) e **TAP/RESET** (`tapResetRequested`), `autoFillButton()`/`fadeButton()`/`tapResetButton()`.
-- `src/ui/widgets/MixerPanel.{hpp,cpp}` + `ChannelStrip.{hpp,cpp}` — **MIXER MIDI 16** (reaproveitado para as trilhas Korg nos canais 8..15), setters/getters usados pelo snapshot MEMORY: `setMidiChannelVolume/Mute/Solo` + `midiChannelVolume()`; `ChannelStrip` tem `volume()/setMuted()/setSoloed()`.
+- `src/ui/widgets/MixerPanel.{hpp,cpp}` + `ChannelStrip.{hpp,cpp}` — **MIXER MIDI 16** (reaproveitado para as trilhas Korg nos canais 8..15), setters/getters usados pelo SNAPSHOT/Registration: `setMidiChannelVolume/Mute/Solo` + `midiChannelVolume()`; **voice strips** (UP1/UP2/UP3/LOW) com `setVoiceInstrument/Volume/Mute/Solo`; `ChannelStrip` tem `volume()/setMuted()/setSoloed()`.
 - `src/ui/widgets/PadsAuxPanel.{hpp,cpp}` — card **KORG CONTROLS** (padrao `HwStripButton`): toggles `BASS INV`, `MAN BASS`, `TEMPO LOCK`, `SNAPSHOT`; momentary `STS 1..4`, `STYLE CHG`. Accessors (retornam o `QPushButton` interno): `bassInvButton()`, `manualBassButton()`, `tempoLockButton()`, `snapshotButton()`, `styleChangeButton()`, `stsButton(i)`; signal `snapshotToggled`.
   > **SNAPSHOT x MEMORY (Fases 8–9):** o toggle do card KORG CONTROLS e **`SNAPSHOT`** (snapshot local de um slot: `KorgMemorySnapshot`; ligar guarda, desligar restaura). O botao **`MEMORY`** da `RegistrationBar` (barra sob o LCD) e a **Registration Memory real**: liga = arma a gravacao; clicar um slot 1..10 grava e desarma; desligado = slot 1..10 restaura; `BANK` = 10 bancos; persistido em `registrations.json` (AppDataLocation). O slot guarda: BPM, variacao, mixer (volumes/mute/solo ch 0..15), BASS INV, MAN BASS, SYNC STOP, TEMPO LOCK, AUTO FILL, **ritmo (`stylePath`/`styleIndex`)** e **vozes UP1/UP2/UP3/LOWER** (`kind` 1=hardware KORG Bank+PC / 2=library SF2; msb/lsb/pc, name, volume, mute, solo, octave). **FREEZE (Yamaha-style):** OFF = recall completo (ritmo + vozes + estado); **ON = recall troca SO as 4 vozes** (som + volume/mute/solo/octave); ritmo/BPM/mixer/toggles/variaction ficam intactos.
-- `src/ui/MainWindow.{hpp,cpp}` — orquestra: `loadKorgStyleFile`, `setOperationMode`, feed de acorde, telemetria do LCD, gate START, SYNC START/STOP, ACCOMP, armar one-shots, mixer (por canal), FADE/TAP/RESET, STS (Control channel), TEMPO LOCK, STYLE CHANGE, SNAPSHOT (`captureKorgSnapshot`/`applyKorgSnapshot`) e Registration Memory (`handleRegistrationSlot`, `loadRegistrations`, `saveRegistrations`, `registrations.json`).
+- `src/ui/MainWindow.{hpp,cpp}` — orquestra: `loadKorgStyleFile`, `setOperationMode`, feed de acorde, telemetria do LCD, gate START, SYNC START/STOP, ACCOMP, armar one-shots, mixer (por canal), FADE/TAP/RESET, STS (Control channel), TEMPO LOCK, STYLE CHANGE, SNAPSHOT (`captureKorgSnapshot`/`applyKorgSnapshot`) e Registration Memory (`handleRegistrationSlot`, `loadRegistrations`, `saveRegistrations`, `registrations.json`, `regMemory_[10][10]`). Vozes: `voiceIdentity_[4]` (voz atual de UP1..3/LOW, capturada no `PresetPickerDialog` e no `SoundBrowser.itemSelected`), `applyVoicesFromSnapshot`, `applyKorgSnapshot(s, onlyVoices)`. Automacao: `automationSetVoice(layer, msb,lsb,program,name)`, `automationVoiceName(layer)`. Voz: `korgRouter` getters `voiceVolume/Muted/Soloed/Octave` + `sendBankAndProgram`; library `selectPatchOnChannel(layer, address)`; `KbdSetView::setSoundPartName`.
 - `src/ui/widgets/RegistrationBar.{hpp,cpp}` — barra `BANK / MEMORY / 1..10 / FREEZE` com sinais (`memoryToggled`, `freezeToggled`, `slotTriggered(slot0..9)`, `bankChanged(bank0..9)`, `saveRequested`) e accessors `memoryButton()`, `freezeButton()`, `slotButton(i)`, `setMemoryArmed()`, `setFreeze()`, `selectSlot()`. O backend fica no MainWindow.
 
 ## 3. Modelo KORF (o que e parseado)
@@ -116,7 +116,7 @@ Arquivos principais:
 - **MAN BASS** toggle → `player.setManualBassEnabled`.
 - **STS 1..4** (push) → `sendKorgControlProgram(64+idx, "STS n")` — PC **64..67** no **Control channel** (`korgControlChannel_`, 0-based, default 0 = **MIDI 1**; **nao usar 9..16**, ocupados pelo estilo). Em simulacao loga `SIM CTRL PC=64 (STS 1) ch=1`.
 - **TEMPO LOCK** toggle: `loadKorgStyleFile` mantem o BPM atual (`bpmBefore`) ao carregar outro `.STY`.
-- **MEMORY** toggle: ON guarda `KorgMemorySnapshot` {BPM, volumes/mute/solo ch 0..15, bassInv, manualBass, syncStop, tempoLock, autoFill, variation}; OFF restaura tudo (inclui UI e player).
+- **SNAPSHOT** toggle (`snapshotToggled`/`snapshotButton()`): ON guarda, OFF restaura o snapshot rapido — mesmo payload `KorgMemorySnapshot` (ver 'Registration Memory' abaixo).
 - **STYLE CHG** (push): alterna `currentStylePath_/Index` <-> `previousStylePath_/Index` chamando `loadKorgStyleFile` (que atualiza o "anterior" a cada troca).
 
 ### Mixer (reuso do MIXER MIDI 16)
@@ -124,6 +124,42 @@ Arquivos principais:
 - Solo do Korg: `midiMixMute_[16]`/`midiMixSolo_[16]` no MainWindow; `refreshKorgMixerMutes()` → se ha solo em 8..15, muta os nao-solo; senao aplica mute.
 - `loadKorgStyleFile` nomeia CH 9..16 (indices 8..15): Drums/Perc/Bass/Acc1..5 e sincroniza os **faders** com `TrackConfig.expression` (`setMidiChannelVolume` bloqueia signals → nao dispara override).
 - **Nao existe mais** o bloco antigo `STYLE MIX` no PadsAuxPanel (removido na Fase 2).
+
+
+### Registration Memory (Fases 8–9) — `RegistrationBar` + `KorgMemorySnapshot`
+
+**Widget `RegistrationBar`** (barra sob o LCD: `BANK | MEMORY | 1..10 | FREEZE`): emite `memoryToggled(bool)`,
+`freezeToggled(bool)`, `slotTriggered(slot0..9)`, `bankChanged(0..9)`, `saveRequested()`; accessors para testes/automacao:
+`memoryButton()`, `freezeButton()`, `slotButton(0..9)`, `setMemoryArmed()`, `setFreeze()`, `selectSlot()`, `currentBank()`.
+`BANK` abre o dialogo com 10 bancos (seleciona o banco atual; `Salvar` → `saveRequested`; `Renomear`/`Excluir` **desabilitados**).
+
+**Payload de um slot — `MainWindow::KorgMemorySnapshot`** (`regMemory_[10 bancos][10 slots]`):
+`valid`, `bpm`, `variation`, `volumes[16]`, `mute[16]`, `solo[16]`, `bassInv`, `manualBass`, `syncStop`, `tempoLock`,
+`autoFill`, **`stylePath` + `styleIndex`** (ritmo `.STY`), **`voices[4]`** (indice 0=UP1, 1=UP2, 2=UP3, 3=LOWER):
+`valid`, `kind` (**1** = hardware KORG → Bank/PC no canal da camada; **2** = library SF2 → endereco do patch),
+`msb`, `lsb`, `program`, `name`, `volume`, `mute`, `solo`, `octave`.
+
+**Gravacao:** `MEMORY` ligado (armado) + clique em slot 1..10 → `regMemory_[banco][slot] = captureKorgSnapshot()`,
+`saveRegistrations()`, desarma `MEMORY` e marca o slot. Sem `MEMORY` armado, clique em slot restaura.
+`captureKorgSnapshot()` junta: estado atual + `currentStylePath_/Index` + `voiceIdentity_[i]` (som) + valores do
+`KorgMidiRouter` (`voiceVolume/Muted/Soloed/Octave`).
+
+**Recall (`applyKorgSnapshot(snapshot, onlyVoices)`):**
+- **FREEZE OFF (`onlyVoices=false`) = recall completo:** se `snapshot.stylePath` existe e difere do atual →
+  `loadKorgStyleFile(stylePath, styleIndex)` (recarrega o **ritmo**); depois aplica BPM, mixer (volumes/mute/solo
+  ch 0..15 + `refreshKorgMixerMutes`), BPM/toggles (SYNC STOP, BASS INV, MAN BASS, TEMPO LOCK, AUTO FILL), variacao
+  e, por fim, as **vozes**.
+- **FREEZE ON (`onlyVoices=true`) = igual YAMAHA com "tudo congelado, exceto Voice":** aplica **somente as 4 vozes**
+  (`applyVoicesFromSnapshot`); ritmo, BPM, mixer, toggles e variacao ficam como estao.
+- `applyVoicesFromSnapshot`: por camada → `korgRouter_->setVoiceVolume/Mute/Solo/Octave`; `mixerPanel_->setVoiceInstrument`
+  + `setVoiceVolume/Mute/Solo`; `lcdPanel_->kbdSetView()->setSoundPartName`; som conforme `kind` (1 →
+  `korgRouter_->sendBankAndProgram(layer, msb,lsb,pc)`; 2 → `libraryController_->selectPatchOnChannel(layer, core::MidiAddress{msb,lsb,pc})`); atualiza `voiceIdentity_`.
+
+**Captura da voz (`voiceIdentity_[4]`)**: feita em `openChannelPresetPicker` (PresetPickerDialog aceito) e no
+`SoundBrowser.itemSelected`, quando `isVoice && targetCh in 0..3`; `kind` = 1 se Korg externo + patch `isHardwareKorg`, senao 2.
+`automationSetVoice(layer, msb, lsb, program, name)` faz o mesmo caminho (kind=1) para testes/E2E.
+
+**Persistencia** (`registrations.json` em `QStandardPaths::AppDataLocation`): `{ "currentBank": 0..9, "banks": [ { "slots": [ null | { bpm, variation, volumes[16], mute[16], solo[16], bassInv, manualBass, syncStop, tempoLock, autoFill, stylePath, styleIndex, voices[4] } x10 ] } x10 ] }`. Slot antigo sem `voices`/`stylePath` continua valido (campos ausentes = valid=false / vazio).
 
 - **Nome do ritmo no LCD nunca e sobrescrito** (sem `sectionLabelRequested → setStyleStateText`).
 - `START` em **LIVE sem Korg** (`BlockNoKorg`): nao inicia; START/STOP desmarca; `cancelFade()`.
@@ -141,7 +177,8 @@ Arquivos principais:
 - `fadeRequested`: tocando → `startFadeOut(600)`; parado → `armFadeIn(600)` + `startStopButton()->setChecked(true)`.
 - `tapResetRequested`: tocando → `resetToBarStart()`; parado → TAP TEMPO (2+ cliques, media dos intervalos, 2.5s reset, clamp 32..300, `lcdPanel_->setBpmValue` + `emit bpmChanged`).
 - `mixerPanel` signals: volume por canal → `player.setTrackVolumeByChannel` (8..15) + SF2; mute/solo → `midiMixMute_/Solo_` + `refreshKorgMixerMutes()` + SF2.
-- `padsAuxPanel` signals: syncStop/bassInv/manualBass/tempoLock/memory toggles, stsSelected, styleChangeRequested (ver §5).
+- `padsAuxPanel` signals: bassInversion/manualBass/tempoLock/**snapshot** toggles, stsSelected, styleChangeRequested (ver §5). `rhythmStrip_` signals: syncStartToggled/syncStopToggled/fadeRequested/tapResetRequested.
+- `regBar_` signals (Registration Memory): memoryToggled → `registrationArmed_`; slotTriggered → `handleRegistrationSlot`; freezeToggled → `registrationFreeze_`; bankChanged → `currentRegBank_`; saveRequested → `saveRegistrations()`. `loadRegistrations()` + `setCurrentBank` no start.
 - `korgControlChannel_` (0-based, default 0 = MIDI 1) — usado por `sendKorgControlProgram` (LIVE: `midiOutput_->sendProgramChange`; sim: log `SIM CTRL`). Ainda sem UI de configuracao.
 
 ## 7. Testes (CTest 23/23 — Debug e Release)
@@ -153,7 +190,7 @@ Arquivos principais:
 | `KorgStartGateTests` | `decideStyleStart` |
 | `RhythmStripElementTests` | disponibilidade, ativo/pendente (blink), `elementSelected` vs `variationSelected`, `autoFillEnabled`, texto MAIN C sem "AUTO FILL" |
 | `P2_3IntegrationTests` | contrato do motor (VAR1→FILL→MAIN), immediate vs virada |
-| `P2_3E2ETests` | **E2E real**: MainWindow + FAVORITE01, cliques reais, `activeKorgElement()`, `simulationLog()`, LCD (nome/Bar/Beat/Var), BPM 0, SYNC START, INTRO→MAIN, FILL armado, LIVE sem Korg, **4d** (Fade Out desmarca + TAP + Fade In), **4e** (Sync Stop + toggles Bass/Manual), **4f** (STS 1/4 no log, Tempo Lock mantem BPM, Memory restaura BPM) |
+| `P2_3E2ETests` | **E2E real**: MainWindow + FAVORITE01, cliques reais, `activeKorgElement()`, `simulationLog()`, LCD (nome/Bar/Beat/Var), BPM 0, SYNC START, INTRO→MAIN, FILL armado, LIVE sem Korg, **4d** (Fade Out desmarca + TAP + Fade In), **4e** (Sync Stop + toggles Bass/Manual), **4f** (STS 1/4 no log, Tempo Lock mantem BPM, SNAPSHOT restaura BPM), **4g** (RegistrationBar: MEMORY arma, slot grava/desarma, recall restaura BPM, FREEZE mantem BPM), **4h** (Fase 9: slot grava voz+ritmo; FREEZE ON so voz; FREEZE OFF voz+BPM; JSON contem stylePath) |
 
 ## 8. Invariantes / armadilhas
 
@@ -169,7 +206,10 @@ Arquivos principais:
 10. Em **stopped**, one-shots ficam **armados** (o START executa).
 11. **START/STOP desmarca sozinho** quando o player para sozinho (ENDING/FADE OUT) — `syncKorgSectionState`.
 12. `assert` ativo tambem no Release (`-UNDEBUG` nos alvos de teste).
-13. **TEMPO LOCK** so afeta o carregamento de estilo (mantem BPM); **MEMORY** guarda/restaura snapshot local (nao e MIDI).
+13. **TEMPO LOCK** so afeta o carregamento de estilo (mantem BPM); **SNAPSHOT** e a Registration Memory sao estado local (nao MIDI).
+15. **FREEZE (Yamaha)**: `applyKorgSnapshot(s, onlyVoices)`; **ON ⇒ recall troca SO as 4 vozes** (UP1..3 + LOWER: som + volume/mute/solo/octave); **OFF ⇒ recall completo** (recarrega o `.STY` do slot se existir e for diferente + BPM + mixer + toggles + variacao + vozes). Nao ha lista configuravel de grupos; o grupo "Voice" e fixo.
+16. **Vozes**: `voiceIdentity_[4]` (0=UP1,1=UP2,2=UP3,3=LOW) so e atualizado nos caminhos de selecao (`openChannelPresetPicker`, `SoundBrowser.itemSelected`) e por `automationSetVoice`. `kind=1` (hardware KORG) → `sendBankAndProgram(layer, msb,lsb,pc)`; `kind=2` (library SF2) → `selectPatchOnChannel(layer, address)`. Volume/mute/solo/octave vivem no `KorgMidiRouter::layers_` (getters `voiceVolume/Muted/Soloed/Octave`); ao aplicar, refletir tambem em `MixerPanel::setVoiceVolume/Mute/Solo` e `KbdSetView::setSoundPartName`.
+17. **Registro `.STY` no slot e por caminho absoluto** (`stylePath`/`styleIndex`); se o arquivo sumir/mudar de lugar, o recall mantem o estilo atual (nao quebra). `Registrations` e persistido em `registrations.json` a cada gravacao; slot antigo sem `voices`/`stylePath` continua valido.
 14. **`currentBar` e barra DENTRO da secao** — em secao de 1 compasso fica sempre 1 (nao usar para "compasso absoluto").
 
 ## 9. Limitacoes / Roadmap (nao implementados)
@@ -184,8 +224,7 @@ Arquivos principais:
 - **FADE**: tempo fixo 600ms na UI; passo de CC7 sem curva log.
 - **TAP/RESET**: reset so ao compasso 1 da secao atual; TAP com 2+ cliques.
 - **MANUAL BASS**: nota manual fixa em C3..B3 (48+pc) e monofonica (nao segue as notas reais do teclado).
-- **MEMORY**: snapshot unico em memoria (nao persiste em disco); nao cobre pad/voice.
+- **Registration Memory / SNAPSHOT (Fases 8–9)**: `Renomear`/`Excluir` do dialogo BANK desabilitados; FREEZE sem lista configuravel de grupos (fixo: tudo congelado exceto Voice); `stylePath` depende do arquivo `.STY` no mesmo caminho; `kind=2` (library) restaura pelo Bank/PC do patch; `voiceIdentity_` cobre apenas os caminhos de selecao atuais; snapshot nao cobre PADs/efeitos globais nem o estado do `ArrangerCore` Yamaha.
 - **STYLE CHANGE**: alterna apenas o estilo anterior em memoria (nao ha tabela de estilos nem "Style Change" do Korg).
 - **Yamaha→Korg paridade** nao e objetivo; engine Yamaha (`ArrangerCore`) convive em paralelo.
-- **Registration Memory (Fases 8–9) — implementada:** `RegistrationBar` (BANK/MEMORY/1..10/FREEZE) com backend no `MainWindow`: `regMemory_[10][10]` de `KorgMemorySnapshot` (inclui `stylePath/styleIndex` e `voices[4]`), `registrations.json`. `MEMORY` arma; slot grava (e desarma) ou restaura; `applyKorgSnapshot(s, onlyVoices)`: **FREEZE ON = so vozes** (parecer Yamaha com tudo congelado exceto Voice); FREEZE OFF = recall completo (recarrega o `.STY` do slot + BPM + mixer + toggles + variacao + vozes). Captura da voz via `voiceIdentity_[4]` (PresetPickerDialog + SoundBrowser; hardware KORG = Bank+PC; library = `selectPatchOnChannel(layer, address)`); `KorgMidiRouter` getters `voiceVolume/Muted/Soloed/Octave`; `MixerPanel::setVoiceVolume/Mute/Solo`; automacao `automationSetVoice/automationVoiceName`. `Renomear/Excluir` do dialogo BANK desabilitados (em breve).
 - `korgRouter_->handleIncomingNoteOn` encaminha o lower split (8) ao Korg no modo `ExternalKorgMidi`.
