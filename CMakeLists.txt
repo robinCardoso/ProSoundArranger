@@ -78,6 +78,10 @@ set(PROSOUND_APP_SOURCES
     src/core/MidiLibraryManager.cpp
     src/core/MidiFilePlayer.hpp
     src/core/MidiFilePlayer.cpp
+    src/core/KorgUsbTransfer.hpp
+    src/core/KorgUsbTransfer.cpp
+    src/core/KorgStyleBankBuilder.hpp
+    src/core/KorgStyleBankBuilder.cpp
     src/core/SetStyleImporter.hpp
     src/core/SetStyleImporter.cpp
     src/core/KorgStyleModel.hpp
@@ -98,6 +102,8 @@ set(PROSOUND_APP_SOURCES
     src/ui/dialogs/DeviceVerificationDialog.cpp
     src/ui/dialogs/OperationModeDialog.hpp
     src/ui/dialogs/OperationModeDialog.cpp
+    src/ui/dialogs/KorgUsbTransferDialog.hpp
+    src/ui/dialogs/KorgUsbTransferDialog.cpp
     src/ui/dialogs/SetStyleImportDialog.hpp
     src/ui/dialogs/SetStyleImportDialog.cpp
     src/ui/SplitWidgets.hpp
@@ -197,6 +203,33 @@ if(PROSOUND_ENABLE_ASIO)
     )
 endif()
 add_test(NAME P2_3E2ETests COMMAND P2_3E2ETests)
+add_executable(KorgUsbUiTests
+    tests/KorgUsbUiTests.cpp
+    ${PROSOUND_APP_SOURCES}
+)
+target_include_directories(KorgUsbUiTests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${MINIAUDIO_INCLUDE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/rtmidi"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/tinysoundfont"
+)
+target_link_libraries(KorgUsbUiTests PRIVATE Qt6::Widgets Qt6::Test)
+if(WIN32)
+    target_link_libraries(KorgUsbUiTests PRIVATE ole32 winmm)
+    target_compile_definitions(KorgUsbUiTests PRIVATE __WINDOWS_MM__)
+endif()
+if(HAVE_MINIAUDIO)
+    target_compile_definitions(KorgUsbUiTests PRIVATE PROSOUND_HAVE_MINIAUDIO=1)
+endif()
+if(PROSOUND_ENABLE_ASIO)
+    target_compile_definitions(KorgUsbUiTests PRIVATE PROSOUND_HAVE_ASIO=1)
+    target_include_directories(KorgUsbUiTests PRIVATE
+        "${ASIO_SDK_DIR}/common"
+        "${ASIO_SDK_DIR}/host"
+        "${ASIO_SDK_DIR}/host/pc"
+    )
+endif()
+add_test(NAME KorgUsbUiTests COMMAND KorgUsbUiTests)
 
 enable_testing()
 add_executable(ProSoundTests
@@ -399,7 +432,7 @@ target_link_libraries(MidiFilePlayerTests PRIVATE Qt6::Core)
 add_test(NAME MidiFilePlayerTests COMMAND MidiFilePlayerTests)
 
 if(FLUIDSYNTH_FOUND)
-    foreach(_tgt IN ITEMS ProSoundArranger P2_3E2ETests AudioBackendTests SoundFontTests SoundBankManagerTests SoundLibraryControllerTests)
+    foreach(_tgt IN ITEMS ProSoundArranger P2_3E2ETests KorgUsbUiTests AudioBackendTests SoundFontTests SoundBankManagerTests SoundLibraryControllerTests)
         target_compile_definitions(${_tgt} PRIVATE PROSOUND_HAVE_FLUIDSYNTH=1)
         target_link_libraries(${_tgt} PRIVATE PkgConfig::FLUIDSYNTH)
     endforeach()
@@ -533,6 +566,29 @@ target_include_directories(SetStyleImporterTests PRIVATE "${CMAKE_CURRENT_SOURCE
 target_link_libraries(SetStyleImporterTests PRIVATE Qt6::Core)
 add_test(NAME SetStyleImporterTests COMMAND SetStyleImporterTests)
 
+add_executable(KorgUsbTransferTests
+    tests/KorgUsbTransferTests.cpp
+    src/core/KorgUsbTransfer.hpp
+    src/core/KorgUsbTransfer.cpp
+    src/core/SetStyleImporter.hpp
+    src/core/SetStyleImporter.cpp
+    src/core/KorgStyleModel.hpp
+    src/core/KorgStyleModel.cpp
+)
+target_include_directories(KorgUsbTransferTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(KorgUsbTransferTests PRIVATE Qt6::Core)
+add_test(NAME KorgUsbTransferTests COMMAND KorgUsbTransferTests)
+add_executable(KorgStyleBankBuilderTests
+    tests/KorgStyleBankBuilderTests.cpp
+    src/core/KorgStyleBankBuilder.hpp
+    src/core/KorgStyleBankBuilder.cpp
+    src/core/KorgStyleModel.hpp
+    src/core/KorgStyleModel.cpp
+)
+target_include_directories(KorgStyleBankBuilderTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(KorgStyleBankBuilderTests PRIVATE Qt6::Core)
+add_test(NAME KorgStyleBankBuilderTests COMMAND KorgStyleBankBuilderTests)
+
 add_executable(KorgStyleModelTests
     tests/KorgStyleModelTests.cpp
     src/core/KorgStyleModel.hpp
@@ -595,12 +651,13 @@ add_test(NAME P2_3IntegrationTests COMMAND P2_3IntegrationTests)
 # O Release compila com -DNDEBUG, o que desliga assert() (teste passaria sem validar).
 # -UNDEBUG reativa assert() SO nos alvos de teste (o app Release continua com NDEBUG).
 set(PROSOUND_TEST_TARGETS
-    P2_3E2ETests ProSoundTests AudioBackendTests SoundCatalogTests SoundFontTests
+    P2_3E2ETests KorgUsbUiTests ProSoundTests AudioBackendTests SoundCatalogTests SoundFontTests
     SoundBankManagerTests SoundLibraryControllerTests MultiLibraryTests
     CatalogPersistenceTests MidiLibraryManagerTests MidiFilePlayerTests
     KorgMidiRouterTests AudioViewTests MidiFirewallTests KorgIdentityVerifierTests
     MidiAuditLoggerTests SetStyleImporterTests KorgStyleModelTests
-    KorgMidiStylePlayerTests KorgStartGateTests RhythmStripElementTests
+    KorgMidiStylePlayerTests KorgStartGateTests RhythmStripElementTests KorgUsbTransferTests
+    KorgStyleBankBuilderTests
     P2_3IntegrationTests
 )
 foreach(_t IN LISTS PROSOUND_TEST_TARGETS)
@@ -614,7 +671,7 @@ endforeach()
 # Testes que usam QTest (Qt6::Test) precisam de Qt6Test.dll ao lado do .exe para
 # rodar por duplo clique no Explorer (os demais DLLs do Qt ja sao copiados).
 set(PROSOUND_QT_TEST_TARGETS
-    P2_3E2ETests AudioViewTests KorgIdentityVerifierTests
+    P2_3E2ETests KorgUsbUiTests AudioViewTests KorgIdentityVerifierTests
     MidiAuditLoggerTests RhythmStripElementTests P2_3IntegrationTests
 )
 foreach(_t IN LISTS PROSOUND_QT_TEST_TARGETS)

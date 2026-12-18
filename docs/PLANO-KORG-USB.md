@@ -11,14 +11,14 @@
 ## 0. Resumo das correcoes/ampliacoes desta revisao (vs. versao anterior)
 
 1. **Glossario preciso do modelo real** (U1..U10 x Slot 1..16, `categories.json`, item = arquivo `.STY` dentro de `slot_N`, "posicao N" = indice em `QDir::Name`).
-2. **Refactor obrigatorio antes do dialog**: `MainWindow.cpp` tem **7 (sete) blocos duplicados** de setup do Style Browser (`auto* stb = lcdPanel_->styleBrowser()` / `refreshStyleBrowser = [this, stb]` / conexoes `itemSelected` etc., primeira copia ~L826; as 7 conectam o mesmo `stb`). Consolidar em **1 unico** para evitar 7x handlers e permitir refresh por metodo membro.
-3. **`BrowserView` nao expoe a selecao atual**: adicionar `selectedAbsSlot()` + `selectAbsSlot(int)` (navega para a pagina e marca o item) + sinal `selectionChanged` (ou usar `itemSelected`), necessarios para os botoes contextuais do Style Play (secao 12) e para "refresh mantendo a selecao".
-4. **"Enviar a partir do item selecionado"**: o arquivo do slot e uma copia do **banco `.STY` inteiro** com `.meta.json` (`styleName`, `bankName`, `internalIndex`, `slotIndex`, `bpm`). O nome no drive deve ser **`<meta.bankName>.STY`** (ex.: `FAVORITE01.STY`), nao `<styleName>.STY` (ex.: `Ballada 2.STY`).
+2. **Browser consolidado (verificado 2026-12-18, P-USB.2 código feito):** `MainWindow::setupStyleBrowser()` é a única função que conecta o `stb` (style browser). Contagem: `setupStyleBrowser()` chamado 1x (`MainWindow.cpp:831`); `connect(stb, ...)` = 6 (`categorySelected` L1832, `bankSelected` L1835, `renameRequested` L1838, `itemSelected` L1854, `deleteRequested` L1884, `importSetRequested` L1900); `connect(..., &BrowserView::itemSelected)` no `stb` = **1**. Um clique em slot (`BrowserView.cpp:156-160`) emite `itemSelected` **1x** → handler roda **1x**. O `sb` (soundBrowser, L1225-1319) é outro widget, não duplicado. Os "7 blocos" do texto anterior estavam desatualizados. Gate manual de P-USB.2 ainda pendente.
+3. **`BrowserView` com seleção (já existe no código):** `selectedAbsSlot()` (`BrowserView.hpp`) e `selectAbsSlot(int)`; `selectedAbsSlot_` preservado ao clique (`BrowserView.cpp:158`). Sinal `selectionChanged(int)` emitido no clique e `itemSelected(bank, absIdx)`. Falta apenas o uso de `selectedAbsSlot()` pelos botões do §12 (P-USB.3b).
+4. **"Enviar a partir do item selecionado"**: 3 modos (So o selecionado / Escolher varios / Todos do Slot). Monta um **banco `.STY` NOVO so com os ritmos marcados** (4.4-4.7); nunca envia o banco inteiro escondido. `.meta.json` (`styleName`, `bankName`, `internalIndex`) identifica o ritmo no Slot.
 5. **"Receber substituindo posicao"**: o browser exibe o **nome do arquivo** (`baseName + " [Verified]"`). Para manter a posicao, substituir o **conteudo** do arquivo-alvo mantendo o mesmo nome (atualizando `.meta.json`); se o nome mudar, a ordenacao muda — entao re-selecionar e informar a nova posicao. Nova regra explicita.
 6. **`SetStyleImporter` precisa de extensao para o nosso fluxo**: hoje `SlotConflictAction = { Overwrite, Skip, Cancel }` e o overwrite apaga antes de copiar (**sem backup**) e nao existe `KeepBoth` ("Manter os dois"). Adicionar `KeepBoth` + `backup` opcional, mantendo o comportamento dos chamadores atuais (`SetStyleImportDialog`).
 7. **`canTransfer()` completo**: `!LiveShow && !korgStylePlayer_->isPlaying() && !core_.sharedState().isPlaying && !midiFilePlayer_->isPlaying()`; e **abortar durante a copia** se o play comecar (ou o drive sumir).
 8. **Detalhes de copia atomica**: `.part` no mesmo diretorio, `Flush`, verificacao de tamanho, rename/replace atomico (`MoveFileExW(..., MOVEFILE_REPLACE_EXISTING)`), espaco livre com margem, limpeza de `.part` em cancelar/erro, bloqueio de caminhos com `..`/separadores, nomes FAT32, `.SET`/`STYLE` em maiuscula, busca case-insensitive.
-9. **Deteccao de drive**: `QStorageInfo::mountedVolumes()` + filtro (nao-sistema, valido, ready, nao vazio) + heuristica `*.SET` (case-insensitive) ou `STYLE/`; `GetDriveTypeW` (WinAPI) para `DRIVE_REMOVABLE`; se varios candidatos -> dropdown; botao `Atualizar`; timer para ao fechar; se o drive sumir com o dialog aberto -> volta para "aguardando".
+9. **Deteccao de drive (R18, 2026-12-18)**: **so `DRIVE_REMOVABLE`** entra na lista. Disco fixo (C:, D:...) nunca, mesmo com pasta `.SET` na raiz (D: virava `[KORG]`). `bytesTotal` exibido. `[KORG]` so com marcador real (`*.SET`/`STYLE` na raiz). Sem drive removivel -> "KORG nao encontrado" (nunca chuta). `GetDriveTypeW` (WinAPI) para `DRIVE_REMOVABLE`; se varios candidatos -> dropdown; botao `Atualizar`; timer para ao fechar; se o drive sumir com o dialog aberto -> volta para "aguardando".
 10. **Testes sem poluir o projeto**: `importSelectedStyles`/`importBankFromDrive` aceitam `projectRootPath` (usar `%TEMP%` nos testes) e o dialog aceita `driveRootsOverride` para testes.
 11. **Fluxos com estados/erros completos** (catalogo de mensagens pt-BR), confirmacao de cancelar durante copia, UI em thread de trabalho (nao usar `processEvents` no loop de copia).
 12. **P-USB.0 ja executado** (mock corrigido em `docs/MOCK_KORG_USB_TRANSFER.md`); fases abaixo com gates e criterios precisos.
@@ -61,19 +61,96 @@ Escolhi um banco `.STY` no sistema e mando para o KORG pelo cabo USB, sem pendri
 - **Receber:** origem = banco `.STY` no drive do KORG -> destino = **U1..U10 + Slot 1..16** (nome da categoria) no sistema.
 - No menu do Enviar NAO mostrar "Slot do sistema"; no Receber NAO mostrar "SET destino".
 
-### 4.3 D3 — Granularidade do Receber (2 fases)
-- **Fase 1 (este plano):** import estilo-a-estilo com o importador atual (`SetStyleImporter::importSelectedStyles`), gravando em `imports/styles/user_<U>/slot_<S>/<styleName>.STY` + `.meta.json` + `categories.json`. Um banco de 22 ritmos selecionado inteiro gera **22 arquivos `.STY`** dentro do **mesmo** `slot_<S>/` (um item por ritmo no browser). Nao quebra o browser.
-- **Fase 2 (P-USB.5, separada):** guardar **1 arquivo-banco `.STY` por slot** (`FAVORITE01.STY` + meta com lista/count) e o browser **expandir** os N ritmos via `styleSummaries()`. Nao misturar com a transferencia USB.
+### 4.3 D3 — Granularidade do Receber (modelo real, corrigido em 2026-12-18)
 
-### 4.4 D4 — Banco inteiro, nunca "ritmo solto"
-- 1 ritmo vive dentro de um banco `.STY`. Enviar/receber sempre o **arquivo `.STY` inteiro** dentro de `Nome.SET/STYLE/`.
-- "Enviar so este ritmo" (montar um banco novo com 1 ritmo) **nao existe** (exige writer `.STY`, fase futura). O dialog deve avisar: "Sera enviado o banco inteiro FAVORITE01.STY, que contem Ballada 2 (22 ritmos)".
+**CONCEITO CORRIGIDO:** o importador do projeto importa **ritmo a ritmo**, nunca o `.STY` inteiro como banco. A tela real e `SetStyleImportDialog` ("Importar Ritmos de .SET"): bancos a esquerda, **ritmos do banco a direita** (marca so os que quer, ex.: Ballada 1 e Pop 2), cada ritmo com destino User+Slot escolhido. O Slot e **colecao/categoria montada pelo usuario**, com ritmos vindos de bancos diferentes. `importSelectedStyles` recebe `selectedStyles()` (ritmos marcados), nao o arquivo de banco inteiro.
+
+- **Fase 1 (este plano):** import estilo-a-estilo com `SetStyleImporter::importSelectedStyles` (ritmos marcados), gravando em `imports/styles/user_<U>/slot_<S>/<arquivo>.STY` + `.meta.json` (`styleName`, `bankName`, `internalIndex`, `slotIndex`, `bpm`). Ja e o comportamento real.
+- **P-USB.5 (1 arquivo-banco `.STY` por slot, browser expandindo N ritmos via `styleSummaries()`):** **CANCELADO — conceito errado para o uso real.** O usuario nao quer slot = banco. Slot e colecao propria; importacao e individual por ritmo.
+- **Fase 1 (este plano):** import estilo-a-estilo com o importador atual (`SetStyleImporter::importSelectedStyles`), gravando em `imports/styles/user_<U>/slot_<S>/<styleName>.STY` + `.meta.json` + `categories.json`. Um banco de 22 ritmos selecionado inteiro gera **22 arquivos `.STY`** dentro do **mesmo** `slot_<S>/` (um item por ritmo no browser). Nao quebra o browser.
+- **Fase 2 (P-USB.5, separada):** **CANCELADO** — Slot nao e banco; importacao e ritmo a ritmo (ver 4.3). Nao misturar com a transferencia USB.
+
+### 4.4 D4 — Enviar: 3 modos, banco NOVO so com os ritmos escolhidos (DECIDIDO/IMPLEMENTADO 2026-12-18)
+
+A tela Enviar tem um seletor no topo com 3 modos. Os 3 usam o mesmo builder; muda so quantos ritmos entram na lista.
+
+| Modo | Nome | Comportamento |
+|---|---|---|
+| 1 (padrao) | **So o selecionado** | Sem lista/checkbox. Envia 1 ritmo (o selecionado). Caminho rapido: selecionou, enviou. |
+| 2 | **Escolher varios** | Abre a lista do Slot com checkbox; pre-marcado so o selecionado; o usuario marca mais. Contador ao vivo. |
+| 3 | **Todos do Slot** | Lista toda marcada para conferencia (ex.: mandar a categoria inteira de uma vez). |
+
+**Ordem = ordem da lista no Slot** (nao a ordem dos cliques). Um ritmo por checkbox (sem duplicata).
+
+**Regras de selecao:**
+- Nenhum marcado -> nao envia, erro claro ("Nenhum ritmo marcado...").
+- Nome repetido no Slot -> avisa antes ("Ha ritmos com o mesmo nome (X). Enviar assim mesmo?"); o usuario decide.
+- Acima do limite de ritmos por banco do Pa700 -> bloqueia e avisa. **Limite = 48** (documentado: Pa700 = 24 bancos x 48 = 1.152 localizacoes; manual de midia mostra `BANKxx.STY 1-1 ... 1-48` e `USER12.STY 12-1 ... 12-48`). Nao e chute.
+
+**Regras do banco montado:** posicoes renumeradas na ordem nova; chunk de cada ritmo byte a byte; validacao reabrindo antes de enviar; nome do banco destino valido e editavel (default `MEUSET.STY`, validado por `isValidBankFileName`); conflito no destino pergunta.
+
+**Aviso de som (obrigatorio, nao bloqueia):** "Este envio leva so os ritmos. Os sons precisam ja estar no SET de destino." Um ritmo referencia timbres; se o `.SET` destino nao tem os sons, no KORG toca faltando/trocado.
 
 ### 4.5 D5 — Enviar a partir do ritmo selecionado (secao 12)
-- Usa o `.meta.json` do item selecionado: `bankName` -> nome do arquivo no drive (`<bankName>.STY`), `styleName`, `internalIndex`. O conteudo enviado e o proprio arquivo do slot (copia do banco inteiro). Se o arquivo do slot nao tiver meta, cair para `completeBaseName()` do arquivo.
-- Receber **(substituir)** grava na **posicao exata** (mesmo `user_U/slot_S` e mesmo arquivo-alvo; ver 8.x para nome/ordenacao).
+O item selecionado vem **pre-marcado** (modo 1 por padrao; se abrir pelo menu, cai no modo 2). O conteudo enviado e o **banco novo montado so com os marcados**; o arquivo original do Slot **nao e tocado**. Receber **(substituir)** continua valendo: 1 ritmo naquela posicao.
 
----
+### 4.6 Builder do banco novo — `KorgStyleBankBuilder` (IMPLEMENTADO)
+
+**Formato .STY (KORF), confirmado dissecando `FAVORITE01.STY`:** container de chunks `{id(4 BE: tipo,verMaj,verMin,flags) | size(4 BE)}`:
+`container(0x01)@0 -> korfHdr(0x02,size 12,"KORF")@8 -> TOC(0x05)@28 -> chunks raiz -> xref(0xFE "KBEG") no fim`.
+- **TOC (versao 0):** linhas de 24 bytes: nome(16) + 0,0 + objectType + bank + pos + flag,0,0. (Versao 1 usa propriedades; o builder **sempre emite versao 0** — formato de `FAVORITE01.STY`, valido no Pa — e le qualquer versao via `KorgStyleBank`.)
+- **Cada ritmo = 2 entries:** objectType 2 (estilo, chunk tipo 6) + objectType 7 (STS, chunk tipo 9, mesmo `pos`). O builder copia o par inteiro.
+- **xref:** payload = `"KBEG"` + offsets(4 cada) + `"KEND"` + contagem; `span = nXref*4 + 20`.
+- Cabecalhos `container/korfHdr/tocHdr/xref` tem ids fixos entre os bancos do Pa (so o byte de versao da TOC muda).
+
+**O que copia vs reconstroi:** copia **byte a byte** o chunk de cada ritmo (estilo+STS); reconstroi so o esqueleto (TOC + xref + offsets + size do container). O payload de cada chunk e **comprimido e autocontido** (o decompressor so referencia o proprio output), por isso mover o chunk entre arquivos preserva o ritmo intacto.
+
+**Validacao (obrigatoria, sem fallback):** reabre o arquivo montado com `KorgStyleBank::loadFromFile`: contagem == marcados, nomes na ordem; cada `rawChunk` **byte-identico** ao original. Se TOC de versao desconhecida, fonte sem xref, ou qualquer passo falhar -> **erro, nada enviado**. Nunca usa o banco inteiro como alternativa.
+
+**Acessores novos (so leitura) em `KorgStyleBank`:** `rawData`, `tocEntries`, `tocVersionMajor/Minor`, `rawChunkSpan(i)`, `rawChunk(i)`.
+
+**Fluxo no dialog:** monta em arquivo temp (`QDir::tempPath()/sonus_usb_send/<nome>`) -> conflito no destino -> confirmacao (drive/pasta/banco/lista/sons) -> `sendBankToDrive(temp)` em thread -> remove temp ao final.
+
+### 4.7 Provas do builder e da tela (IMPLEMENTADO — ver §20)
+
+**Core (`tests/KorgStyleBankBuilderTests.cpp`):**
+1. Modo 1: banco montado com 1 ritmo (`Acustico 2` de `FAVORITE01.STY`); reabrir: 1 estilo, nome ok, chunk do estilo byte-identico e **chunk do STS pareado byte-identico, com o mesmo pos**. PASS.
+2. Modo 2: 3 ritmos de bancos diferentes (FAVORITE01/FAVORITE02/USER01, v0 e v1) na ordem; reabrir: 3 na ordem, chunks byte-identicos. PASS.
+3. Modo 3: todos (22) do banco de origem; reabrir: 22 na ordem. PASS.
+4. Negativos: vazio, >48 (limite), origem inexistente -> bloqueiam, sem `.part`. PASS.
+
+**UI (`tests/KorgUsbUiTests.cpp`):** modos 1/2/3 no dialog real; contador ao vivo; nenhum marcado bloqueia; nome repetido avisa; >48 bloqueia; conflito Cancelar/Manter os dois; confirmacao mostra drive/pasta/banco/lista + aviso de sons; banco montado tem a contagem certa e a ordem do Slot. 168/168 PASS.
+
+### 4.8 Ajustes de UI da tela Enviar — P1/P2 implementados (2026-12-18); P3 backlog
+
+**P1 (implementado):**
+- Modo "Só o selecionado": origem travada — combos User/Slot ocultos e texto `User 1 · Slot 1 — SERTANEJO` no lugar (`usbSendOriginLabel`); nos modos 2/3 os combos aparecem.
+- "Enviar agora" desabilitado até haver drive + SET + `canTransfer`; tooltip com o motivo. "+ Novo SET…" desabilitado sem drive.
+- Erro junto do campo "Drive do KORG:"; sem drive o combo mostra "Nenhum KORG encontrado" e o botao vira "Procurar de novo".
+- Pluralizacao: "1 ritmo" / "N ritmos"; combo de Slot "Slot 1 — SERTANEJO"; combo de User "User 1".
+
+**P2 (implementado):**
+- Titulo: janela "KORG USB"; header da pagina "ENVIAR PARA O KORG" (sem repetir 3x).
+- Rotulos: "SET no KORG:" e "Banco novo (.STY):"; "Origem:".
+- Nota fixa na tela: "Leva só os ritmos; os sons precisam já estar no SET de destino." (`usbSendSoundNote`).
+- Acentos pt-BR padronizados nas strings visiveis (não encontrado, inválido, ATENÇÃO, já, só, possível, transferência).
+- Drive/SET combos com placeholder ("Nenhum KORG encontrado" / "Nenhum SET no drive").
+- Modal compactado (700x470).
+- (2026-12-18, apos print) QSS do dialog ganhou QRadioButton/QRadioButton::indicator, QLineEdit e QListWidget::indicator (antes usavam a paleta clara: radios ilegiveis e campo branco); rotulo do Slot corrigido para "Slot 1 — nome".
+
+**P3 (IMPLEMENTADO 2026-12-18):**
+1. Lista de ritmos com altura fixa (140px, scroll) e, no modo 1, area de dica de altura igual (`usbSendSingleHint`) — sem "pulo" de layout ao trocar de modo.
+2. Nome padrao do banco sugerido pelo nome do Slot (ex.: `SERTANEJO.STY`; fallback `MEUSET.STY`); edicao manual nao e sobrescrita ao trocar o Slot (`sendDestEdited_`); validacao inline no campo (borda vermelha quando invalido).
+3. Sem SET: ajuda no proprio combo ("Nenhum SET no drive — use + Novo SET…") em vez de erro vermelho.
+4. Modo 1: resumo "Enviar: Acustico 2 → MEUSET.STY" no lugar da linha "Ritmo selecionado" duplicada; contador so nos modos 2/3.
+5. Modal 700x540 com a area de dica/lista de altura fixa (sem espaco vazio grande).
+
+**Correção visual (2026-12-18, apos print):**
+- "Enviar agora" desabilitado: regra especifica `QPushButton#usbSendStartBtn:disabled` (o seletor por id vencia `QPushButton:disabled` e ficava azul). Agora fundo `#1a1e24`, borda `#2a2f38`, texto `#69737f`.
+- Compactacao real: removido `addStretch` da pagina Enviar e adicionado `resizeToContent()` (janela na altura do conteudo da pagina atual, chamado em `showPage`, `refreshSendSets`, `updateSendMode`). Botoes logo abaixo do conteudo.
+- Checkbox marcado: `QListWidget::indicator:checked` usa imagem `assets/icons/usb_check.png` (✓ branco 14x14) sobre o quadrado azul.
+- Provas visuais (headless grab no `KorgUsbUiTests::testExportSendScreenshots`): `build/release/usb_ui_proof/sem_drive.png` (Enviar cinza), `com_drive.png` (Enviar azul), `com_drive_marcados.png` (modo varios com ✓). Asserts por pixel: dominante do botao (26,30,36) vs (25,118,210); check branco no indicador (0 desmarcado / 30px marcado).
+- Regra: mudanca de tela so depois de aprovacao visual do print/mock (P3 foi implementado antes da aprovacao visual; registrado).
 
 ## 5. Onde fica na tela
 
@@ -128,7 +205,7 @@ Status: aguardando o KORG aparecer como drive...     [ Cancelar ]
 - Quando detectado: `OK — KORG detectado (E:\)` -> `[ Enviar agora ]`.
 
 **E3 — Destino no drive**
-- Listar pastas `*.SET` do drive selecionado (case-insensitive), ex. `MeuSet.SET`; + item `+ Novo SET…` que pede o nome (sanitizado, ver 10.5) e cria `Nome.SET/STYLE/` (maiusculas).
+- Listar pastas `*.SET` do drive selecionado (case-insensitive), ex. `MeuSet.SET`; + item `+ Novo SET…` que pede o nome (validado; invalido = erro, ver §9.12) e cria `Nome.SET/STYLE/` (maiusculas).
 - Validar: destino final SEMPRE `<drive>/<Nome>.SET/STYLE/<arquivo>.STY`. Se a pasta `.SET` existir sem `STYLE/`, criar `STYLE/`. Proibido qualquer caminho fora dessa estrutura (rejeitar `/`, `\\`, `..`, drive diferente do drive escolhido).
 
 **E4 — Conflito (se ja existe `<arquivo>.STY` no destino)**
@@ -240,7 +317,7 @@ Exemplo: `5: Ballada 2 [Verified]` em User U1 / Slot 7.
 1. Dialog abre pre-preenchido:
    - `Ritmo selecionado: 5: Ballada 2`
    - `Banco de origem: FAVORITE01.STY (22 ritmos)` (via `.meta.json`: `bankName`; se faltar, `completeBaseName()` do arquivo).
-   - Aviso: `Sera enviado o banco inteiro FAVORITE01.STY, que contem Ballada 2 (22 ritmos). Nao existe envio de 1 ritmo isolado (exige editor/gravador de banco).`
+   - Aviso (a definir em 4.4): mostra a lista de ritmos que vao (ex.: `FAVORITE01.STY: Ballada 1, Pop 2, ... (N ritmos)`) e exige confirmacao. Nao envia N ritmos sem mostrar.
 2. Segue E1–E6 usando:
    - **arquivo de origem** = arquivo do slot selecionado (conteudo = banco inteiro);
    - **nome no drive** = `<meta.bankName>.STY` (ex.: `FAVORITE01.STY`), **nao** `<styleName>.STY`;
@@ -252,7 +329,7 @@ Exemplo: editar `5: Ballada 2` no KORG, salvar e trazer de volta **para a mesma 
 1. Dialog pre-preenchido:
    - `Posicao destino: User U1 / Slot 7 — SERTANEJO / posicao 5`
    - `Ritmo atual: Ballada 2 [Verified]` (nome do arquivo)
-2. Aguardar drive (R1). Listar bancos do drive (R2, em modo selecao unica): **pre-selecionar** o banco cujo `bankName == meta.bankName` e, dentro dele, o ritmo com mesmo `internalIndex`/`styleName` (se existir). Se nao existir, usuario escolhe o banco/ritmo manualmente.
+2. Aguardar drive (R1). Listar **ritmos** do drive (R16: um por linha, selecao unica, 22 para FAVORITE01): **pre-selecionar** o ritmo com mesmo `bankName` e `internalIndex` (fallback: `styleName`). Se nao existir, o usuario escolhe. Implementado em 2026-12-18.
 3. **Confirmacao obrigatoria**:
 ```
 Substituir "5: Ballada 2" pelo ritmo "Ballada 2" vindo do KORG (MeuSet.SET/STYLE/FAVORITE01.STY)?
@@ -267,6 +344,7 @@ Um backup datado da versao atual sera guardado.
    - Nunca cria item extra no fim da lista nem muda de Slot.
 6. Apos gravar: `refreshStyleBrowser(userIdx, slotIdx)` + restaurar selecao na posicao (ou no novo arquivo), re-carregando o estilo se ele estiver selecionado/ativo? (nao obrigatorio; apenas atualizar a lista).
 7. Regras: receber-do-selecionado **sempre substitui**; para trazer sem substituir, usar o fluxo generico do MENU.
+8. **Implementado (2026-12-18):** confirmacao = `Substituir a posicao N (arquivo) do Slot S pelo ritmo "X" do banco Y? O conteudo atual vai para backup datado antes da troca.` (Sim/Nao). Copia do banco inteiro do drive para o arquivo-alvo (mesmo nome), backup datado antes, `.meta.json` atualizado. Renomear para o nome novo do KORG **nao foi implementado** (opcional, descartado).
 
 ### 8.4 O que e novo no suporte a selecao (pre-requisito)
 - `BrowserView` hoje **nao expoe** o item selecionado (`selectedAbsSlot_` e privado; sem getter/setter).
@@ -292,7 +370,7 @@ Um backup datado da versao atual sera guardado.
 9. **Sem SysEx/MIDI**: nenhuma chamada a `MidiOutputManager`/`KorgMidiRouter` nesse fluxo.
 10. **Receber copia para dentro do projeto** (nunca le direto do drive); se desligar o cabo, os ritmos ja recebidos ficam.
 11. **Nao mexer** em: Style Play, lista de ritmos (exceto refresh), RhythmStrip, motor MIDI, simulacao, importacao `.SET` por pasta/pendrive, Draft/Verified.
-12. **Nomes sanitizados** (FAT32/Windows): sem `< > : " / \\ | ? *`, sem pontos/espaços no fim, sem nomes reservados (`CON`, `PRN`, `AUX`, `NUL`, `COM1..9`, `LPT1..9`), sem `..`/separadores de caminho, comprimento seguro; extensao `.STY` maiuscula; `.SET` maiusculo. Falha de validacao -> mensagem, sem criar pastas.
+12. **Nomes validados, nunca sanitizados em silêncio (R6, 2026-12-18):** nome de SET inválido = erro com motivo, sem criar pasta. Proibidos: `..`, `/`, `\`, `:`, `* ? " < > |`, caracteres de controle, vazio ou só espaços, reservados (`CON PRN AUX NUL COM1..9 LPT1..9`), mais de 64 caracteres, terminar com ponto ou espaço. Único ajuste automático: acrescentar `.SET` se faltar (não troca caracteres). Arquivo `.STY` segue a mesma regra (`isValidBankFileName`).
 13. **Case-insensitive** no drive (FAT): comparar `.SET`, `STYLE`, `.STY` sem diferenciar maiusculas/minusculas; nao criar `MeuSet.SET` duplicado se existir `MEUSET.SET`.
 14. **Sem commit / sem push** sem autorizacao do usuario.
 
@@ -359,6 +437,7 @@ struct ReceiveOptions {
     QString projectRoot;  // vazio = QDir::currentPath(); testes usam temp
     bool backupBeforeOverwrite{true};
     CopyConflict conflict{Ask};
+    std::function<SlotConflictAction(int slotIndex, const QString& existingFile)> onConflict; // APROVADO 2026-12-18 (extensao): usado quando conflict==Ask
     std::function<bool(qint64, qint64)> onProgress;
     std::function<bool()> isCanceled;
     std::function<bool()> shouldAbort;
@@ -375,9 +454,10 @@ TransferResult replaceStyleFromDrive(const QString& srcStyPath, int srcInternalI
 
 // --- regras puras (faceis de testar) ---
 bool canTransfer(midi::OperationMode mode, bool korgPlaying, bool corePlaying, bool midiFilePlaying);
-bool isValidSetFolderName(const QString& name);   // sanitizacao FAT32/Win
+bool isValidSetFolderName(const QString& name);   // validacao FAT32/Win (R6: rejeita, nao sanitiza)
 bool isValidBankFileName(const QString& name);    // "*.STY"
-QString sanitizeSetFolderName(const QString& raw); // adiciona ".SET" se faltar, maiuscula
+QString setFolderNameWithSuffix(const QString& raw); // acrescenta ".SET" se faltar; NAO troca caracteres
+QString setFolderNameError(const QString& name);     // vazio = valido; senao motivo (rejeita, nao sanitiza)
 QString nextFreeName(const QString& dirPath, const QString& baseName, const QString& ext); // "BASE (2).STY"
 }
 ```
@@ -414,26 +494,46 @@ QString nextFreeName(const QString& dirPath, const QString& baseName, const QStr
 ## 11. Dialog `KorgUsbTransferDialog` (P-USB.3)
 
 - `QDialog` modal + `QStackedWidget`: `Home` -> (`SendChoose` -> `WaitDrive` -> `Conflict` -> `Progress` -> `Done`) / (`RecvWait` -> `RecvChoose` -> `Conflict` -> `Progress` -> `Done`).
-- Recebe no construtor:
+- **Construtor (APROVADO 2026-12-18; código é a referência):**
   ```cpp
-  KorgUsbTransferDialog(const core::KorgStyleBank* /*ou caminhos*/, 
-                        const std::function<bool()>& canTransferNow,
-                        const QString& projectRoot,            // p/ testes
-                        const QStringList& driveRootsOverride = {}, // p/ testes
-                        Mode prefilledMode = Mode::None,       // §12
-                        int userIdx = -1, int slotIdx = -1, int absSlot = -1,
+  KorgUsbTransferDialog(const std::function<bool()>& canTransferNow,
+                        const std::function<QString()>& blockReason,
+                        const QString& projectRoot,
+                        const QStringList& driveRootsOverride,
+                        const Prefill& prefill,
                         QWidget* parent = nullptr);
+
+  struct Prefill {            // Prefill::Mode { None, Send, Receive, Replace }
+      Mode mode{Mode::None};
+      int userIndex{-1};      // 0..9 (Receber)
+      int slotIndex{-1};      // 0..15 (Receber)
+      int absSlot{-1};        // posicao na lista (Receber substituir)
+      QString styleFilePath;  // arquivo do slot (Enviar: banco inteiro)
+      QString bankName;       // meta.bankName (ex.: FAVORITE01)
+      QString styleName;      // meta.styleName
+      int internalIndex{-1};
+  };
   ```
-- **Locks**: `canTransferNow()` avaliado ao abrir, a cada troca de tela e por QTimer 500ms na Home; quando `false`, mostra motivo (LIVE ou tocando) e desabilita acoes. Durante `Progress`, timer tambem checa `shouldAbort()` (play iniciou/drive sumiu) -> cancela.
+  `canTransferNow` e `blockReason` são callbacks do `MainWindow` (`openKorgUsbDialog`). Sinais: `browserRefreshRequested(int userIndex, int slotIndex)` (Receber) e `itemReplaced(int userIndex, int slotIndex, int absSlot)` (Receber substituindo: o MainWindow atualiza o browser e reseleciona a mesma posicao). Modo `Replace`: user/slot travados, lista = ritmos (um por linha) do drive, pre-selecao por `bankName + internalIndex`, botao "Substituir".
+- **Locks** (implementado): `canTransferNow()` avaliado ao abrir, a cada troca de tela e por QTimer 500ms na Home; quando `false`, mostra motivo (LIVE ou tocando) e desabilita acoes. Durante `Progress`, timer tambem checa `shouldAbort()` (play iniciou/drive sumiu) -> cancela.
 - **Copia**: thread de trabalho (QThread) para `sendBankToDrive`/`receiveBankFromDrive`/`replaceStyleFromDrive`; UI so recebe sinais (progress, done, error). Botao Cancelar liga flag; durante o rename final (curto) desabilita Cancelar.
 - **Estilos**: `objectName` + QSS no `prosound_dark.qss` (`panelCard`/`panelDialog` pattern dos outros dialogs); botoes grandes estilo menu (`#141d26`/`#4fc3f7`) para o Home; progress bar; textos em pt-BR do catalogo (11.1). Nao fixar "Pa700".
-- **objectNames para testes**: `usbDlgHome`, `usbBtnSend`, `usbBtnRecv`, `usbSendBankCombo`, `usbDriveCombo`, `usbDestSetCombo`, `usbBtnNewSet`, `usbBtnSendNow`, `usbBtnCancel`, `usbProgressBar`, `usbStatusLabel`, `usbRecvBanksList`, `usbUserCombo`, `usbSlotCombo`, `usbBtnReceive`, `usbBtnOverwrite`, `usbBtnKeepBoth`, `usbBtnCancelAll`, `usbBtnClose`, `usbErrorLabel`.
+\1
+  - **objectNames finais (R5 + P-USB.6 + UI P1/P2, 2026-12-18) — 36 nomes, todos distintos:**
+    - Home: `usbHomeSendBtn`, `usbHomeRecvBtn`, `usbHomeStatusLabel`, `usbHomeCloseBtn`
+    - Enviar: `usbModeSingle`, `usbModeMulti`, `usbModeAll`, `usbSendUserCombo`, `usbSendSlotCombo`, `usbSendOriginLabel`, `usbSendRhythmList`, `usbSendCountLabel`, `usbSendDestName`, `usbSendInfoLabel`, `usbSendDriveCombo`, `usbSendRefreshBtn`, `usbSendSetCombo`, `usbSendNewSetBtn`, `usbSendSoundNote`, `usbSendErrorLabel`, `usbSendBackBtn`, `usbSendStartBtn`
+    - Receber: `usbRecvDriveCombo`, `usbRecvRefreshBtn`, `usbRecvBanksList`, `usbRecvUserCombo`, `usbRecvSlotCombo`, `usbRecvErrorLabel`, `usbRecvBackBtn`, `usbRecvStartBtn`
+    - Progresso/Concluido: `usbProgressLabel`, `usbProgressBar`, `usbProgressCancelBtn`, `usbDoneLabel`, `usbDoneCloseBtn`
+    - Dialog: `korgUsbDialog`
 - **MenuView**: `korgUsbBtn_` (objectName `menuKorgUsbBtn`) entre Pack e Config; sinal `korgUsbRequested()`; MainWindow conecta e abre `KorgUsbTransferDialog` modal.
-- **§12 (P-USB.3b)**: botoes `btnSendToKorg`/`btnRecvFromKorg` no Style Browser; habilitacao via `BrowserView::selectedAbsSlot() >= 0` && canTransfer (LAB/parado); tooltips conforme motivo; abrem o mesmo dialog com `prefilledMode` e `userIdx/slotIdx/absSlot`.
+- **§12 (P-USB.3b)** (implementado, 2026-12-18): botoes `btnSendToKorg`/`btnRecvFromKorg` no Style Browser, visiveis sempre; habilitados so se o usuario escolheu um item (`BrowserView::hasUserSelection()`, auto-selecao interna NAO conta) e `canTransfer` (LAB parado); tooltip: "Selecione um ritmo no browser." / motivo de LIVE / "De STOP...". Enviar abre a dialog pre-preenchida (`Mode::Send`, arquivo do slot, `bankName` do `.meta.json`) e avisa que vai o banco inteiro. Receber abre `Mode::Replace` (posicao, `internalIndex`). Atualiza a seleção por timer de 500 ms e por `selectionChanged`.
 - **Cancelar/Close**: clique no X ou Esc durante `Progress` pede confirmacao (`Cancelar transferencia? [Sim][Nao]`); apos cancelar, remove `.part` e fecha/volta a Home.
+- **Enviar (R19)**: antes de copiar, `QMessageBox` "Confirmar envio" mostra `Drive`, `Pasta destino`, `Arquivo` e `Conteudo` (lista dos ritmos que vao, ex. `22 ritmo(s): Ballada 1, Pop 2, ...`); botoes `[Enviar][Nao]`; Nao cancela sem copiar. Nunca envia N ritmos sem mostrar e aprovar (4.4).
+- **Enviar (P-USB.6, IMPLEMENTADO):** seletor de 3 modos (`usbModeSingle`/`usbModeMulti`/`usbModeAll`), origem User/Slot (`usbSendUserCombo`/`usbSendSlotCombo`), lista de ritmos com checkbox (`usbSendRhythmList`), contador dinamico (`usbSendCountLabel`), nome do banco destino (`usbSendDestName`, default `MEUSET.STY`). Confirmacao final mostra drive/pasta/banco/lista + aviso de sons.
 
 ### 11.1 Catalogo de mensagens de erro (pt-BR, resumido)
 - `KORG nao encontrado como drive. Ligue o cabo e no teclado: Media > USB > Enable.`
+- `Confirmar envio` / `Drive: <drive> / Pasta destino: <SET> / Arquivo: <arquivo> / Conteudo: <N ritmo(s): ...>` (R19).
 - `Drive selecionado nao tem pasta .SET e nao aceita novo SET.`
 - `Ja existe FAVORITE01.STY no destino.` (seguido das 3 opcoes)
 - `Espaco insuficiente no drive (livre: X, necessario: Y).`
@@ -441,29 +541,24 @@ QString nextFreeName(const QString& dirPath, const QString& baseName, const QStr
 - `Arquivo de origem nao encontrado ou ilegivel.`
 - `Nome invalido para o KORG (use letras/numeros, sem \\ / : * ? " < > |).`
 - `Banco ilegivel: FAVORITE01.STY.`
-- `Indisponivel em LIVE — mude para LAB.`
+- `Indisponivel em LIVE - mude para LAB.` (texto do codigo)
 - `De STOP antes de transferir (ritmo tocando).`
 - `Transferencia cancelada.`
-- `Recebido: N ritmos para User U1 · Slot 7 — SERTANEJO.`
-- `Substituido: slot 7 / posicao 5 (conteudo novo). Backup: Ballada 2.STY.bak-20261218-020000.`
+- `OK - N ritmo(s) recebido(s) para User U1 - Slot 7 - SERTANEJO` + "Nao recebidos (k): ..." quando houver falhas (texto do codigo).
+- `OK - posicao 5 do Slot 7 substituida: Ballada 2.STY` + "Backup datado criado em imports/styles/_backups antes da troca." (texto do codigo, 2026-12-18).
 
-## 12. Refactors pre-requisito (P-USB.2)
+## 12. Refactors pre-requisito (P-USB.2) — estado medido em 2026-12-18
 
-1. **`MainWindow.cpp` — 7 blocos duplicados do Style Browser** (confirmado: 7 ocorrencias de `auto* stb = lcdPanel_->styleBrowser()`, `refreshStyleBrowser = [this, stb]`, `setBankNames(...)` e `BrowserView::itemSelected` — todos sobre o MESMO `stb`).
-   - Consolidar em UM setup (lambda/membro):
-
-     - `refreshStyleBrowser(int userIdx, int slotIdx)` como **metodo membro** (`MainWindow::refreshStyleBrowser`) — inclui `setBankNames`, listagem de `slot_<S>/*.STY`, `setItems`, habilitacao de slots/abas (`setBankEnabled`/`setCategoryEnabled`) e (novo) re-aplicar selecao.
-     - Um unico conjunto de conexoes `categorySelected`, `bankSelected`, `itemSelected`, `renameRequested`, `deleteRequested`, `importSetRequested`, `createRequested`, `editRequested`, `saveRequested`, etc.
-   - Verificar que todo comportamento atual permaneça (incluindo: apos `deleteRequested`, rename, import etc. chamar `refreshStyleBrowser`).
-   - Gate: CTest 23/23 + smoke manual (selecionar estilo, trocar U/slot, importar SET, deletar, renomear).
-2. **`BrowserView`** — adicionar `selectedAbsSlot()`, `selectAbsSlot(int)` (mostra a pagina certa + destaca; nao emite sinal), preservar selecao em `setItems()` se ainda valido, e emitir `itemSelectionChanged` opcional (hoje `itemSelected` ja avisa clique).
-3. **Nota**: o browser exibe o nome como `<arquivo baseName> [Verified]` (texto fixo "Verified", nao le `trustStatus` do meta) — manter como esta (nao alterar exibicao neste plano).
+1. **Browser do Style (`stb`):** consolidado. `setupStyleBrowser()` (`MainWindow.cpp:1826`) é a única função que conecta o browser; chamada 1x (L831). `refreshStyleBrowser(int userIdx, int slotIdx)` é método membro (L1775), com 0 `connect` interno. Handlers por sinal: 1 cada (6 no total). Clique em slot = 1 emit de `itemSelected` = 1 execução do handler.
+2. **`BrowserView`:** `selectedAbsSlot()`/`selectAbsSlot(int)` existem. Pendente: uso pelos botões do §12-P-USB.3b.
+3. **Gate P-USB.2:** CTest Release e Debug 24/24 na epoca (2026-12-18); hoje 26/26 com `KorgUsbUiTests`. **Smoke manual do browser ainda pendente** (selecionar, trocar U/slot, importar, deletar, renomear).
+4. **Nota:** o browser exibe o nome como `<arquivo baseName> [Verified]` (texto fixo, não lê `trustStatus`). Manter.
 
 ## 13. Testes (P-USB.1/P-USB.2/P-USB.3)
 
 ### 13.1 Automatizados (`tests/KorgUsbTransferTests.cpp` + CTest)
 Usar `%TEMP%/...` (QDir::temp) para drive simulado e projectRoot; nunca escrever em `imports/` do repo.
-- **Drives/sanitizacao**: `sanitizeSetFolderName`, `isValidSetFolderName` (rejeita `..`, `/`, `\`, `:`, reservados, vazio; adiciona/forca `.SET` maiusculo); `isValidBankFileName` (`*.STY`).
+- **Drives/validacao**: `setFolderNameWithSuffix`, `setFolderNameError`, `isValidSetFolderName` (rejeita `..`, `/`, `\`, `:`, reservados, vazio; nada sanitizado); `isValidBankFileName` (`*.STY`).
 - **Enviar (drive fake)**: `FAVORITE01.STY` (copiar de `sf2/OriginalJan2025.SET/STYLE/FAVORITE01.STY` se existir; senao sintetico) ->
   - cria `KorgDrive/MeuSet.SET/STYLE/FAVORITE01.STY`; sem `.STY` na raiz; sem `.part`; conteudo identico (hash/tamanho).
   - conflito `KeepBoth` -> `FAVORITE01 (2).STY`; `Overwrite` substitui; `Cancel` nao altera; `nextFreeName` com `(3)`.
@@ -487,7 +582,7 @@ Usar `%TEMP%/...` (QDir::temp) para drive simulado e projectRoot; nunca escrever
   - Enviar: escolher banco fake (ex. uma copia de `FAVORITE01.STY` ou um `.STY` sintetico), drive fake, SET `MeuSet`, confirmar conflito -> arquivo no fake drive; dialog Done.
   - Receber: `scanDriveBanks` mostra `(N ritmos)`; importar para user/slot -> arquivo aparece em temp projectRoot; `refreshStyleBrowser` executado.
   - Tocando (`korgStylePlayer_` playing): botoes do dialog desabilitados com aviso.
-- §12 (P-USB.3b): selecionar item (via `selectAbsSlot(4)` ou clique simulado no botao do item) -> botoes habilitados; Enviar pre-preenche `FAVORITE01.STY`; Receber pre-seleciona `bankName+internalIndex`; substituir -> arquivo alvo com mesmo nome, conteudo novo, backup, selecao restaurada.
+- §12 (P-USB.3b): selecionar item (via `selectAbsSlot(0)` ou clique) -> botoes habilitados; Enviar pre-preenche `FAVORITE01.STY`; Receber substituir pre-seleciona `bankName+internalIndex`, confirma, backup, mesma posicao. **Provado por `tests/KorgUsbUiTests.cpp` (116 checagens, §20).**
 
 ### 13.3 Manual no hardware (P-USB.4)
 - Cabo USB -> Pa700 `Media > USB > Enable` -> drive aparece no dialog (com dropdown se multiplos).
@@ -501,24 +596,26 @@ Usar `%TEMP%/...` (QDir::temp) para drive simulado e projectRoot; nunca escrever
 | Fase | Entrega | Gate |
 |---|---|---|
 | **P-USB.0** | Mock/spec corrigido (`docs/MOCK_KORG_USB_TRANSFER.md`) + esta revisao do plano | **DONE** (usuario aprovou e pediu para seguir). |
-| **P-USB.1** | Core `KorgUsbTransfer` + extensao `SetStyleImporter` (KeepBoth/backup/atomico) + `tests/KorgUsbTransferTests` (drive fake em temp) | CTest 23/23 + novo teste 100%; nenhum uso de MIDI |
-| **P-USB.2** | Refactor: `refreshStyleBrowser` membro + consolidar **7 blocos duplicados**; `BrowserView::selectedAbsSlot()/selectAbsSlot()` | CTest 100% + smoke manual do browser (selecao/troca U/slot/import/deletar/renomear) sem mudanca visual |
-| **P-USB.3** | `KorgUsbTransferDialog` + botao `korgUsbRequested` no `MenuView` + wiring no `MainWindow` + QSS/objectNames | E2E leve com drive fake; mock aprovado; CTest 100% |
-| **P-USB.3b** | Botoes contextuais no Style Play (`Enviar p/ KORG`, `Receber do KORG` substituindo) + pre-selecao `bankName+internalIndex` + refresh mantendo selecao | Mock da barra aprovado; E2E §12; CTest 100% |
-| **P-USB.4** | Validacao manual no KORG Pa700 | checklist 13.3 passou no hardware |
-| **P-USB.5** (Fase 2) | 1 arquivo-banco `.STY` por slot + browser expandindo 22 ritmos via `styleSummaries()` | So depois de P-USB.4; CTest 100% |
+| **P-USB.1** | Core `KorgUsbTransfer` + extensão `SetStyleImporter` + `tests/KorgUsbTransferTests.cpp` | **CONCLUÍDO (2026-12-18).** Matriz §18: 36/36 PASS. CTest Debug 26/26 e Release 26/26; `KorgUsbTransferTests` ALL PASSED nos dois. | CTest 100% Debug+Release e matriz §18 36/36 PASS — atendido |
+| **P-USB.2** | Consolidar browser; `refreshStyleBrowser` membro; seleção no `BrowserView` | **Código feito** (medido em §12). **Gate manual pendente.** | Smoke manual do browser sem mudança visual |
+| **P-USB.3** | `KorgUsbTransferDialog` + botao no `MenuView` + wiring `MainWindow` + objectNames + QSS | **CONCLUIDO (2026-12-18)**: `KorgUsbUiTests` 168/168; confirmacao de Enviar (R19); drive so removivel (R18). CTest Release 26/26 e Debug 26/26 (R12 fechado). | Gate CTest 100% — atendido |
+| **P-USB.3b** | Botoes `btnSendToKorg`/`btnRecvFromKorg` ligados ao dialog, a selecao e ao estado LIVE/tocando | **CONCLUIDO (2026-12-18)**: habilitacao (sem selecao, LIVE, tocando, STOP), Enviar pre-preenchido, Receber substituindo (pre-selecao, confirmacao, backup, mesma posicao, selecao mantida, sem item extra, Slot travado). CTest Release 26/26 e Debug 26/26. | Gate CTest 100% — atendido |
+| **P-USB.4** | Validacao manual no KORG Pa700 | **ABERTA - NAO TESTADO no hardware.** Roteiro em §23. | Checklist §13.3 no Pa700 |
+| **P-USB.6** | Enviar: montar banco novo `.STY` so com os ritmos marcados (3 modos) | **CONCLUIDO (2026-12-18)**: `KorgStyleBankBuilder` + UI dos 3 modos; `KorgStyleBankBuilderTests` PASS; `KorgUsbUiTests` 168/168; CTest Debug/Release 26/26. | mock + testes aprovados — atendido |
+| **P-USB.5** (Fase 2) | ~~1 arquivo-banco `.STY` por slot + browser expandindo 22 ritmos~~ | **CANCELADO (2026-12-18)**: conceito errado para o uso real. Slot = colecao do usuario; importacao e ritmo a ritmo. Nao e fase futura. | — |
 
 ## 15. Criterios de aceite finais
-- [ ] Enviar pelo cabo cria `Nome.SET/STYLE/*.STY` no drive, nunca `.STY` na raiz; estrutura `*.SET/STYLE` em maiuscula.
-- [ ] Enviar a partir do item selecionado envia `<meta.bankName>.STY` (banco inteiro) e avisa.
-- [ ] Receber importa para User/Slot escolhido, atualiza browser; `categories.json` preservado.
-- [ ] Conflito sempre pergunta (Overwrite/Manter os dois/Cancelar); `(2)` gera nome livre; backup datado no sistema antes de sobrescrever.
-- [ ] Receber (substituir posicao) mantem a posicao; backup datado; selecao restaurada.
-- [ ] LIVE bloqueia; tocando bloqueia pedindo STOP; play iniciado durante copia aborta.
-- [ ] Erro/cabo caiu no meio: `.part` removido, destino antigo intacto, mensagem clara.
-- [ ] Sem MIDI/SysEx no fluxo; nada mexe em motor/RhythmStrip/Draft-Verified.
-- [ ] CTest 100% em todas as fases (Debug e Release).
-- [ ] Sem commit/push sem autorizacao.
+- [x] Enviar pelo cabo cria `Nome.SET/STYLE/*.STY` no drive, nunca `.STY` na raiz; estrutura `*.SET/STYLE` em maiuscula.
+- [x] Enviar a partir do item selecionado envia `<meta.bankName>.STY` e avisa a **lista de ritmos** na confirmacao (R19) antes de copiar (granularidade do payload a definir em 4.4).
+- [x] Receber importa para User/Slot escolhido, atualiza browser; `categories.json` preservado.
+- [x] Conflito sempre pergunta (Overwrite/Manter os dois/Cancelar); `(2)` gera nome livre; backup datado no sistema antes de sobrescrever.
+- [x] Receber (substituir posicao) mantem a posicao; backup datado; selecao restaurada.
+- [x] LIVE bloqueia; tocando bloqueia pedindo STOP (provado por teste); aborto em runtime durante a copia so via predicado `transferMustAbort` (nao reproduzivel deterministicamente no Windows).
+- [x] Erro/cabo caiu no meio: `.part` removido, destino antigo intacto, mensagem clara (cancelar, drive sumido antes e entre blocos, origem ausente — provados por teste).
+- [x] Sem MIDI/SysEx no fluxo; nada mexe em motor/RhythmStrip/Draft-Verified.
+- [x] CTest 100% em todas as fases (Debug e Release): Release 26/26; Debug 26/26; stress E2E sem crash (R12).
+- [x] Sem commit/push sem autorizacao.
+- [x] Enviar monta banco novo so com os ritmos marcados (nunca banco inteiro escondido); reabrir mostra so os escolhidos, na ordem (4.7).
 
 ## 16. Fora do escopo / futuro
 - Editor/save de `.STY` no sistema (para “criei/editei no sistema e envio” — D1).
@@ -531,3 +628,158 @@ Usar `%TEMP%/...` (QDir::temp) para drive simulado e projectRoot; nunca escrever
 ## 17. Ordem para o agente
 Comecar pela **P-USB.1** (somente apos o usuario confirmar que este plano revisado esta ok).
 Parar em cada gate; sem commit/push sem autorizacao; rodar CTest em Debug e Release a cada fase.
+
+## 18. Matriz de verificação P-USB.1 (§10.1) — 36/36 PASS (2026-12-18)
+
+Legenda: PASS = asserção existe e passa. Linhas são do arquivo após as edições desta rodada.
+Execução: `KorgUsbTransferTests` Release e Debug → ALL PASSED, exit 0. Asserts ativos: flags `-DNDEBUG ... -UNDEBUG` (o `-UNDEBUG` posterior desfaz o NDEBUG). Intencional, não remover (R8).
+
+| # | Item §10.1 | Evidência (tests/KorgUsbTransferTests.cpp ou código) | Resultado |
+|---|---|---|---|
+| 1 | setFolderNameWithSuffix acrescenta `.SET` (mantém caixa) | :116-117 | PASS |
+| 2 | isValidSetFolderName rejeita `..` | :102 | PASS |
+| 3 | isValidSetFolderName rejeita `/` | :104 | PASS |
+| 4 | isValidSetFolderName rejeita `\` | :105 | PASS |
+| 5 | isValidSetFolderName rejeita `:` (e erro com motivo) | :106, :118 | PASS |
+| 6 | isValidSetFolderName rejeita reservados (`CON`) | :103, :120 | PASS |
+| 7 | isValidSetFolderName rejeita vazio (e `.SET` puro) | :107-109 | PASS |
+| 8 | isValidBankFileName aceita `*.STY`, rejeita o resto | :110-114 | PASS |
+| 9 | nextFreeName gera `(2)` e `(3)` | :124-134 | PASS |
+| 10 | Enviar cria `MeuSet.SET/STYLE/FAVORITE01.STY`, conteúdo idêntico | :157-161 | PASS |
+| 11 | Enviar não cria `.STY` na raiz | :165 | PASS |
+| 12 | Enviar não deixa `.part` | :164 | PASS |
+| 13 | Enviar KeepBoth → `FAVORITE01 (2).STY`, original intacto | :190-192 | PASS |
+| 14 | Enviar Overwrite substitui atomicamente | :197-198 | PASS |
+| 15 | Enviar Cancel não altera o destino (conteúdo, sem `.part`, sem `(2)`) | :179-182 | PASS |
+| 16 | Enviar para SET novo cria `Nome.SET/STYLE/` | :256 | PASS |
+| 17 | SET com `..`, `\`, `:` ou vazio: rejeitado com erro, nada criado | :239-250 | PASS |
+| 18 | Espaço insuficiente → erro, sem arquivo nem `.part` nem pasta | :417-435 (bloco 6) | PASS |
+| 19 | Cancelamento no meio → `.part` removido, sem arquivo novo | :210-212 | PASS |
+| 20 | Origem inexistente sobre destino existente → erro, destino antigo intacto, sem `.part` | :219-227 | PASS |
+| 21 | scanDriveBanks acha `FAVORITE01` com 22 ritmos | :307, :319 | PASS |
+| 22 | Banco ilegível marcado `readable=false` | :309 | PASS |
+| 23 | Receber cria `user_1/slot_1/*.STY` + `.meta.json` | :331-341 | PASS |
+| 24 | Receber converte só os selecionados | :331 | PASS |
+| 25 | Receber não altera `categories.json` | :479 | PASS |
+| 26 | Receber Overwrite faz backup datado e substitui | :348-353 | PASS |
+| 27 | Receber KeepBoth cria `(2)` | :358-359 | PASS |
+| 28 | Receber Cancel não altera nada | :366-367 | PASS |
+| 29 | Receber Skip não altera o existente, não cria cópia, não lista falha | :493-497 | PASS |
+| 30 | replaceStyleFromDrive: mesmo nome, backup, meta, posição | :382-393 | PASS |
+| 31 | Erro no meio do lote do Receber: concluídos ficam, falhado listado, lote continua | :509-514 | PASS |
+| 32 | canTransfer: LiveShow, korgPlaying, corePlaying, midiFilePlaying bloqueiam; Lab parado libera | :93-97 | PASS |
+| 33 | Sem MIDI/SysEx no core (grep: só `midi::OperationMode`) | grep em KorgUsbTransfer.cpp; fora do teste | PASS |
+| 34 | CTest Debug 100% | `ctest --test-dir build/debug`: 26/26 | PASS |
+| 35 | CTest Release 100% | `ctest --test-dir build/release`: 26/26; stress E2E 15/15 apos R12 | PASS |
+| 36 | KorgUsbTransferTests Debug e Release | ALL PASSED nos dois, exit 0 | PASS |
+
+**Resumo:** 36 PASS, 0 PARCIAL, 0 NOT COVERED, 0 FAIL.
+Histórico: antes desta rodada, 26 PASS, 4 PARCIAL (15, 17, 20, 31), 6 NOT COVERED (4, 5, 7, 18, 25, 29).
+
+## 19. Registro de decisões (2026-12-18)
+
+| ID | Tema | Decisão | Estado |
+|---|---|---|---|
+| R1 | Duplicados do browser | 1 `setupStyleBrowser`, 1 handler de `itemSelected` no `stb`, 1 emit por clique. Código = plano. | Resolvido |
+| R2 | Dialog | `Prefill` + `canTransferNow` + `blockReason`. | Aprovado |
+| R3 | `ReceiveOptions.onConflict` | Extensão aprovada. | Aprovado |
+| R4 | Botões do Style Play | `btnSendToKorg` / `btnRecvFromKorg`. Não ligados ao dialog. | Aprovado; P-USB.3b parcial |
+| R5 | objectNames do dialog | 36 nomes distintos (§11). 14 nomes duplicados removidos. | **Resolvido** |
+| R6 | Nome de SET inválido | `..`, `/`, `\`, `:`, `*?"<>|`, vazio, reservados → **erro**, não sanitiza. Único ajuste: acrescentar `.SET`. `sanitizeSetFolderName` removida. Dialog e core usam `setFolderNameError`. | **Resolvido** |
+| R7 | P-USB.1 | Concluído: matriz §18 36/36 PASS; CTest Debug e Release 26/26 (apos builder). | **Concluído** |
+| R8 | Asserts em Release | `-UNDEBUG` intencional. Não remover. | Registrado |
+| R9 | Extensões de API (aprovadas com R5/R6) | `setFolderNameWithSuffix`, `setFolderNameError` (novas); `sanitizeSetFolderName` (removida); `sendBankToDrive(..., freeBytes)` = último parâmetro, seam de teste para espaço livre (vazio = `QStorageInfo`); `ReceiveOptions.failedNames` e `importSelectedStyles(..., failedNames)` = saída com styleName dos itens que falharam (origem ausente ou cópia com erro). | Registrado |
+| R10 | Checagem de espaço | Movida para antes de criar qualquer pasta (depois do `root.exists()`). Passou a considerar `0` bytes livres (antes `> 0`, o que deixava passar drive cheio). | Registrado |
+| R11 | Fim de linha | Repo com `core.autocrlf=true`; arquivos de trabalho em CRLF não geram diff de EOL. | Registrado |
+
+| R12 | Race do log de simulacao | **RESOLVIDO**: mutex `simulationLogMutex_` em `simulationLog()` / `clearSimulationLog()` / `appendSimulationLog()`. Stress `P2_3E2ETests` 25/25 sem crash (antes 3/25). Aprovado pelo usuario. | **Resolvido** |
+| R13 | Seams de teste | `MainWindow::setKorgUsbDriveRootsOverride(QStringList)` (publico, so para teste: sem override usa drives reais); `sendBankToDrive(..., freeBytes)` (ultimo parametro). | Registrado |
+| R14 | objectNames novos | `usbSendInfoLabel` (label de instrucao da Enviar). QSS revisado: teste garante que todo `Tipo#nome` do QSS aponta para objectName existente. | Registrado |
+| R15 | Textos | Catalogo §11.1 alinhado ao codigo (`Indisponivel em LIVE - mude para LAB.`, mensagens de OK e de substituicao). | Registrado |
+| R16 | Granularidade da substituicao | Modo Receber substituindo lista RITMOS (um por linha, 22 para FAVORITE01), nao bancos; a pre-selecao e por `bankName + internalIndex`. | Registrado |
+| R17 | Asserts em teste | `-UNDEBUG` aplicado aos alvos de teste em `CMakeLists.txt` (bloco `PROSOUND_TEST_TARGETS`), inclusive `KorgUsbUiTests`. Nao remover. | Registrado |
+| R20 | Enviar = montar banco novo (3 modos) | So o selecionado / Escolher varios / Todos do Slot; monta `.STY` novo so com os marcados; ordem do Slot; nunca banco inteiro escondido. **Resolvido/implementado.** | **Resolvido** |
+| R18 | Deteccao de drive | So `DRIVE_REMOVABLE` entra na lista. Disco fixo (C:, D:...) nunca, mesmo com pasta `.SET` na raiz (D: virava `[KORG]`). `bytesTotal` no struct e exibido. `[KORG]` so com marcador real. Sem drive removivel: "KORG nao encontrado". | **Resolvido** |
+| R19 | Confirmacao de Enviar | Antes de copiar: QMessageBox com Drive, Pasta destino, Arquivo e a lista de ritmos que vao; [Enviar][Cancelar]. Nunca envia N ritmos sem mostrar e aprovar (conceito 4.4). | **Resolvido** |
+| R24 | UI Enviar P1/P2 | Origem travada no modo 1; Enviar so com drive+SET; erro junto do drive; placeholders; acentos; rotulos; nota de sons; modal 470px. | Implementado |
+| R25 | UI Enviar P3 | Lista/dica de altura fixa; nome do banco pelo Slot + validacao inline; ajuda sem SET no combo; resumo no modo 1; modal 540px. | **Implementado** |
+| R26 | Correcao visual pos-print | Disabled cinza (regra id:disabled), resizeToContent sem stretch, check ✓ via PNG, prints em usb_ui_proof/ + asserts por pixel. Regra: tela so muda apos aprovacao visual. | **Implementado** |
+
+## 20. Evidencia de verificacao (2026-12-18)
+
+| Suite | Checagens | Resultado | Como rodar |
+|---|---|---|---|
+| `KorgUsbTransferTests` (core, drive simulado) | 11 blocos `[ok]` + "ALL PASSED" | PASS Debug e Release | `build/release/KorgUsbTransferTests.exe` |
+| `KorgUsbUiTests` (dialog + MainWindow real, drive simulado) | **168** `[PASS]`, 0 FAIL | PASS Release (exit 0) | `build/release/KorgUsbUiTests.exe` |
+| `KorgStyleBankBuilderTests` (core, monta banco novo) | 4 blocos `[ok]` + ALL PASSED | PASS Debug e Release | `build/release/KorgStyleBankBuilderTests.exe` |
+| Matriz §18 (core) | 36/36 PASS | PASS | ver §18 |
+| CTest Debug | 26/26 | PASS | `ctest --test-dir build/debug` |
+| CTest Release | **26/26 em 2+ execucoes completas** (apos R12 + builder); stress E2E 15/15 sem crash | PASS | `ctest --test-dir build/release` |
+
+Criterios provados por teste (KorgUsbUiTests, nomes dos grupos):
+- LIVE e tocando: bloqueiam Enviar/Receber na home e mostram motivo; tocando pede STOP (`testHomeLockLive`, `testHomeLockPlaying`, `testLiveBlocksReceiveAndReplace`, `testStyleBrowserButtons`).
+- Enviar: banco/arquivo com nome `FAVORITE01.STY`, conteudo identico, nada na raiz, sem `.part`, pagina Pronto com `Media > Load`, pagina de progresso visivel durante a copia; **confirmacao (R19) antes de copiar mostrando Drive/Pasta/Arquivo/ritmos** (`testSendConfirmationShowsDetailsAndCancel`); **disco fixo nunca aparece** (`testDriveDetectionExcludesFixedDrives`, R18) visivel durante a copia (`testSendFromSelectionFullBank`).
+- Conflito: Cancelar (nao altera, sem copia, sem `.part`), Manter os dois (`FAVORITE01 (2).STY`) (`testSendConflictKeepBothAndCancel`).
+- Novo SET: `NovoSet.SET` valido; `../x`, `Meu\x`, `Meu:x`, vazio rejeitados com erro claro e nada criado (`testSendNewSetAndRejectInvalidNames`).
+- Receber: 22 ritmos em `user_1/slot_1`, refresh do browser, sem `.part` (`testReceiveAllBanksFromDrive`); Sobrescrever com backup datado (`testReceiveConflictOverwriteMakesBackup`); drive sumido antes: erro claro, nada criado (`testReceiveAbortsWhenDriveMissing`).
+- Receber substituindo: User/Slot travados, ritmo pre-selecionado por bankName+internalIndex, Nao nao altera, Sim troca o conteudo, backup datado, meta.internalIndex, sem item extra, mesma posicao, `itemReplaced`; drive sumido: posicao anterior intacta (`testReplaceSlotItemKeepsPositionAndBackup`, `testReplaceAbortsWhenDriveMissing`).
+- Cancelar no meio da copia: volta para Enviar, nenhum arquivo final, nenhum `.part` (`testCancelMidCopy`).
+- Menu: item KORG USB existe, abre a dialog na home (`testMenuItemOpensDialog`).
+- Botoes do Style Play: desabilitados sem selecao, em LIVE e tocando (com tooltip); habilitados com selecao em LAB parado; `Enviar` abre pre-preenchido; `Receber` substitui a posicao 0 pelo ritmo de indice 5 (`testStyleBrowserButtons`).
+- QSS: todo seletor `Tipo#nome` aponta para objectName existente (`testQssSelectorsMatchObjectNames`).
+- Core: `transferMustAbort` (LIVE/tocando/drive), drive perdido entre blocos da copia: aborta, sem `.part`, sem arquivo final, e **`listUsbDrives` exclui discos fixos** (R18; na maquina atual havia fixo com `.SET` na raiz, excluido) (`KorgUsbTransferTests` blocos 8-10). blocos 8 e 9).
+
+Prova de sensibilidade: com dois bugs da revisao reintroduzidos (auto-selecao contada como escolha; QSS com nome antigo), `KorgUsbUiTests` falhou em 3 checagens; restaurado, voltou a 116/0.
+
+## 21. Revisao final: bugs achados e corrigidos
+
+| # | Bug | Como foi achado | Correcao | Prova |
+|---|---|---|---|---|
+| 1 | QSS ainda selecionava objectNames antigos (`usbBigBtn`, `usbPrimaryBtn`, `usbErrorLabel`, `usbStatusLabel`) apos o R5: estilos perdidos | leitura do dialog | seletores trocados pelos nomes finais | `testQssSelectorsMatchObjectNames`; mutacao reintroduzindo `usbBigBtn` falha |
+| 2 | `BrowserView::setItems` auto-selecionava o item 0 e isso habilitava Enviar/Receber sem escolha do usuario | leitura de `setItems` | flag `userSelected_` / `hasUserSelection()`; auto-selecao visual nao conta | `testStyleBrowserButtons` ("auto-selecao interna nao conta"); mutacao falha |
+| 3 | Receber com drive removido dava erro generico ("falha ao copiar") | teste de drive sumido | checagem de existencia da pasta antes de iniciar (3 ops) com mensagem "KORG nao encontrado" | `testReceiveAbortsWhenDriveMissing`, `testReplaceAbortsWhenDriveMissing` |
+| 4 | Drive removido entre blocos da copia nao era detectado no worker | leitura do worker | `shouldAbort` do worker verifica a pasta do drive a cada bloco | core bloco 9 (predicado) |
+| 5 | Motivo de interrupcao nao aparecia quando o aborto vinha do worker | leitura do done | `recordInterruptReason()` antes de montar a mensagem | revisao de codigo; ver §22.4 |
+| 6 | Receber nao mostrava quais ritmos falharam | leitura de `onWorkerDoneReceive` | `failedNames` do core exibido no done e no erro | core `testes 7c`; UI so por revisao (ver §22.5) |
+| 7 | Dialog so mostrava bancos, sem como substituir uma posicao | requisito P-USB.3b | modo `Replace` + `itemReplaced` + MainWindow `openKorgUsbFromSelection` | `testReplaceSlotItemKeepsPositionAndBackup`, `testStyleBrowserButtons` |
+| 8 | (de teste, nao do produto) backup contava o `.meta.json` junto e o teste de drive-sumido exigia uma confirmacao que nunca aparece | falha do proprio teste | contagem ignora `.meta.json`; removida a confirmacao ausente | suite verde por motivo correto |
+| 9 | (de processo) um teste escreveu o arquivo no repo `arranjador-pro` por caminho relativo; um teste com `removeRecursively` no cwd poderia apagar o build | revisao antes de rodar | arquivo removido (era meu, nao rastreado); teste so remove `imports/` | `git status` do arranjador-pro limpo |
+| 10 | Disco fixo do PC virava `[KORG]` no dialog: D: (327 GB) com `KPM_PackPa700Br.SET` na raiz era listado como KORG | print do usuario | `listUsbDrives` so aceita `DRIVE_REMOVABLE`; `[KORG]` so com marcador real; sem removivel -> "KORG nao encontrado"; label mostra `total:` | `testDriveDetectionExcludesFixedDrives` + core bloco 10 |
+| 11 | (da implementacao do R19) a confirmacao de Enviar rodava depois de `showPage(kProgress)`: ao cancelar, a UI ficava presa em Progresso | teste que acusou "permanece em Enviar" | confirmacao movida para antes do `busy_`/`showPage(kProgress)` | `testSendConfirmationShowsDetailsAndCancel` |
+| 12 | Importador copiava o banco inteiro para o Slot (a causa de "enviar Acustico 2 mandava 22") | investigacao do codigo (`SetStyleImporter`) | Enviar passa a montar banco novo so com os marcados (builder 4.6) | `testSendMode1Single` (banco novo tem 1 ritmo) |
+| 13 | Bancos reais tem TOC v0 e v1 (FAVORITE01 v0; USER01/FAVORITE03 v1); rejeitar v1 bloquearia uso real | dissecando os fixtures | builder le qualquer versao e emite v0 | `testSendMode2Multi` (mescla v0+v1) |
+| 14 | Combo de SET aparecia vazio (currentIndex -1) apos repopular: `addItem` apos `clear()` nao autosselecionou; "Enviar" ficava desabilitado e os testes falharam em cascata | teste com diagnostico | apos repopular, selecionar explicitamente o item anterior ou o 0 | `testSendMode1Single` (Enviar habilitado; banco no drive) | Drive removivel ausente nao vira [KORG] (R18).
+| 15 | Radio buttons e campo de texto com paleta padrao (texto escuro em fundo escuro / campo branco): "Escolher varios"/"Todos do Slot" ilegiveis; rotulo do Slot ainda "1 - Slot 1" | print do usuario | QSS do dialog cobre QRadioButton/QLineEdit/QListWidget::indicator; Slot "Slot 1 — nome" | `KorgUsbUiTests` 168/168; inspecao visual |
+
+Nao achado / confirmado sem bug: caminho com `..`, nome reservado Windows, arquivo ilegivel (`BAD.STY`), espaco insuficiente (bloqueia antes de criar pasta), seleção perdida no refresh (preservada no replace), handler duplicado (1 handler por sinal, medido), botao habilitado indevidamente (testes LIVE/tocando/sem selecao), `.part` (verificado em sucesso, erro, cancelamento e drive sumido).
+
+## 22. Bloqueios e pendencias (NAO PRONTO)
+
+1. **R12 RESOLVIDO**: mutex no log de simulacao aplicado (`simulationLogMutex_`) e aprovado. Stress E2E 25/25 sem crash; CTest Release 26/26 e Debug 26/26. Gate CTest 100% fechado.
+2. **P-USB.4 (hardware Pa700)** nao foi testado; so o roteiro de §23.
+3. **P-USB.5 cancelado** (conceito errado: Slot = banco). Nao e pendencia. Importacao e ritmo-a-ritmo; Slot = colecao do usuario.
+4. **Nao provado em runtime:** (a) remocao fisica do drive durante a escrita (no Windows o arquivo aberto impede a remocao; o drive-sumido entre blocos esta provado no core por predicado); (b) LIVE ou play iniciado no meio da copia (o predicado `transferMustAbort` esta provado; o disparo do watchdog de 500 ms nao tem teste deterministico).
+5. **Receber com falha em item no meio do lote:** provado no core (`failedNames`); no dialog nao ha injecao de falha, so revisao de codigo.
+6. **Ambiente:** os testes de UI usam a tela real do Windows (plataforma `offscreen` indisponivel neste MinGW) e a pasta `imports/` do build dir.
+7. **P-USB.6 CONCLUIDO** (montar banco novo no Enviar, 3 modos). Resta a verificacao no hardware (dentro de P-USB.4).
+
+## 23. Roteiro manual no Pa700 (P-USB.4) — fluxo atual
+
+1. Cabo USB. No Pa700: `Media > USB > Enable`. No Sonus: `Menu KORG USB` -> Enviar. O drive deve aparecer removivel (total/livre). Com so disco fixo do PC: "Nenhum KORG encontrado".
+2. Modo "Só o selecionado" (padrao): escolher `Acustico 2` no Slot; "Enviar agora" azul. Conferir a confirmacao: Drive / Pasta destino / Banco novo (ex.: `SERTANEJO.STY`) / Ritmos (1): Acustico 2 / aviso de sons. Confirmar.
+3. No drive: `<SET>/STYLE/<banco>.STY` existe, nada de `.STY` na raiz, nenhum `.part`. Reabrir o banco no Sonus: 1 ritmo (Acustico 2).
+4. No Pa700: `Media > USB > Disable` -> `Media > Load` -> SET -> STYLE -> `<banco>.STY`. Tocar: o ritmo aparece e toca (com STS/knob sets). So veio o ritmo marcado.
+5. Modo "Escolher vários": marcar 3 ritmos de bancos diferentes no Slot; Enviar; reabrir: exatamente 3, na ordem do Slot.
+6. Modo "Todos do Slot": contador/arquivo batem com a lista do Slot.
+7. Editar um ritmo no Pa, `Media > Save`, `Enable`; no Sonus: Receber, escolher User/Slot; conferir no browser.
+8. Browser: selecionar ritmo -> `Receber do KORG` -> `Substituir`; conferir mesma posicao + backup em `imports/styles/_backups`.
+9. LIVE e tocando: botoes do browser e "Enviar agora" desabilitados (cinza) com aviso.
+10. Desligar o cabo no meio de copia de banco grande: erro claro, sem `.part` e sem arquivo quebrado.
+11. Pontos que so o Pa700 prova: aceitacao do `.STY` montado com TOC v0 (a origem v1 perde pt1/pt5/pt6; `bank` = o do primeiro banco em mistura) e som (sons precisam ja estar no SET destino).
+
+## 24. Proximo passo (2026-12-18)
+
+1. **Aprovacao visual do usuario** dos prints em `build/release/usb_ui_proof/` (`sem_drive.png`, `com_drive.png`, `com_drive_marcados.png`). Sem aprovacao, nao mexer em tela.
+2. **P-USB.4 — teste no hardware Pa700** (roteiro §23). Unicos pontos abertos de codigo: aceitacao do `.STY` montado (TOC v0 / campos v1 descartados) e som no SET destino.
+3. **Design system (opcional, depois)**: mover regras base `QRadioButton/QLineEdit/QCheckBox/QListWidget::indicator` para `prosound_dark.qss` com tokens; dialogs sem cores hardcoded; teste de cobertura de classes no QSS.
+4. **P-USB.5 cancelado** — nao e pendencia.

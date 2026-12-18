@@ -155,6 +155,9 @@ BrowserView::BrowserView(const QStringList& topTabs,
         centerLayout->addWidget(sSlot);
         connect(sSlot, &QPushButton::clicked, this, [this, i]() {
             const int absIdx = currentPage_ * 8 + i;
+            selectedAbsSlot_ = absIdx;
+            userSelected_ = true;
+            emit selectionChanged(absIdx);
             emit itemSelected(currentBank_, absIdx);
         });
     }
@@ -202,6 +205,22 @@ BrowserView::BrowserView(const QStringList& topTabs,
     connect(importSetButton_, &QPushButton::clicked, this, &BrowserView::importSetRequested);
     actionsRow->addWidget(importSetButton_);
 
+    sendToKorgBtn_ = new QPushButton(QStringLiteral("Enviar p/ KORG"), this);
+    sendToKorgBtn_->setObjectName(QStringLiteral("btnSendToKorg"));
+    sendToKorgBtn_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    sendToKorgBtn_->setStyleSheet("QPushButton { background-color: #23262d; border: 1px solid #3e4552; border-radius: 4px; font-size: 11px; font-weight: bold; padding: 5px; color: #e6e8ec; } QPushButton:hover { background-color: #323741; } QPushButton:disabled { color: #69737f; }");
+    sendToKorgBtn_->setVisible(false);
+    connect(sendToKorgBtn_, &QPushButton::clicked, this, &BrowserView::sendToKorgRequested);
+    actionsRow->addWidget(sendToKorgBtn_);
+
+    receiveFromKorgBtn_ = new QPushButton(QStringLiteral("Receber do KORG"), this);
+    receiveFromKorgBtn_->setObjectName(QStringLiteral("btnRecvFromKorg"));
+    receiveFromKorgBtn_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    receiveFromKorgBtn_->setStyleSheet("QPushButton { background-color: #23262d; border: 1px solid #3e4552; border-radius: 4px; font-size: 11px; font-weight: bold; padding: 5px; color: #e6e8ec; } QPushButton:hover { background-color: #323741; } QPushButton:disabled { color: #69737f; }");
+    receiveFromKorgBtn_->setVisible(false);
+    connect(receiveFromKorgBtn_, &QPushButton::clicked, this, &BrowserView::receiveFromKorgRequested);
+    actionsRow->addWidget(receiveFromKorgBtn_);
+
     auto* backBtn = new QPushButton("Voltar", this);
     backBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     backBtn->setStyleSheet("QPushButton { background-color: #1976d2; border: 1px solid #42a5f5; border-radius: 4px; font-size: 11px; font-weight: bold; padding: 5px; color: #ffffff; }");
@@ -213,10 +232,50 @@ BrowserView::BrowserView(const QStringList& topTabs,
 }
 
 void BrowserView::setItems(const QStringList& allItems) {
+    const int prevSel = selectedAbsSlot_;
     allItems_ = allItems;
-    currentPage_ = 0;
-    selectedAbsSlot_ = 0;
+    if (allItems_.isEmpty()) {
+        selectedAbsSlot_ = -1;
+        userSelected_ = false;
+        currentPage_ = 0;
+    } else if (prevSel >= 0 && prevSel < allItems_.size()) {
+        selectedAbsSlot_ = prevSel; // preserva a selecao (refresh na mesma posicao)
+        currentPage_ = selectedAbsSlot_ / 8;
+    } else {
+        selectedAbsSlot_ = 0; // selecao visual interna; NAO e escolha do usuario
+        userSelected_ = false;
+        currentPage_ = 0;
+    }
     updatePageDisplay();
+    for (int i = 0; i < 8; ++i) {
+        if (slotButtons_[i]) {
+            slotButtons_[i]->setChecked(false);
+        }
+    }
+    if (selectedAbsSlot_ >= 0) {
+        const int slotInPage = selectedAbsSlot_ % 8;
+        if (slotInPage >= 0 && slotInPage < 8 && slotButtons_[slotInPage]) {
+            slotButtons_[slotInPage]->setChecked(true);
+        }
+    }
+}
+
+void BrowserView::selectAbsSlot(int absSlot) {
+    if (absSlot < 0 || absSlot >= allItems_.size()) {
+        return;
+    }
+    selectedAbsSlot_ = absSlot;
+    userSelected_ = true;
+    currentPage_ = absSlot / 8;
+    updatePageDisplay();
+    for (int i = 0; i < 8; ++i) {
+        if (slotButtons_[i]) slotButtons_[i]->setChecked(false);
+    }
+    const int slotInPage = absSlot % 8;
+    if (slotInPage >= 0 && slotInPage < 8 && slotButtons_[slotInPage]) {
+        slotButtons_[slotInPage]->setChecked(true);
+    }
+    emit selectionChanged(absSlot);
 }
 
 void BrowserView::setTargetContextLabel(const QString& label) {
@@ -255,6 +314,22 @@ void BrowserView::updatePageDisplay() {
 void BrowserView::setImportSetVisible(bool visible) {
     if (importSetButton_) {
         importSetButton_->setVisible(visible);
+    }
+}
+
+void BrowserView::setKorgUsbVisible(bool visible) {
+    if (sendToKorgBtn_) sendToKorgBtn_->setVisible(visible);
+    if (receiveFromKorgBtn_) receiveFromKorgBtn_->setVisible(visible);
+}
+
+void BrowserView::setKorgUsbEnabled(bool enabled, const QString& tooltip) {
+    if (sendToKorgBtn_) {
+        sendToKorgBtn_->setEnabled(enabled);
+        sendToKorgBtn_->setToolTip(tooltip);
+    }
+    if (receiveFromKorgBtn_) {
+        receiveFromKorgBtn_->setEnabled(enabled);
+        receiveFromKorgBtn_->setToolTip(tooltip);
     }
 }
 

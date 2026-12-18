@@ -35,6 +35,7 @@ public:
 
     // Configuracoes: switch "START sem Korg (Modo Simulacao)".
     QPushButton* configButton() const noexcept { return configBtn_; }
+    QPushButton* korgUsbButton() const noexcept { return korgUsbBtn_; }
     QPushButton* simSwitchButton() const noexcept { return simSwitchBtn_; }
     bool simulationEnabled() const noexcept { return simEnabled_; }
     void setSimulationEnabled(bool enabled);
@@ -47,6 +48,7 @@ signals:
     void moveLibraryPriorityRequested(const QString& libraryId, int delta);
     void backRequested();
     void simulationToggled(bool enabled);
+    void korgUsbRequested();
 
 private:
     QString selectedLibraryId() const;
@@ -63,6 +65,7 @@ private:
     QPushButton* prioDownBtn_{nullptr};
     QPushButton* removeLibBtn_{nullptr};
     QPushButton* configBtn_{nullptr};
+    QPushButton* korgUsbBtn_{nullptr};
     QPushButton* simSwitchBtn_{nullptr};
     bool simEnabled_{false};
     bool simLocked_{false};

@@ -398,6 +398,24 @@ QList<KorgStyleSummary> KorgStyleBank::styleSummaries() const {
     return result;
 }
 
+qint64 KorgStyleBank::rawChunkSpan(int internalIndex) const {
+    if (internalIndex < 0 || internalIndex >= dataOffsets_.size()) return -1;
+    const std::uint32_t off = dataOffsets_[internalIndex];
+    const std::size_t n = static_cast<std::size_t>(rawData_.size());
+    if (off == 0 || static_cast<std::size_t>(off) + 8 > n) return -1;
+    const auto *d = reinterpret_cast<const std::uint8_t *>(rawData_.constData());
+    const std::uint32_t size = readBe32(d + off + 4);
+    const qint64 span = 8 + static_cast<qint64>(size);
+    if (static_cast<std::size_t>(off) + static_cast<std::size_t>(span) > n) return -1;
+    return span;
+}
+
+QByteArray KorgStyleBank::rawChunk(int internalIndex) const {
+    const qint64 span = rawChunkSpan(internalIndex);
+    if (span <= 0) return QByteArray();
+    return rawData_.mid(static_cast<int>(dataOffsets_[internalIndex]), static_cast<int>(span));
+}
+
 KorgStyleDocument KorgStyleBank::parseStyleByIndex(int internalIndex) const {
     KorgStyleDocument doc;
     doc.internalIndex = internalIndex;

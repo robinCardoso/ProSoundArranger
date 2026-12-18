@@ -122,6 +122,16 @@ public:
 
     static QString formatElementsMask(std::uint16_t mask);
 
+    // --- P-USB.6: acesso de leitura para o KorgStyleBankBuilder (sem escrita) ---
+    const QByteArray& rawData() const { return rawData_; }
+    const QList<KorgBankTocEntry>& tocEntries() const { return toc_; }
+    int tocVersionMajor() const { return tocVerMajor_; }
+    int tocVersionMinor() const { return tocVerMinor_; }
+    /// Tamanho total (8 + size) do chunk raiz do estilo internalIndex; -1 se invalido.
+    qint64 rawChunkSpan(int internalIndex) const;
+    /// Bytes exatos do chunk raiz (header + payload) do estilo internalIndex; vazio se invalido.
+    QByteArray rawChunk(int internalIndex) const;
+
 private:
     QByteArray rawData_;
     QList<KorgBankTocEntry> toc_;

@@ -36,6 +36,13 @@ MenuView::MenuView(QWidget* parent) : QWidget(parent) {
     packBtn->setStyleSheet("QPushButton { background-color: #141d26; border: 1px solid #2e3f52; border-radius: 6px; font-size: 13px; font-weight: bold; color: #4fc3f7; text-align: left; padding: 8px 14px; } QPushButton:hover { border-color: #4fc3f7; }");
     mainMenuLayout->addWidget(packBtn);
 
+    korgUsbBtn_ = new QPushButton(QStringLiteral("KORG USB — ENVIAR / RECEBER RITMO"), mainMenuPage);
+    korgUsbBtn_->setObjectName(QStringLiteral("menuKorgUsbBtn"));
+    korgUsbBtn_->setMinimumHeight(44);
+    korgUsbBtn_->setStyleSheet("QPushButton { background-color: #141d26; border: 1px solid #2e3f52; border-radius: 6px; font-size: 13px; font-weight: bold; color: #4fc3f7; text-align: left; padding: 8px 14px; } QPushButton:hover { border-color: #4fc3f7; }");
+    connect(korgUsbBtn_, &QPushButton::clicked, this, &MenuView::korgUsbRequested);
+    mainMenuLayout->addWidget(korgUsbBtn_);
+
     configBtn_ = new QPushButton("Configuracoes", mainMenuPage);
     configBtn_->setObjectName("menuConfigBtn");
     configBtn_->setMinimumHeight(44);

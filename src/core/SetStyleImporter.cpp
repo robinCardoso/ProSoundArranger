@@ -1,13 +1,75 @@
 #include "SetStyleImporter.hpp"
 #include "KorgStyleModel.hpp"
 
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 namespace prosound::core {
+
+namespace {
+
+QString copyStamp() {
+    return QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"));
+}
+
+/// Copia src -> dest de forma atomica (dest.part + replace).
+bool copyFileAtomicQ(const QString& src, const QString& dest) {
+    const QString part = dest + QStringLiteral(".part");
+    QFile::remove(part);
+    if (!QFile::copy(src, part)) {
+        QFile::remove(part);
+        return false;
+    }
+    bool ok = false;
+#ifdef Q_OS_WIN
+    const QString pN = QDir::toNativeSeparators(part);
+    const QString dN = QDir::toNativeSeparators(dest);
+    if (QFile::exists(dest)) {
+        ok = MoveFileExW(reinterpret_cast<const wchar_t*>(pN.utf16()),
+                         reinterpret_cast<const wchar_t*>(dN.utf16()),
+                         MOVEFILE_REPLACE_EXISTING) != 0;
+    } else {
+        ok = QFile::rename(part, dest);
+    }
+#else
+    if (QFile::exists(dest)) QFile::remove(dest);
+    ok = QFile::rename(part, dest);
+#endif
+    if (!ok) QFile::remove(part);
+    return ok;
+}
+
+void backupExisting(const QString& destPath, const QString& backupRootPath, int userIndex, int slotIndex) {
+    if (!QFile::exists(destPath)) return;
+    const QString dir = QStringLiteral("%1/user_%2/slot_%3")
+                            .arg(backupRootPath)
+                            .arg(userIndex + 1)
+                            .arg(slotIndex + 1);
+    if (!QDir().mkpath(dir)) return;
+    const QString name = QFileInfo(destPath).fileName();
+    QString bak = QDir(dir).filePath(name + QStringLiteral(".bak-") + copyStamp());
+    int n = 2;
+    while (QFile::exists(bak)) {
+        bak = QDir(dir).filePath(name + QStringLiteral(".bak-") + copyStamp() +
+                                 QStringLiteral("-%1").arg(n++));
+    }
+    QFile::copy(destPath, bak);
+    const QString meta = destPath + QStringLiteral(".meta.json");
+    if (QFile::exists(meta)) QFile::copy(meta, bak + QStringLiteral(".meta.json"));
+}
+
+} // namespace
 
 QList<SetBankInfo> SetStyleImporter::scanSetDirectory(const QString& setDirPath) {
     QList<SetBankInfo> banks;
@@ -65,7 +127,11 @@ QList<ImportedStyleEntry> SetStyleImporter::importSelectedStyles(
     int targetUserIndex,
     const QString& projectRootPath,
     int startSlot,
-    const std::function<SlotConflictAction(int slotIndex, const QString& existingFile)>& onConflict) {
+    const std::function<SlotConflictAction(int slotIndex, const QString& existingFile)>& onConflict,
+    const QString& backupRootPath,
+    const std::function<void(int done, int total)>& onProgress,
+    const std::function<bool()>& isCanceled,
+    QStringList* failedNames) {
     QList<ImportedStyleEntry> imported;
     if (targetUserIndex < 0 || targetUserIndex >= 10 || startSlot < 0) {
         return imported;
@@ -79,9 +145,17 @@ QList<ImportedStyleEntry> SetStyleImporter::importSelectedStyles(
     QDir destDir(destDirPath);
     destDir.mkpath(QStringLiteral("."));
 
+    const int totalCount = selected.size();
+    int doneCount = 0;
     for (const auto& item : selected) {
+        if (isCanceled && isCanceled()) {
+            break;
+        }
         const QFileInfo srcInfo(item.sourceFilePath);
         if (!srcInfo.exists() || !srcInfo.isFile()) {
+            if (failedNames) failedNames->append(item.styleName);
+            ++doneCount;
+            if (onProgress) onProgress(doneCount, totalCount);
             continue;
         }
 
@@ -92,8 +166,8 @@ QList<ImportedStyleEntry> SetStyleImporter::importSelectedStyles(
         if (safeName.isEmpty()) {
             safeName = srcInfo.completeBaseName();
         }
-        const QString destFileName = safeName + QStringLiteral(".STY");
-        const QString destPath = destDir.filePath(destFileName);
+        QString destFileName = safeName + QStringLiteral(".STY");
+        QString destPath = destDir.filePath(destFileName);
 
         if (QFile::exists(destPath)) {
             SlotConflictAction action = SlotConflictAction::Overwrite;
@@ -104,13 +178,34 @@ QList<ImportedStyleEntry> SetStyleImporter::importSelectedStyles(
                 break;
             }
             if (action == SlotConflictAction::Skip) {
+                ++doneCount;
+                if (onProgress) onProgress(doneCount, totalCount);
                 continue;
             }
-            QFile::remove(destPath);
+            if (action == SlotConflictAction::KeepBoth) {
+                // proximo nome livre: "NOME (2).STY", "NOME (3).STY"...
+                QString base = safeName;
+                for (int n = 2; n < 1000; ++n) {
+                    const QString cand = QStringLiteral("%1 (%2).STY").arg(base).arg(n);
+                    if (!QFile::exists(destDir.filePath(cand))) {
+                        destFileName = cand;
+                        destPath = destDir.filePath(cand);
+                        break;
+                    }
+                }
+            } else {
+                // Overwrite: backup datado antes de substituir (quando pedido)
+                if (!backupRootPath.isEmpty()) {
+                    backupExisting(destPath, backupRootPath, targetUserIndex, startSlot);
+                }
+            }
         }
 
         if (QFileInfo(destPath).absoluteFilePath() != srcInfo.absoluteFilePath()) {
-            if (!QFile::copy(srcInfo.absoluteFilePath(), destPath)) {
+            if (!copyFileAtomicQ(srcInfo.absoluteFilePath(), destPath)) {
+                if (failedNames) failedNames->append(item.styleName);
+                ++doneCount;
+                if (onProgress) onProgress(doneCount, totalCount);
                 continue;
             }
         }
@@ -137,6 +232,8 @@ QList<ImportedStyleEntry> SetStyleImporter::importSelectedStyles(
         }
 
         imported.append(out);
+        ++doneCount;
+        if (onProgress) onProgress(doneCount, totalCount);
     }
 
     return imported;

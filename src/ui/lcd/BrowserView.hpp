@@ -28,6 +28,8 @@ public:
     void setBankNames(const QStringList& bankNames);
     void setTargetContextLabel(const QString& label);
     void setImportSetVisible(bool visible);
+    void setKorgUsbVisible(bool visible);
+    void setKorgUsbEnabled(bool enabled, const QString& tooltip = QString());
     void setCreateEditSaveVisible(bool visible);
     // Habilita/desabilita abas (U1..U10) e slots laterais (1..16) conforme
     // estejam vazios. Vazio => sem clique + visual apagado (opacidade).
@@ -35,11 +37,17 @@ public:
     void setBankEnabled(int index, bool enabled);
     int currentCategoryIndex() const noexcept { return currentCategory_; }
     int currentBankIndex() const noexcept { return currentBank_; }
+    int selectedAbsSlot() const noexcept { return selectedAbsSlot_; }
+    /// true somente se o usuario escolheu o item (clique/selectAbsSlot). Auto-selecao interna NAO conta.
+    bool hasUserSelection() const noexcept { return userSelected_; }
+    /// Seleciona programaticamente um item (navega para a pagina e marca). Nao emite itemSelected.
+    void selectAbsSlot(int absSlot);
 
 signals:
     void categorySelected(int categoryIndex);
     void bankSelected(int bankIndex);
     void itemSelected(int bankIndex, int absoluteSlotIndex);
+    void selectionChanged(int absoluteSlotIndex);
     void createRequested(int bankIndex, int absoluteSlotIndex);
     void editRequested(int bankIndex, int absoluteSlotIndex);
     void renameRequested(int bankIndex, int absoluteSlotIndex);
@@ -47,6 +55,8 @@ signals:
     void saveRequested();
     void backRequested();
     void importSetRequested();
+    void sendToKorgRequested();
+    void receiveFromKorgRequested();
 
 private:
     void updatePageDisplay();
@@ -59,11 +69,14 @@ private:
     QLabel* pageInfoLabel_{nullptr};
     QLabel* targetContextLabel_{nullptr};
     QPushButton* importSetButton_{nullptr};
+    QPushButton* sendToKorgBtn_{nullptr};
+    QPushButton* receiveFromKorgBtn_{nullptr};
     QList<QPushButton*> createEditSaveButtons_;
     int currentCategory_{0};
     int currentBank_{0};
     int currentPage_{0};
-    int selectedAbsSlot_{0};
+    int selectedAbsSlot_{-1};
+    bool userSelected_{false};
 };
 
 } // namespace prosound::ui

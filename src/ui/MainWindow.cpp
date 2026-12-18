@@ -17,6 +17,7 @@
 #include "ui/dialogs/DeviceVerificationDialog.hpp"
 #include "ui/dialogs/OperationModeDialog.hpp"
 #include "ui/dialogs/PresetPickerDialog.hpp"
+#include "ui/dialogs/KorgUsbTransferDialog.hpp"
 #include "ui/dialogs/SetStyleImportDialog.hpp"
 #include "ui/lcd/AudioView.hpp"
 #include "ui/lcd/BrowserView.hpp"
@@ -120,6 +121,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         connect(lcdPanel_->menuView(), &ui::MenuView::simulationToggled, this,
                 [this](bool enabled) { setSimulateNoKorg(enabled); });
     }
+    if (lcdPanel_->menuView()) {
+        connect(lcdPanel_->menuView(), &ui::MenuView::korgUsbRequested, this,
+                [this]() { openKorgUsbDialog(); });
+    }
     connect(lcdPanel_, &LcdPanel::deviceVerificationClicked, this, [this]() {
         const auto st = (midiOutput_ && midiOutput_->isOpen())
             ? midi::DeviceVerificationState::PortOpenUnverified
@@ -150,8 +155,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                                          .arg(status, 2, 16, QLatin1Char('0'))
                                          .arg(d1)
                                          .arg(d2);
-                simulationLog_.append(line);
-                if (simulationLog_.size() > 4000) simulationLog_.removeFirst();
+                appendSimulationLog(line);
                 qWarning().noquote() << line;
                 return;
             }
@@ -254,8 +258,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                     .arg(playing ? QStringLiteral("aguarda virada")
                                  : (isMain ? QStringLiteral("imediato")
                                            : QStringLiteral("armado (START toca)")));
-            simulationLog_.append(line);
-            if (simulationLog_.size() > 4000) simulationLog_.removeFirst();
+            appendSimulationLog(line);
             qWarning().noquote() << line;
         }
     });
@@ -823,202 +826,12 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
     auto activeBrowserChannel = std::make_shared<int>(0);
     auto activeBrowserIsVoice = std::make_shared<bool>(true);
 
+    setupStyleBrowser();
+
     if (auto* kbd = lcdPanel_->kbdSetView()) {
         connect(kbd, &KbdSetView::soundPartClicked, this, [this, activeBrowserChannel, activeBrowserIsVoice, openChannelPresetPicker](int partIdx) {
             *activeBrowserChannel = partIdx;
             *activeBrowserIsVoice = true;
-            if (auto* stb = lcdPanel_->styleBrowser()) {
-        auto refreshStyleBrowser = [this, stb](int catIdx, int bankIdx = -1) {
-            const int userIdx = std::clamp(catIdx, 0, 9);
-            const int slotIdx = std::clamp(bankIdx >= 0 ? bankIdx : stb->currentBankIndex(), 0, 15);
-            stb->setBankNames(core::SetStyleImporter::loadCategoryNames(userIdx));
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(slotIdx + 1));
-            QStringList names;
-            if (dir.exists()) {
-                const QStringList files = dir.entryList(
-                    {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                    QDir::Files | QDir::Readable, QDir::Name);
-                for (const QString& f : files) {
-                    const QString fp = dir.filePath(f);
-                    names.append(QStringLiteral("%1 [%2]")
-                                     .arg(QFileInfo(f).completeBaseName(),
-                                          QStringLiteral("Verified")));
-                }
-            }
-            stb->setItems(names);
-            if (names.isEmpty() && lcdPanel_) lcdPanel_->setBpmValue(0);
-
-            // Vazios: desabilita slots (lateral 1..16) e abas (U1..U10) + visual.
-            auto dirHasSty = [](const QDir& d) -> bool {
-                if (!d.exists()) return false;
-                return !d.entryList({QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                                    QDir::Files | QDir::Readable, QDir::Name)
-                            .isEmpty();
-            };
-            const QDir styBase(QStringLiteral("%1/imports/styles").arg(QDir::currentPath()));
-            for (int s = 0; s < 16; ++s) {
-                const QDir sd(styBase.filePath(
-                    QStringLiteral("user_%1/slot_%2").arg(userIdx + 1).arg(s + 1)));
-                stb->setBankEnabled(s, dirHasSty(sd));
-            }
-            for (int u = 0; u < 10; ++u) {
-                bool occupied = false;
-                for (int s = 0; s < 16 && !occupied; ++s) {
-                    const QDir sd(styBase.filePath(
-                        QStringLiteral("user_%1/slot_%2").arg(u + 1).arg(s + 1)));
-                    occupied = dirHasSty(sd);
-                }
-                stb->setCategoryEnabled(u, occupied);
-            }
-        };
-
-        refreshStyleBrowser(0, 0);
-        connect(stb, &BrowserView::categorySelected, this, [refreshStyleBrowser, stb](int catIdx) {
-            refreshStyleBrowser(catIdx, stb->currentBankIndex());
-        });
-        connect(stb, &BrowserView::bankSelected, this, [refreshStyleBrowser, stb](int bankIdx) {
-            refreshStyleBrowser(stb->currentCategoryIndex(), bankIdx);
-        });
-        connect(stb, &BrowserView::renameRequested, this, [this, refreshStyleBrowser, stb](int bankIdx, int) {
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const int slotIdx = std::clamp(bankIdx, 0, 15);
-            const QStringList currentNames = core::SetStyleImporter::loadCategoryNames(userIdx);
-            bool ok = false;
-            const QString newName = QInputDialog::getText(
-                this,
-                QStringLiteral("Renomear Categoria"),
-                QStringLiteral("Nome do Slot %1 em U%2:").arg(slotIdx + 1).arg(userIdx + 1),
-                QLineEdit::Normal,
-                currentNames.value(slotIdx),
-                &ok);
-            if (ok && core::SetStyleImporter::saveCategoryName(userIdx, slotIdx, newName)) {
-                refreshStyleBrowser(userIdx, slotIdx);
-            }
-        });
-        connect(stb, &BrowserView::itemSelected, this, [this, stb](int, int absSlot) {
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-            const QStringList files = dir.entryList(
-                {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                QDir::Files | QDir::Readable, QDir::Name);
-            if (absSlot >= 0 && absSlot < files.size()) {
-                const QString fp = dir.filePath(files[absSlot]);
-                const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
-                const QStringList cats = core::SetStyleImporter::loadCategoryNames(userIdx);
-                const QString bankLabel = QStringLiteral("U%1 - %2").arg(userIdx + 1).arg(cats.value(std::clamp(stb->currentBankIndex(), 0, 15)));
-
-                int internalIdx = 0;
-                QFile mf(fp + QStringLiteral(".meta.json"));
-                if (mf.open(QIODevice::ReadOnly)) {
-                    internalIdx = QJsonDocument::fromJson(mf.readAll()).object().value(QStringLiteral("internalIndex")).toInt(0);
-                }
-                loadKorgStyleFile(fp, internalIdx);
-
-                lcdPanel_->setStyleStateText(
-                    baseName);
-                if (auto* kbd = lcdPanel_->kbdSetView()) {
-                    kbd->setBankAndMeterText(bankLabel, QStringLiteral("4/4"));
-                    kbd->setClockProgress(1, korgStylePlayer_->totalBars(), 1, QStringLiteral("A"));
-                }
-            }
-        });
-        connect(stb, &BrowserView::deleteRequested, this, [refreshStyleBrowser, stb](int, int absSlot) {
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-            const QStringList files = dir.entryList(
-                {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                QDir::Files | QDir::Readable, QDir::Name);
-            if (absSlot >= 0 && absSlot < files.size()) {
-                QFile::remove(dir.filePath(files[absSlot]));
-                refreshStyleBrowser(userIdx);
-            }
-        });
-
-
-        connect(stb, &BrowserView::importSetRequested, this, [this, stb, refreshStyleBrowser]() {
-            const QString setDir = QFileDialog::getExistingDirectory(
-                this, QStringLiteral("Selecionar pasta .SET"));
-            if (setDir.isEmpty()) return;
-
-            const auto banks = core::SetStyleImporter::scanSetDirectory(setDir);
-            if (banks.isEmpty()) {
-                QMessageBox::warning(this, QStringLiteral("Importar .SET"),
-                                     QStringLiteral("Nenhum arquivo .STY encontrado nesta pasta .SET."));
-                return;
-            }
-
-            const int initialUser = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            SetStyleImportDialog dlg(QFileInfo(setDir).fileName(), initialUser, banks, this);
-            if (dlg.exec() != QDialog::Accepted || dlg.selectedStyles().isEmpty()) {
-                return;
-            }
-
-            const int targetUser = std::clamp(dlg.selectedUserIndex(), 0, 9);
-            int totalImported = 0;
-            int conflictPolicy = 0; // 0=Ask, 1=YesToAll, 2=NoToAll, 3=CancelAll
-            for (const auto& batch : dlg.selectedBatches()) {
-                if (conflictPolicy == 3) break;
-                const int startSlot = std::clamp(batch.startSlot, 0, 15);
-                const auto imported = core::SetStyleImporter::importSelectedStyles(
-                    batch.styles, targetUser, QString(), startSlot,
-                    [this, &conflictPolicy](int slotIdx, const QString& existingFile) {
-                        if (conflictPolicy == 1) return core::SlotConflictAction::Overwrite;
-                        if (conflictPolicy == 2) return core::SlotConflictAction::Skip;
-                        if (conflictPolicy == 3) return core::SlotConflictAction::Cancel;
-
-                        QMessageBox box(this);
-                        box.setWindowTitle(QStringLiteral("Slot já ocupado"));
-                        box.setText(QStringLiteral("Slot %1 já tem %2. Sobrescrever?")
-                                        .arg(slotIdx + 1)
-                                        .arg(QFileInfo(existingFile).completeBaseName()));
-                        box.setIcon(QMessageBox::Question);
-                        box.setStandardButtons(
-                            QMessageBox::Yes | QMessageBox::YesToAll |
-                            QMessageBox::No | QMessageBox::NoToAll |
-                            QMessageBox::Cancel);
-                        box.setStyleSheet(QStringLiteral(
-                            "QMessageBox { background-color: #1c2026; color: #e6e8ec; }"
-                            "QLabel { color: #e6e8ec; }"
-                            "QPushButton { background-color: #2e333d; color: #e6e8ec; border: 1px solid #3e4552; border-radius: 4px; padding: 5px 12px; }"));
-                        const int res = box.exec();
-                        if (res == QMessageBox::Yes) return core::SlotConflictAction::Overwrite;
-                        if (res == QMessageBox::YesToAll) {
-                            conflictPolicy = 1;
-                            return core::SlotConflictAction::Overwrite;
-                        }
-                        if (res == QMessageBox::No) return core::SlotConflictAction::Skip;
-                        if (res == QMessageBox::NoToAll) {
-                            conflictPolicy = 2;
-                            return core::SlotConflictAction::Skip;
-                        }
-                        conflictPolicy = 3;
-                        return core::SlotConflictAction::Cancel;
-                    });
-                totalImported += imported.size();
-            }
-            refreshStyleBrowser(targetUser);
-            if (!dlg.selectedBatches().isEmpty() && !dlg.selectedBatches().first().styles.isEmpty()) {
-                const QString firstName = dlg.selectedBatches().first().styles.first().styleName;
-                const int firstSlot = std::clamp(dlg.selectedBatches().first().startSlot, 0, 15);
-                const QStringList cats = core::SetStyleImporter::loadCategoryNames(targetUser);
-                lcdPanel_->setStyleStateText(QStringLiteral("%1 [Draft]").arg(firstName));
-                if (auto* kbd = lcdPanel_->kbdSetView()) {
-                    kbd->setBankAndMeterText(
-                        QStringLiteral("U%1 - %2").arg(targetUser + 1).arg(cats.value(firstSlot)),
-                        QStringLiteral("4/4"));
-                }
-            }
-        });
-    }
 
     if (auto* sb = lcdPanel_->soundBrowser()) {
                 static const char* kPartNames[4] = {"UP1 (Ch 1)", "UP2 (Ch 2)", "UP3 (Ch 3)", "LOW (Ch 4)"};
@@ -1031,198 +844,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
     connect(mixerPanel, &MixerPanel::voicePresetRequested, this, [this, activeBrowserChannel, activeBrowserIsVoice, openChannelPresetPicker](int layer) {
         *activeBrowserChannel = layer;
         *activeBrowserIsVoice = true;
-        if (auto* stb = lcdPanel_->styleBrowser()) {
-        auto refreshStyleBrowser = [this, stb](int catIdx, int bankIdx = -1) {
-            const int userIdx = std::clamp(catIdx, 0, 9);
-            const int slotIdx = std::clamp(bankIdx >= 0 ? bankIdx : stb->currentBankIndex(), 0, 15);
-            stb->setBankNames(core::SetStyleImporter::loadCategoryNames(userIdx));
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(slotIdx + 1));
-            QStringList names;
-            if (dir.exists()) {
-                const QStringList files = dir.entryList(
-                    {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                    QDir::Files | QDir::Readable, QDir::Name);
-                for (const QString& f : files) {
-                    const QString fp = dir.filePath(f);
-                    names.append(QStringLiteral("%1 [%2]")
-                                     .arg(QFileInfo(f).completeBaseName(),
-                                          QStringLiteral("Verified")));
-                }
-            }
-            stb->setItems(names);
-            if (names.isEmpty() && lcdPanel_) lcdPanel_->setBpmValue(0);
-
-            // Vazios: desabilita slots (lateral 1..16) e abas (U1..U10) + visual.
-            auto dirHasSty = [](const QDir& d) -> bool {
-                if (!d.exists()) return false;
-                return !d.entryList({QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                                    QDir::Files | QDir::Readable, QDir::Name)
-                            .isEmpty();
-            };
-            const QDir styBase(QStringLiteral("%1/imports/styles").arg(QDir::currentPath()));
-            for (int s = 0; s < 16; ++s) {
-                const QDir sd(styBase.filePath(
-                    QStringLiteral("user_%1/slot_%2").arg(userIdx + 1).arg(s + 1)));
-                stb->setBankEnabled(s, dirHasSty(sd));
-            }
-            for (int u = 0; u < 10; ++u) {
-                bool occupied = false;
-                for (int s = 0; s < 16 && !occupied; ++s) {
-                    const QDir sd(styBase.filePath(
-                        QStringLiteral("user_%1/slot_%2").arg(u + 1).arg(s + 1)));
-                    occupied = dirHasSty(sd);
-                }
-                stb->setCategoryEnabled(u, occupied);
-            }
-        };
-
-        refreshStyleBrowser(0, 0);
-        connect(stb, &BrowserView::categorySelected, this, [refreshStyleBrowser, stb](int catIdx) {
-            refreshStyleBrowser(catIdx, stb->currentBankIndex());
-        });
-        connect(stb, &BrowserView::bankSelected, this, [refreshStyleBrowser, stb](int bankIdx) {
-            refreshStyleBrowser(stb->currentCategoryIndex(), bankIdx);
-        });
-        connect(stb, &BrowserView::renameRequested, this, [this, refreshStyleBrowser, stb](int bankIdx, int) {
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const int slotIdx = std::clamp(bankIdx, 0, 15);
-            const QStringList currentNames = core::SetStyleImporter::loadCategoryNames(userIdx);
-            bool ok = false;
-            const QString newName = QInputDialog::getText(
-                this,
-                QStringLiteral("Renomear Categoria"),
-                QStringLiteral("Nome do Slot %1 em U%2:").arg(slotIdx + 1).arg(userIdx + 1),
-                QLineEdit::Normal,
-                currentNames.value(slotIdx),
-                &ok);
-            if (ok && core::SetStyleImporter::saveCategoryName(userIdx, slotIdx, newName)) {
-                refreshStyleBrowser(userIdx, slotIdx);
-            }
-        });
-        connect(stb, &BrowserView::itemSelected, this, [this, stb](int, int absSlot) {
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-            const QStringList files = dir.entryList(
-                {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                QDir::Files | QDir::Readable, QDir::Name);
-            if (absSlot >= 0 && absSlot < files.size()) {
-                const QString fp = dir.filePath(files[absSlot]);
-                const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
-                const QStringList cats = core::SetStyleImporter::loadCategoryNames(userIdx);
-                const QString bankLabel = QStringLiteral("U%1 - %2").arg(userIdx + 1).arg(cats.value(std::clamp(stb->currentBankIndex(), 0, 15)));
-
-                int internalIdx = 0;
-                QFile mf(fp + QStringLiteral(".meta.json"));
-                if (mf.open(QIODevice::ReadOnly)) {
-                    internalIdx = QJsonDocument::fromJson(mf.readAll()).object().value(QStringLiteral("internalIndex")).toInt(0);
-                }
-                loadKorgStyleFile(fp, internalIdx);
-
-                lcdPanel_->setStyleStateText(
-                    baseName);
-                if (auto* kbd = lcdPanel_->kbdSetView()) {
-                    kbd->setBankAndMeterText(bankLabel, QStringLiteral("4/4"));
-                    kbd->setClockProgress(1, korgStylePlayer_->totalBars(), 1, QStringLiteral("A"));
-                }
-            }
-        });
-        connect(stb, &BrowserView::deleteRequested, this, [refreshStyleBrowser, stb](int, int absSlot) {
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-            const QStringList files = dir.entryList(
-                {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                QDir::Files | QDir::Readable, QDir::Name);
-            if (absSlot >= 0 && absSlot < files.size()) {
-                QFile::remove(dir.filePath(files[absSlot]));
-                refreshStyleBrowser(userIdx);
-            }
-        });
-
-
-        connect(stb, &BrowserView::importSetRequested, this, [this, stb, refreshStyleBrowser]() {
-            const QString setDir = QFileDialog::getExistingDirectory(
-                this, QStringLiteral("Selecionar pasta .SET"));
-            if (setDir.isEmpty()) return;
-
-            const auto banks = core::SetStyleImporter::scanSetDirectory(setDir);
-            if (banks.isEmpty()) {
-                QMessageBox::warning(this, QStringLiteral("Importar .SET"),
-                                     QStringLiteral("Nenhum arquivo .STY encontrado nesta pasta .SET."));
-                return;
-            }
-
-            const int initialUser = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            SetStyleImportDialog dlg(QFileInfo(setDir).fileName(), initialUser, banks, this);
-            if (dlg.exec() != QDialog::Accepted || dlg.selectedStyles().isEmpty()) {
-                return;
-            }
-
-            const int targetUser = std::clamp(dlg.selectedUserIndex(), 0, 9);
-            int totalImported = 0;
-            int conflictPolicy = 0; // 0=Ask, 1=YesToAll, 2=NoToAll, 3=CancelAll
-            for (const auto& batch : dlg.selectedBatches()) {
-                if (conflictPolicy == 3) break;
-                const int startSlot = std::clamp(batch.startSlot, 0, 15);
-                const auto imported = core::SetStyleImporter::importSelectedStyles(
-                    batch.styles, targetUser, QString(), startSlot,
-                    [this, &conflictPolicy](int slotIdx, const QString& existingFile) {
-                        if (conflictPolicy == 1) return core::SlotConflictAction::Overwrite;
-                        if (conflictPolicy == 2) return core::SlotConflictAction::Skip;
-                        if (conflictPolicy == 3) return core::SlotConflictAction::Cancel;
-
-                        QMessageBox box(this);
-                        box.setWindowTitle(QStringLiteral("Slot já ocupado"));
-                        box.setText(QStringLiteral("Slot %1 já tem %2. Sobrescrever?")
-                                        .arg(slotIdx + 1)
-                                        .arg(QFileInfo(existingFile).completeBaseName()));
-                        box.setIcon(QMessageBox::Question);
-                        box.setStandardButtons(
-                            QMessageBox::Yes | QMessageBox::YesToAll |
-                            QMessageBox::No | QMessageBox::NoToAll |
-                            QMessageBox::Cancel);
-                        box.setStyleSheet(QStringLiteral(
-                            "QMessageBox { background-color: #1c2026; color: #e6e8ec; }"
-                            "QLabel { color: #e6e8ec; }"
-                            "QPushButton { background-color: #2e333d; color: #e6e8ec; border: 1px solid #3e4552; border-radius: 4px; padding: 5px 12px; }"));
-                        const int res = box.exec();
-                        if (res == QMessageBox::Yes) return core::SlotConflictAction::Overwrite;
-                        if (res == QMessageBox::YesToAll) {
-                            conflictPolicy = 1;
-                            return core::SlotConflictAction::Overwrite;
-                        }
-                        if (res == QMessageBox::No) return core::SlotConflictAction::Skip;
-                        if (res == QMessageBox::NoToAll) {
-                            conflictPolicy = 2;
-                            return core::SlotConflictAction::Skip;
-                        }
-                        conflictPolicy = 3;
-                        return core::SlotConflictAction::Cancel;
-                    });
-                totalImported += imported.size();
-            }
-            refreshStyleBrowser(targetUser);
-            if (!dlg.selectedBatches().isEmpty() && !dlg.selectedBatches().first().styles.isEmpty()) {
-                const QString firstName = dlg.selectedBatches().first().styles.first().styleName;
-                const int firstSlot = std::clamp(dlg.selectedBatches().first().startSlot, 0, 15);
-                const QStringList cats = core::SetStyleImporter::loadCategoryNames(targetUser);
-                lcdPanel_->setStyleStateText(QStringLiteral("%1 [Draft]").arg(firstName));
-                if (auto* kbd = lcdPanel_->kbdSetView()) {
-                    kbd->setBankAndMeterText(
-                        QStringLiteral("U%1 - %2").arg(targetUser + 1).arg(cats.value(firstSlot)),
-                        QStringLiteral("4/4"));
-                }
-            }
-        });
-    }
 
     if (auto* sb = lcdPanel_->soundBrowser()) {
             static const char* kPartNames[4] = {"UP1 (Ch 1)", "UP2 (Ch 2)", "UP3 (Ch 3)", "LOW (Ch 4)"};
@@ -1234,198 +855,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
     connect(mixerPanel, &MixerPanel::midiChannelPresetRequested, this, [this, activeBrowserChannel, activeBrowserIsVoice, openChannelPresetPicker](int ch) {
         *activeBrowserChannel = ch;
         *activeBrowserIsVoice = false;
-        if (auto* stb = lcdPanel_->styleBrowser()) {
-        auto refreshStyleBrowser = [this, stb](int catIdx, int bankIdx = -1) {
-            const int userIdx = std::clamp(catIdx, 0, 9);
-            const int slotIdx = std::clamp(bankIdx >= 0 ? bankIdx : stb->currentBankIndex(), 0, 15);
-            stb->setBankNames(core::SetStyleImporter::loadCategoryNames(userIdx));
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(slotIdx + 1));
-            QStringList names;
-            if (dir.exists()) {
-                const QStringList files = dir.entryList(
-                    {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                    QDir::Files | QDir::Readable, QDir::Name);
-                for (const QString& f : files) {
-                    const QString fp = dir.filePath(f);
-                    names.append(QStringLiteral("%1 [%2]")
-                                     .arg(QFileInfo(f).completeBaseName(),
-                                          QStringLiteral("Verified")));
-                }
-            }
-            stb->setItems(names);
-            if (names.isEmpty() && lcdPanel_) lcdPanel_->setBpmValue(0);
-
-            // Vazios: desabilita slots (lateral 1..16) e abas (U1..U10) + visual.
-            auto dirHasSty = [](const QDir& d) -> bool {
-                if (!d.exists()) return false;
-                return !d.entryList({QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                                    QDir::Files | QDir::Readable, QDir::Name)
-                            .isEmpty();
-            };
-            const QDir styBase(QStringLiteral("%1/imports/styles").arg(QDir::currentPath()));
-            for (int s = 0; s < 16; ++s) {
-                const QDir sd(styBase.filePath(
-                    QStringLiteral("user_%1/slot_%2").arg(userIdx + 1).arg(s + 1)));
-                stb->setBankEnabled(s, dirHasSty(sd));
-            }
-            for (int u = 0; u < 10; ++u) {
-                bool occupied = false;
-                for (int s = 0; s < 16 && !occupied; ++s) {
-                    const QDir sd(styBase.filePath(
-                        QStringLiteral("user_%1/slot_%2").arg(u + 1).arg(s + 1)));
-                    occupied = dirHasSty(sd);
-                }
-                stb->setCategoryEnabled(u, occupied);
-            }
-        };
-
-        refreshStyleBrowser(0, 0);
-        connect(stb, &BrowserView::categorySelected, this, [refreshStyleBrowser, stb](int catIdx) {
-            refreshStyleBrowser(catIdx, stb->currentBankIndex());
-        });
-        connect(stb, &BrowserView::bankSelected, this, [refreshStyleBrowser, stb](int bankIdx) {
-            refreshStyleBrowser(stb->currentCategoryIndex(), bankIdx);
-        });
-        connect(stb, &BrowserView::renameRequested, this, [this, refreshStyleBrowser, stb](int bankIdx, int) {
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const int slotIdx = std::clamp(bankIdx, 0, 15);
-            const QStringList currentNames = core::SetStyleImporter::loadCategoryNames(userIdx);
-            bool ok = false;
-            const QString newName = QInputDialog::getText(
-                this,
-                QStringLiteral("Renomear Categoria"),
-                QStringLiteral("Nome do Slot %1 em U%2:").arg(slotIdx + 1).arg(userIdx + 1),
-                QLineEdit::Normal,
-                currentNames.value(slotIdx),
-                &ok);
-            if (ok && core::SetStyleImporter::saveCategoryName(userIdx, slotIdx, newName)) {
-                refreshStyleBrowser(userIdx, slotIdx);
-            }
-        });
-        connect(stb, &BrowserView::itemSelected, this, [this, stb](int, int absSlot) {
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-            const QStringList files = dir.entryList(
-                {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                QDir::Files | QDir::Readable, QDir::Name);
-            if (absSlot >= 0 && absSlot < files.size()) {
-                const QString fp = dir.filePath(files[absSlot]);
-                const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
-                const QStringList cats = core::SetStyleImporter::loadCategoryNames(userIdx);
-                const QString bankLabel = QStringLiteral("U%1 - %2").arg(userIdx + 1).arg(cats.value(std::clamp(stb->currentBankIndex(), 0, 15)));
-
-                int internalIdx = 0;
-                QFile mf(fp + QStringLiteral(".meta.json"));
-                if (mf.open(QIODevice::ReadOnly)) {
-                    internalIdx = QJsonDocument::fromJson(mf.readAll()).object().value(QStringLiteral("internalIndex")).toInt(0);
-                }
-                loadKorgStyleFile(fp, internalIdx);
-
-                lcdPanel_->setStyleStateText(
-                    baseName);
-                if (auto* kbd = lcdPanel_->kbdSetView()) {
-                    kbd->setBankAndMeterText(bankLabel, QStringLiteral("4/4"));
-                    kbd->setClockProgress(1, korgStylePlayer_->totalBars(), 1, QStringLiteral("A"));
-                }
-            }
-        });
-        connect(stb, &BrowserView::deleteRequested, this, [refreshStyleBrowser, stb](int, int absSlot) {
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-            const QStringList files = dir.entryList(
-                {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                QDir::Files | QDir::Readable, QDir::Name);
-            if (absSlot >= 0 && absSlot < files.size()) {
-                QFile::remove(dir.filePath(files[absSlot]));
-                refreshStyleBrowser(userIdx);
-            }
-        });
-
-
-        connect(stb, &BrowserView::importSetRequested, this, [this, stb, refreshStyleBrowser]() {
-            const QString setDir = QFileDialog::getExistingDirectory(
-                this, QStringLiteral("Selecionar pasta .SET"));
-            if (setDir.isEmpty()) return;
-
-            const auto banks = core::SetStyleImporter::scanSetDirectory(setDir);
-            if (banks.isEmpty()) {
-                QMessageBox::warning(this, QStringLiteral("Importar .SET"),
-                                     QStringLiteral("Nenhum arquivo .STY encontrado nesta pasta .SET."));
-                return;
-            }
-
-            const int initialUser = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            SetStyleImportDialog dlg(QFileInfo(setDir).fileName(), initialUser, banks, this);
-            if (dlg.exec() != QDialog::Accepted || dlg.selectedStyles().isEmpty()) {
-                return;
-            }
-
-            const int targetUser = std::clamp(dlg.selectedUserIndex(), 0, 9);
-            int totalImported = 0;
-            int conflictPolicy = 0; // 0=Ask, 1=YesToAll, 2=NoToAll, 3=CancelAll
-            for (const auto& batch : dlg.selectedBatches()) {
-                if (conflictPolicy == 3) break;
-                const int startSlot = std::clamp(batch.startSlot, 0, 15);
-                const auto imported = core::SetStyleImporter::importSelectedStyles(
-                    batch.styles, targetUser, QString(), startSlot,
-                    [this, &conflictPolicy](int slotIdx, const QString& existingFile) {
-                        if (conflictPolicy == 1) return core::SlotConflictAction::Overwrite;
-                        if (conflictPolicy == 2) return core::SlotConflictAction::Skip;
-                        if (conflictPolicy == 3) return core::SlotConflictAction::Cancel;
-
-                        QMessageBox box(this);
-                        box.setWindowTitle(QStringLiteral("Slot já ocupado"));
-                        box.setText(QStringLiteral("Slot %1 já tem %2. Sobrescrever?")
-                                        .arg(slotIdx + 1)
-                                        .arg(QFileInfo(existingFile).completeBaseName()));
-                        box.setIcon(QMessageBox::Question);
-                        box.setStandardButtons(
-                            QMessageBox::Yes | QMessageBox::YesToAll |
-                            QMessageBox::No | QMessageBox::NoToAll |
-                            QMessageBox::Cancel);
-                        box.setStyleSheet(QStringLiteral(
-                            "QMessageBox { background-color: #1c2026; color: #e6e8ec; }"
-                            "QLabel { color: #e6e8ec; }"
-                            "QPushButton { background-color: #2e333d; color: #e6e8ec; border: 1px solid #3e4552; border-radius: 4px; padding: 5px 12px; }"));
-                        const int res = box.exec();
-                        if (res == QMessageBox::Yes) return core::SlotConflictAction::Overwrite;
-                        if (res == QMessageBox::YesToAll) {
-                            conflictPolicy = 1;
-                            return core::SlotConflictAction::Overwrite;
-                        }
-                        if (res == QMessageBox::No) return core::SlotConflictAction::Skip;
-                        if (res == QMessageBox::NoToAll) {
-                            conflictPolicy = 2;
-                            return core::SlotConflictAction::Skip;
-                        }
-                        conflictPolicy = 3;
-                        return core::SlotConflictAction::Cancel;
-                    });
-                totalImported += imported.size();
-            }
-            refreshStyleBrowser(targetUser);
-            if (!dlg.selectedBatches().isEmpty() && !dlg.selectedBatches().first().styles.isEmpty()) {
-                const QString firstName = dlg.selectedBatches().first().styles.first().styleName;
-                const int firstSlot = std::clamp(dlg.selectedBatches().first().startSlot, 0, 15);
-                const QStringList cats = core::SetStyleImporter::loadCategoryNames(targetUser);
-                lcdPanel_->setStyleStateText(QStringLiteral("%1 [Draft]").arg(firstName));
-                if (auto* kbd = lcdPanel_->kbdSetView()) {
-                    kbd->setBankAndMeterText(
-                        QStringLiteral("U%1 - %2").arg(targetUser + 1).arg(cats.value(firstSlot)),
-                        QStringLiteral("4/4"));
-                }
-            }
-        });
-    }
 
     if (auto* sb = lcdPanel_->soundBrowser()) {
             sb->setTargetContextLabel(QString("Destino: MIDI CH %1").arg(ch + 1));
@@ -1736,198 +1165,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                         menuView->setImportStatus("Estado: Erro ao carregar .sf2 (bibliotecas anteriores preservadas)", "#ef5350");
                         return;
                     }
-                    if (auto* stb = lcdPanel_->styleBrowser()) {
-        auto refreshStyleBrowser = [this, stb](int catIdx, int bankIdx = -1) {
-            const int userIdx = std::clamp(catIdx, 0, 9);
-            const int slotIdx = std::clamp(bankIdx >= 0 ? bankIdx : stb->currentBankIndex(), 0, 15);
-            stb->setBankNames(core::SetStyleImporter::loadCategoryNames(userIdx));
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(slotIdx + 1));
-            QStringList names;
-            if (dir.exists()) {
-                const QStringList files = dir.entryList(
-                    {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                    QDir::Files | QDir::Readable, QDir::Name);
-                for (const QString& f : files) {
-                    const QString fp = dir.filePath(f);
-                    names.append(QStringLiteral("%1 [%2]")
-                                     .arg(QFileInfo(f).completeBaseName(),
-                                          QStringLiteral("Verified")));
-                }
-            }
-            stb->setItems(names);
-            if (names.isEmpty() && lcdPanel_) lcdPanel_->setBpmValue(0);
-
-            // Vazios: desabilita slots (lateral 1..16) e abas (U1..U10) + visual.
-            auto dirHasSty = [](const QDir& d) -> bool {
-                if (!d.exists()) return false;
-                return !d.entryList({QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                                    QDir::Files | QDir::Readable, QDir::Name)
-                            .isEmpty();
-            };
-            const QDir styBase(QStringLiteral("%1/imports/styles").arg(QDir::currentPath()));
-            for (int s = 0; s < 16; ++s) {
-                const QDir sd(styBase.filePath(
-                    QStringLiteral("user_%1/slot_%2").arg(userIdx + 1).arg(s + 1)));
-                stb->setBankEnabled(s, dirHasSty(sd));
-            }
-            for (int u = 0; u < 10; ++u) {
-                bool occupied = false;
-                for (int s = 0; s < 16 && !occupied; ++s) {
-                    const QDir sd(styBase.filePath(
-                        QStringLiteral("user_%1/slot_%2").arg(u + 1).arg(s + 1)));
-                    occupied = dirHasSty(sd);
-                }
-                stb->setCategoryEnabled(u, occupied);
-            }
-        };
-
-        refreshStyleBrowser(0, 0);
-        connect(stb, &BrowserView::categorySelected, this, [refreshStyleBrowser, stb](int catIdx) {
-            refreshStyleBrowser(catIdx, stb->currentBankIndex());
-        });
-        connect(stb, &BrowserView::bankSelected, this, [refreshStyleBrowser, stb](int bankIdx) {
-            refreshStyleBrowser(stb->currentCategoryIndex(), bankIdx);
-        });
-        connect(stb, &BrowserView::renameRequested, this, [this, refreshStyleBrowser, stb](int bankIdx, int) {
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const int slotIdx = std::clamp(bankIdx, 0, 15);
-            const QStringList currentNames = core::SetStyleImporter::loadCategoryNames(userIdx);
-            bool ok = false;
-            const QString newName = QInputDialog::getText(
-                this,
-                QStringLiteral("Renomear Categoria"),
-                QStringLiteral("Nome do Slot %1 em U%2:").arg(slotIdx + 1).arg(userIdx + 1),
-                QLineEdit::Normal,
-                currentNames.value(slotIdx),
-                &ok);
-            if (ok && core::SetStyleImporter::saveCategoryName(userIdx, slotIdx, newName)) {
-                refreshStyleBrowser(userIdx, slotIdx);
-            }
-        });
-        connect(stb, &BrowserView::itemSelected, this, [this, stb](int, int absSlot) {
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-            const QStringList files = dir.entryList(
-                {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                QDir::Files | QDir::Readable, QDir::Name);
-            if (absSlot >= 0 && absSlot < files.size()) {
-                const QString fp = dir.filePath(files[absSlot]);
-                const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
-                const QStringList cats = core::SetStyleImporter::loadCategoryNames(userIdx);
-                const QString bankLabel = QStringLiteral("U%1 - %2").arg(userIdx + 1).arg(cats.value(std::clamp(stb->currentBankIndex(), 0, 15)));
-
-                int internalIdx = 0;
-                QFile mf(fp + QStringLiteral(".meta.json"));
-                if (mf.open(QIODevice::ReadOnly)) {
-                    internalIdx = QJsonDocument::fromJson(mf.readAll()).object().value(QStringLiteral("internalIndex")).toInt(0);
-                }
-                loadKorgStyleFile(fp, internalIdx);
-
-                lcdPanel_->setStyleStateText(
-                    baseName);
-                if (auto* kbd = lcdPanel_->kbdSetView()) {
-                    kbd->setBankAndMeterText(bankLabel, QStringLiteral("4/4"));
-                    kbd->setClockProgress(1, korgStylePlayer_->totalBars(), 1, QStringLiteral("A"));
-                }
-            }
-        });
-        connect(stb, &BrowserView::deleteRequested, this, [refreshStyleBrowser, stb](int, int absSlot) {
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-            const QStringList files = dir.entryList(
-                {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                QDir::Files | QDir::Readable, QDir::Name);
-            if (absSlot >= 0 && absSlot < files.size()) {
-                QFile::remove(dir.filePath(files[absSlot]));
-                refreshStyleBrowser(userIdx);
-            }
-        });
-
-
-        connect(stb, &BrowserView::importSetRequested, this, [this, stb, refreshStyleBrowser]() {
-            const QString setDir = QFileDialog::getExistingDirectory(
-                this, QStringLiteral("Selecionar pasta .SET"));
-            if (setDir.isEmpty()) return;
-
-            const auto banks = core::SetStyleImporter::scanSetDirectory(setDir);
-            if (banks.isEmpty()) {
-                QMessageBox::warning(this, QStringLiteral("Importar .SET"),
-                                     QStringLiteral("Nenhum arquivo .STY encontrado nesta pasta .SET."));
-                return;
-            }
-
-            const int initialUser = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            SetStyleImportDialog dlg(QFileInfo(setDir).fileName(), initialUser, banks, this);
-            if (dlg.exec() != QDialog::Accepted || dlg.selectedStyles().isEmpty()) {
-                return;
-            }
-
-            const int targetUser = std::clamp(dlg.selectedUserIndex(), 0, 9);
-            int totalImported = 0;
-            int conflictPolicy = 0; // 0=Ask, 1=YesToAll, 2=NoToAll, 3=CancelAll
-            for (const auto& batch : dlg.selectedBatches()) {
-                if (conflictPolicy == 3) break;
-                const int startSlot = std::clamp(batch.startSlot, 0, 15);
-                const auto imported = core::SetStyleImporter::importSelectedStyles(
-                    batch.styles, targetUser, QString(), startSlot,
-                    [this, &conflictPolicy](int slotIdx, const QString& existingFile) {
-                        if (conflictPolicy == 1) return core::SlotConflictAction::Overwrite;
-                        if (conflictPolicy == 2) return core::SlotConflictAction::Skip;
-                        if (conflictPolicy == 3) return core::SlotConflictAction::Cancel;
-
-                        QMessageBox box(this);
-                        box.setWindowTitle(QStringLiteral("Slot já ocupado"));
-                        box.setText(QStringLiteral("Slot %1 já tem %2. Sobrescrever?")
-                                        .arg(slotIdx + 1)
-                                        .arg(QFileInfo(existingFile).completeBaseName()));
-                        box.setIcon(QMessageBox::Question);
-                        box.setStandardButtons(
-                            QMessageBox::Yes | QMessageBox::YesToAll |
-                            QMessageBox::No | QMessageBox::NoToAll |
-                            QMessageBox::Cancel);
-                        box.setStyleSheet(QStringLiteral(
-                            "QMessageBox { background-color: #1c2026; color: #e6e8ec; }"
-                            "QLabel { color: #e6e8ec; }"
-                            "QPushButton { background-color: #2e333d; color: #e6e8ec; border: 1px solid #3e4552; border-radius: 4px; padding: 5px 12px; }"));
-                        const int res = box.exec();
-                        if (res == QMessageBox::Yes) return core::SlotConflictAction::Overwrite;
-                        if (res == QMessageBox::YesToAll) {
-                            conflictPolicy = 1;
-                            return core::SlotConflictAction::Overwrite;
-                        }
-                        if (res == QMessageBox::No) return core::SlotConflictAction::Skip;
-                        if (res == QMessageBox::NoToAll) {
-                            conflictPolicy = 2;
-                            return core::SlotConflictAction::Skip;
-                        }
-                        conflictPolicy = 3;
-                        return core::SlotConflictAction::Cancel;
-                    });
-                totalImported += imported.size();
-            }
-            refreshStyleBrowser(targetUser);
-            if (!dlg.selectedBatches().isEmpty() && !dlg.selectedBatches().first().styles.isEmpty()) {
-                const QString firstName = dlg.selectedBatches().first().styles.first().styleName;
-                const int firstSlot = std::clamp(dlg.selectedBatches().first().startSlot, 0, 15);
-                const QStringList cats = core::SetStyleImporter::loadCategoryNames(targetUser);
-                lcdPanel_->setStyleStateText(QStringLiteral("%1 [Draft]").arg(firstName));
-                if (auto* kbd = lcdPanel_->kbdSetView()) {
-                    kbd->setBankAndMeterText(
-                        QStringLiteral("U%1 - %2").arg(targetUser + 1).arg(cats.value(firstSlot)),
-                        QStringLiteral("4/4"));
-                }
-            }
-        });
-    }
 
     if (auto* sb = lcdPanel_->soundBrowser()) {
                         refreshSoundBrowserBank(sb->currentCategoryIndex(), sb->currentBankIndex());
@@ -1942,198 +1179,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
             if (libraryController_->importKorgCatalogToUserBank(filePath.toStdString(), targetUser)) {
                 menuView->setImportStatus(QString("Catálogo Korg instalado em U%1").arg(targetUser + 1), "#69f0ae");
                 refreshPackList();
-                if (auto* stb = lcdPanel_->styleBrowser()) {
-        auto refreshStyleBrowser = [this, stb](int catIdx, int bankIdx = -1) {
-            const int userIdx = std::clamp(catIdx, 0, 9);
-            const int slotIdx = std::clamp(bankIdx >= 0 ? bankIdx : stb->currentBankIndex(), 0, 15);
-            stb->setBankNames(core::SetStyleImporter::loadCategoryNames(userIdx));
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(slotIdx + 1));
-            QStringList names;
-            if (dir.exists()) {
-                const QStringList files = dir.entryList(
-                    {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                    QDir::Files | QDir::Readable, QDir::Name);
-                for (const QString& f : files) {
-                    const QString fp = dir.filePath(f);
-                    names.append(QStringLiteral("%1 [%2]")
-                                     .arg(QFileInfo(f).completeBaseName(),
-                                          QStringLiteral("Verified")));
-                }
-            }
-            stb->setItems(names);
-            if (names.isEmpty() && lcdPanel_) lcdPanel_->setBpmValue(0);
-
-            // Vazios: desabilita slots (lateral 1..16) e abas (U1..U10) + visual.
-            auto dirHasSty = [](const QDir& d) -> bool {
-                if (!d.exists()) return false;
-                return !d.entryList({QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                                    QDir::Files | QDir::Readable, QDir::Name)
-                            .isEmpty();
-            };
-            const QDir styBase(QStringLiteral("%1/imports/styles").arg(QDir::currentPath()));
-            for (int s = 0; s < 16; ++s) {
-                const QDir sd(styBase.filePath(
-                    QStringLiteral("user_%1/slot_%2").arg(userIdx + 1).arg(s + 1)));
-                stb->setBankEnabled(s, dirHasSty(sd));
-            }
-            for (int u = 0; u < 10; ++u) {
-                bool occupied = false;
-                for (int s = 0; s < 16 && !occupied; ++s) {
-                    const QDir sd(styBase.filePath(
-                        QStringLiteral("user_%1/slot_%2").arg(u + 1).arg(s + 1)));
-                    occupied = dirHasSty(sd);
-                }
-                stb->setCategoryEnabled(u, occupied);
-            }
-        };
-
-        refreshStyleBrowser(0, 0);
-        connect(stb, &BrowserView::categorySelected, this, [refreshStyleBrowser, stb](int catIdx) {
-            refreshStyleBrowser(catIdx, stb->currentBankIndex());
-        });
-        connect(stb, &BrowserView::bankSelected, this, [refreshStyleBrowser, stb](int bankIdx) {
-            refreshStyleBrowser(stb->currentCategoryIndex(), bankIdx);
-        });
-        connect(stb, &BrowserView::renameRequested, this, [this, refreshStyleBrowser, stb](int bankIdx, int) {
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const int slotIdx = std::clamp(bankIdx, 0, 15);
-            const QStringList currentNames = core::SetStyleImporter::loadCategoryNames(userIdx);
-            bool ok = false;
-            const QString newName = QInputDialog::getText(
-                this,
-                QStringLiteral("Renomear Categoria"),
-                QStringLiteral("Nome do Slot %1 em U%2:").arg(slotIdx + 1).arg(userIdx + 1),
-                QLineEdit::Normal,
-                currentNames.value(slotIdx),
-                &ok);
-            if (ok && core::SetStyleImporter::saveCategoryName(userIdx, slotIdx, newName)) {
-                refreshStyleBrowser(userIdx, slotIdx);
-            }
-        });
-        connect(stb, &BrowserView::itemSelected, this, [this, stb](int, int absSlot) {
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-            const QStringList files = dir.entryList(
-                {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                QDir::Files | QDir::Readable, QDir::Name);
-            if (absSlot >= 0 && absSlot < files.size()) {
-                const QString fp = dir.filePath(files[absSlot]);
-                const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
-                const QStringList cats = core::SetStyleImporter::loadCategoryNames(userIdx);
-                const QString bankLabel = QStringLiteral("U%1 - %2").arg(userIdx + 1).arg(cats.value(std::clamp(stb->currentBankIndex(), 0, 15)));
-
-                int internalIdx = 0;
-                QFile mf(fp + QStringLiteral(".meta.json"));
-                if (mf.open(QIODevice::ReadOnly)) {
-                    internalIdx = QJsonDocument::fromJson(mf.readAll()).object().value(QStringLiteral("internalIndex")).toInt(0);
-                }
-                loadKorgStyleFile(fp, internalIdx);
-
-                lcdPanel_->setStyleStateText(
-                    baseName);
-                if (auto* kbd = lcdPanel_->kbdSetView()) {
-                    kbd->setBankAndMeterText(bankLabel, QStringLiteral("4/4"));
-                    kbd->setClockProgress(1, korgStylePlayer_->totalBars(), 1, QStringLiteral("A"));
-                }
-            }
-        });
-        connect(stb, &BrowserView::deleteRequested, this, [refreshStyleBrowser, stb](int, int absSlot) {
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-            const QStringList files = dir.entryList(
-                {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                QDir::Files | QDir::Readable, QDir::Name);
-            if (absSlot >= 0 && absSlot < files.size()) {
-                QFile::remove(dir.filePath(files[absSlot]));
-                refreshStyleBrowser(userIdx);
-            }
-        });
-
-
-        connect(stb, &BrowserView::importSetRequested, this, [this, stb, refreshStyleBrowser]() {
-            const QString setDir = QFileDialog::getExistingDirectory(
-                this, QStringLiteral("Selecionar pasta .SET"));
-            if (setDir.isEmpty()) return;
-
-            const auto banks = core::SetStyleImporter::scanSetDirectory(setDir);
-            if (banks.isEmpty()) {
-                QMessageBox::warning(this, QStringLiteral("Importar .SET"),
-                                     QStringLiteral("Nenhum arquivo .STY encontrado nesta pasta .SET."));
-                return;
-            }
-
-            const int initialUser = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            SetStyleImportDialog dlg(QFileInfo(setDir).fileName(), initialUser, banks, this);
-            if (dlg.exec() != QDialog::Accepted || dlg.selectedStyles().isEmpty()) {
-                return;
-            }
-
-            const int targetUser = std::clamp(dlg.selectedUserIndex(), 0, 9);
-            int totalImported = 0;
-            int conflictPolicy = 0; // 0=Ask, 1=YesToAll, 2=NoToAll, 3=CancelAll
-            for (const auto& batch : dlg.selectedBatches()) {
-                if (conflictPolicy == 3) break;
-                const int startSlot = std::clamp(batch.startSlot, 0, 15);
-                const auto imported = core::SetStyleImporter::importSelectedStyles(
-                    batch.styles, targetUser, QString(), startSlot,
-                    [this, &conflictPolicy](int slotIdx, const QString& existingFile) {
-                        if (conflictPolicy == 1) return core::SlotConflictAction::Overwrite;
-                        if (conflictPolicy == 2) return core::SlotConflictAction::Skip;
-                        if (conflictPolicy == 3) return core::SlotConflictAction::Cancel;
-
-                        QMessageBox box(this);
-                        box.setWindowTitle(QStringLiteral("Slot já ocupado"));
-                        box.setText(QStringLiteral("Slot %1 já tem %2. Sobrescrever?")
-                                        .arg(slotIdx + 1)
-                                        .arg(QFileInfo(existingFile).completeBaseName()));
-                        box.setIcon(QMessageBox::Question);
-                        box.setStandardButtons(
-                            QMessageBox::Yes | QMessageBox::YesToAll |
-                            QMessageBox::No | QMessageBox::NoToAll |
-                            QMessageBox::Cancel);
-                        box.setStyleSheet(QStringLiteral(
-                            "QMessageBox { background-color: #1c2026; color: #e6e8ec; }"
-                            "QLabel { color: #e6e8ec; }"
-                            "QPushButton { background-color: #2e333d; color: #e6e8ec; border: 1px solid #3e4552; border-radius: 4px; padding: 5px 12px; }"));
-                        const int res = box.exec();
-                        if (res == QMessageBox::Yes) return core::SlotConflictAction::Overwrite;
-                        if (res == QMessageBox::YesToAll) {
-                            conflictPolicy = 1;
-                            return core::SlotConflictAction::Overwrite;
-                        }
-                        if (res == QMessageBox::No) return core::SlotConflictAction::Skip;
-                        if (res == QMessageBox::NoToAll) {
-                            conflictPolicy = 2;
-                            return core::SlotConflictAction::Skip;
-                        }
-                        conflictPolicy = 3;
-                        return core::SlotConflictAction::Cancel;
-                    });
-                totalImported += imported.size();
-            }
-            refreshStyleBrowser(targetUser);
-            if (!dlg.selectedBatches().isEmpty() && !dlg.selectedBatches().first().styles.isEmpty()) {
-                const QString firstName = dlg.selectedBatches().first().styles.first().styleName;
-                const int firstSlot = std::clamp(dlg.selectedBatches().first().startSlot, 0, 15);
-                const QStringList cats = core::SetStyleImporter::loadCategoryNames(targetUser);
-                lcdPanel_->setStyleStateText(QStringLiteral("%1 [Draft]").arg(firstName));
-                if (auto* kbd = lcdPanel_->kbdSetView()) {
-                    kbd->setBankAndMeterText(
-                        QStringLiteral("U%1 - %2").arg(targetUser + 1).arg(cats.value(firstSlot)),
-                        QStringLiteral("4/4"));
-                }
-            }
-        });
-    }
 
     if (auto* sb = lcdPanel_->soundBrowser()) {
                     refreshSoundBrowserBank(sb->currentCategoryIndex(), sb->currentBankIndex());
@@ -2163,198 +1208,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 QMetaObject::invokeMethod(this, [this, menuView, refreshPackList, refreshSoundBrowserBank]() {
                     menuView->setLoadingState(false);
                     refreshPackList();
-                    if (auto* stb = lcdPanel_->styleBrowser()) {
-        auto refreshStyleBrowser = [this, stb](int catIdx, int bankIdx = -1) {
-            const int userIdx = std::clamp(catIdx, 0, 9);
-            const int slotIdx = std::clamp(bankIdx >= 0 ? bankIdx : stb->currentBankIndex(), 0, 15);
-            stb->setBankNames(core::SetStyleImporter::loadCategoryNames(userIdx));
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(slotIdx + 1));
-            QStringList names;
-            if (dir.exists()) {
-                const QStringList files = dir.entryList(
-                    {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                    QDir::Files | QDir::Readable, QDir::Name);
-                for (const QString& f : files) {
-                    const QString fp = dir.filePath(f);
-                    names.append(QStringLiteral("%1 [%2]")
-                                     .arg(QFileInfo(f).completeBaseName(),
-                                          QStringLiteral("Verified")));
-                }
-            }
-            stb->setItems(names);
-            if (names.isEmpty() && lcdPanel_) lcdPanel_->setBpmValue(0);
-
-            // Vazios: desabilita slots (lateral 1..16) e abas (U1..U10) + visual.
-            auto dirHasSty = [](const QDir& d) -> bool {
-                if (!d.exists()) return false;
-                return !d.entryList({QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                                    QDir::Files | QDir::Readable, QDir::Name)
-                            .isEmpty();
-            };
-            const QDir styBase(QStringLiteral("%1/imports/styles").arg(QDir::currentPath()));
-            for (int s = 0; s < 16; ++s) {
-                const QDir sd(styBase.filePath(
-                    QStringLiteral("user_%1/slot_%2").arg(userIdx + 1).arg(s + 1)));
-                stb->setBankEnabled(s, dirHasSty(sd));
-            }
-            for (int u = 0; u < 10; ++u) {
-                bool occupied = false;
-                for (int s = 0; s < 16 && !occupied; ++s) {
-                    const QDir sd(styBase.filePath(
-                        QStringLiteral("user_%1/slot_%2").arg(u + 1).arg(s + 1)));
-                    occupied = dirHasSty(sd);
-                }
-                stb->setCategoryEnabled(u, occupied);
-            }
-        };
-
-        refreshStyleBrowser(0, 0);
-        connect(stb, &BrowserView::categorySelected, this, [refreshStyleBrowser, stb](int catIdx) {
-            refreshStyleBrowser(catIdx, stb->currentBankIndex());
-        });
-        connect(stb, &BrowserView::bankSelected, this, [refreshStyleBrowser, stb](int bankIdx) {
-            refreshStyleBrowser(stb->currentCategoryIndex(), bankIdx);
-        });
-        connect(stb, &BrowserView::renameRequested, this, [this, refreshStyleBrowser, stb](int bankIdx, int) {
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const int slotIdx = std::clamp(bankIdx, 0, 15);
-            const QStringList currentNames = core::SetStyleImporter::loadCategoryNames(userIdx);
-            bool ok = false;
-            const QString newName = QInputDialog::getText(
-                this,
-                QStringLiteral("Renomear Categoria"),
-                QStringLiteral("Nome do Slot %1 em U%2:").arg(slotIdx + 1).arg(userIdx + 1),
-                QLineEdit::Normal,
-                currentNames.value(slotIdx),
-                &ok);
-            if (ok && core::SetStyleImporter::saveCategoryName(userIdx, slotIdx, newName)) {
-                refreshStyleBrowser(userIdx, slotIdx);
-            }
-        });
-        connect(stb, &BrowserView::itemSelected, this, [this, stb](int, int absSlot) {
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-            const QStringList files = dir.entryList(
-                {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                QDir::Files | QDir::Readable, QDir::Name);
-            if (absSlot >= 0 && absSlot < files.size()) {
-                const QString fp = dir.filePath(files[absSlot]);
-                const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
-                const QStringList cats = core::SetStyleImporter::loadCategoryNames(userIdx);
-                const QString bankLabel = QStringLiteral("U%1 - %2").arg(userIdx + 1).arg(cats.value(std::clamp(stb->currentBankIndex(), 0, 15)));
-
-                int internalIdx = 0;
-                QFile mf(fp + QStringLiteral(".meta.json"));
-                if (mf.open(QIODevice::ReadOnly)) {
-                    internalIdx = QJsonDocument::fromJson(mf.readAll()).object().value(QStringLiteral("internalIndex")).toInt(0);
-                }
-                loadKorgStyleFile(fp, internalIdx);
-
-                lcdPanel_->setStyleStateText(
-                    baseName);
-                if (auto* kbd = lcdPanel_->kbdSetView()) {
-                    kbd->setBankAndMeterText(bankLabel, QStringLiteral("4/4"));
-                    kbd->setClockProgress(1, korgStylePlayer_->totalBars(), 1, QStringLiteral("A"));
-                }
-            }
-        });
-        connect(stb, &BrowserView::deleteRequested, this, [refreshStyleBrowser, stb](int, int absSlot) {
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-            const QStringList files = dir.entryList(
-                {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                QDir::Files | QDir::Readable, QDir::Name);
-            if (absSlot >= 0 && absSlot < files.size()) {
-                QFile::remove(dir.filePath(files[absSlot]));
-                refreshStyleBrowser(userIdx);
-            }
-        });
-
-
-        connect(stb, &BrowserView::importSetRequested, this, [this, stb, refreshStyleBrowser]() {
-            const QString setDir = QFileDialog::getExistingDirectory(
-                this, QStringLiteral("Selecionar pasta .SET"));
-            if (setDir.isEmpty()) return;
-
-            const auto banks = core::SetStyleImporter::scanSetDirectory(setDir);
-            if (banks.isEmpty()) {
-                QMessageBox::warning(this, QStringLiteral("Importar .SET"),
-                                     QStringLiteral("Nenhum arquivo .STY encontrado nesta pasta .SET."));
-                return;
-            }
-
-            const int initialUser = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            SetStyleImportDialog dlg(QFileInfo(setDir).fileName(), initialUser, banks, this);
-            if (dlg.exec() != QDialog::Accepted || dlg.selectedStyles().isEmpty()) {
-                return;
-            }
-
-            const int targetUser = std::clamp(dlg.selectedUserIndex(), 0, 9);
-            int totalImported = 0;
-            int conflictPolicy = 0; // 0=Ask, 1=YesToAll, 2=NoToAll, 3=CancelAll
-            for (const auto& batch : dlg.selectedBatches()) {
-                if (conflictPolicy == 3) break;
-                const int startSlot = std::clamp(batch.startSlot, 0, 15);
-                const auto imported = core::SetStyleImporter::importSelectedStyles(
-                    batch.styles, targetUser, QString(), startSlot,
-                    [this, &conflictPolicy](int slotIdx, const QString& existingFile) {
-                        if (conflictPolicy == 1) return core::SlotConflictAction::Overwrite;
-                        if (conflictPolicy == 2) return core::SlotConflictAction::Skip;
-                        if (conflictPolicy == 3) return core::SlotConflictAction::Cancel;
-
-                        QMessageBox box(this);
-                        box.setWindowTitle(QStringLiteral("Slot já ocupado"));
-                        box.setText(QStringLiteral("Slot %1 já tem %2. Sobrescrever?")
-                                        .arg(slotIdx + 1)
-                                        .arg(QFileInfo(existingFile).completeBaseName()));
-                        box.setIcon(QMessageBox::Question);
-                        box.setStandardButtons(
-                            QMessageBox::Yes | QMessageBox::YesToAll |
-                            QMessageBox::No | QMessageBox::NoToAll |
-                            QMessageBox::Cancel);
-                        box.setStyleSheet(QStringLiteral(
-                            "QMessageBox { background-color: #1c2026; color: #e6e8ec; }"
-                            "QLabel { color: #e6e8ec; }"
-                            "QPushButton { background-color: #2e333d; color: #e6e8ec; border: 1px solid #3e4552; border-radius: 4px; padding: 5px 12px; }"));
-                        const int res = box.exec();
-                        if (res == QMessageBox::Yes) return core::SlotConflictAction::Overwrite;
-                        if (res == QMessageBox::YesToAll) {
-                            conflictPolicy = 1;
-                            return core::SlotConflictAction::Overwrite;
-                        }
-                        if (res == QMessageBox::No) return core::SlotConflictAction::Skip;
-                        if (res == QMessageBox::NoToAll) {
-                            conflictPolicy = 2;
-                            return core::SlotConflictAction::Skip;
-                        }
-                        conflictPolicy = 3;
-                        return core::SlotConflictAction::Cancel;
-                    });
-                totalImported += imported.size();
-            }
-            refreshStyleBrowser(targetUser);
-            if (!dlg.selectedBatches().isEmpty() && !dlg.selectedBatches().first().styles.isEmpty()) {
-                const QString firstName = dlg.selectedBatches().first().styles.first().styleName;
-                const int firstSlot = std::clamp(dlg.selectedBatches().first().startSlot, 0, 15);
-                const QStringList cats = core::SetStyleImporter::loadCategoryNames(targetUser);
-                lcdPanel_->setStyleStateText(QStringLiteral("%1 [Draft]").arg(firstName));
-                if (auto* kbd = lcdPanel_->kbdSetView()) {
-                    kbd->setBankAndMeterText(
-                        QStringLiteral("U%1 - %2").arg(targetUser + 1).arg(cats.value(firstSlot)),
-                        QStringLiteral("4/4"));
-                }
-            }
-        });
-    }
 
     if (auto* sb = lcdPanel_->soundBrowser()) {
                         refreshSoundBrowserBank(sb->currentCategoryIndex(), sb->currentBankIndex());
@@ -2366,198 +1219,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         }
     }
 
-    if (auto* stb = lcdPanel_->styleBrowser()) {
-        auto refreshStyleBrowser = [this, stb](int catIdx, int bankIdx = -1) {
-            const int userIdx = std::clamp(catIdx, 0, 9);
-            const int slotIdx = std::clamp(bankIdx >= 0 ? bankIdx : stb->currentBankIndex(), 0, 15);
-            stb->setBankNames(core::SetStyleImporter::loadCategoryNames(userIdx));
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(slotIdx + 1));
-            QStringList names;
-            if (dir.exists()) {
-                const QStringList files = dir.entryList(
-                    {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                    QDir::Files | QDir::Readable, QDir::Name);
-                for (const QString& f : files) {
-                    const QString fp = dir.filePath(f);
-                    names.append(QStringLiteral("%1 [%2]")
-                                     .arg(QFileInfo(f).completeBaseName(),
-                                          QStringLiteral("Verified")));
-                }
-            }
-            stb->setItems(names);
-            if (names.isEmpty() && lcdPanel_) lcdPanel_->setBpmValue(0);
-
-            // Vazios: desabilita slots (lateral 1..16) e abas (U1..U10) + visual.
-            auto dirHasSty = [](const QDir& d) -> bool {
-                if (!d.exists()) return false;
-                return !d.entryList({QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                                    QDir::Files | QDir::Readable, QDir::Name)
-                            .isEmpty();
-            };
-            const QDir styBase(QStringLiteral("%1/imports/styles").arg(QDir::currentPath()));
-            for (int s = 0; s < 16; ++s) {
-                const QDir sd(styBase.filePath(
-                    QStringLiteral("user_%1/slot_%2").arg(userIdx + 1).arg(s + 1)));
-                stb->setBankEnabled(s, dirHasSty(sd));
-            }
-            for (int u = 0; u < 10; ++u) {
-                bool occupied = false;
-                for (int s = 0; s < 16 && !occupied; ++s) {
-                    const QDir sd(styBase.filePath(
-                        QStringLiteral("user_%1/slot_%2").arg(u + 1).arg(s + 1)));
-                    occupied = dirHasSty(sd);
-                }
-                stb->setCategoryEnabled(u, occupied);
-            }
-        };
-
-        refreshStyleBrowser(0, 0);
-        connect(stb, &BrowserView::categorySelected, this, [refreshStyleBrowser, stb](int catIdx) {
-            refreshStyleBrowser(catIdx, stb->currentBankIndex());
-        });
-        connect(stb, &BrowserView::bankSelected, this, [refreshStyleBrowser, stb](int bankIdx) {
-            refreshStyleBrowser(stb->currentCategoryIndex(), bankIdx);
-        });
-        connect(stb, &BrowserView::renameRequested, this, [this, refreshStyleBrowser, stb](int bankIdx, int) {
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const int slotIdx = std::clamp(bankIdx, 0, 15);
-            const QStringList currentNames = core::SetStyleImporter::loadCategoryNames(userIdx);
-            bool ok = false;
-            const QString newName = QInputDialog::getText(
-                this,
-                QStringLiteral("Renomear Categoria"),
-                QStringLiteral("Nome do Slot %1 em U%2:").arg(slotIdx + 1).arg(userIdx + 1),
-                QLineEdit::Normal,
-                currentNames.value(slotIdx),
-                &ok);
-            if (ok && core::SetStyleImporter::saveCategoryName(userIdx, slotIdx, newName)) {
-                refreshStyleBrowser(userIdx, slotIdx);
-            }
-        });
-        connect(stb, &BrowserView::itemSelected, this, [this, stb](int, int absSlot) {
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-            const QStringList files = dir.entryList(
-                {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                QDir::Files | QDir::Readable, QDir::Name);
-            if (absSlot >= 0 && absSlot < files.size()) {
-                const QString fp = dir.filePath(files[absSlot]);
-                const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
-                const QStringList cats = core::SetStyleImporter::loadCategoryNames(userIdx);
-                const QString bankLabel = QStringLiteral("U%1 - %2").arg(userIdx + 1).arg(cats.value(std::clamp(stb->currentBankIndex(), 0, 15)));
-
-                int internalIdx = 0;
-                QFile mf(fp + QStringLiteral(".meta.json"));
-                if (mf.open(QIODevice::ReadOnly)) {
-                    internalIdx = QJsonDocument::fromJson(mf.readAll()).object().value(QStringLiteral("internalIndex")).toInt(0);
-                }
-                loadKorgStyleFile(fp, internalIdx);
-
-                lcdPanel_->setStyleStateText(
-                    baseName);
-                if (auto* kbd = lcdPanel_->kbdSetView()) {
-                    kbd->setBankAndMeterText(bankLabel, QStringLiteral("4/4"));
-                    kbd->setClockProgress(1, korgStylePlayer_->totalBars(), 1, QStringLiteral("A"));
-                }
-            }
-        });
-        connect(stb, &BrowserView::deleteRequested, this, [refreshStyleBrowser, stb](int, int absSlot) {
-            const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                               .arg(QDir::currentPath())
-                               .arg(userIdx + 1)
-                               .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-            const QStringList files = dir.entryList(
-                {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                QDir::Files | QDir::Readable, QDir::Name);
-            if (absSlot >= 0 && absSlot < files.size()) {
-                QFile::remove(dir.filePath(files[absSlot]));
-                refreshStyleBrowser(userIdx);
-            }
-        });
-
-
-        connect(stb, &BrowserView::importSetRequested, this, [this, stb, refreshStyleBrowser]() {
-            const QString setDir = QFileDialog::getExistingDirectory(
-                this, QStringLiteral("Selecionar pasta .SET"));
-            if (setDir.isEmpty()) return;
-
-            const auto banks = core::SetStyleImporter::scanSetDirectory(setDir);
-            if (banks.isEmpty()) {
-                QMessageBox::warning(this, QStringLiteral("Importar .SET"),
-                                     QStringLiteral("Nenhum arquivo .STY encontrado nesta pasta .SET."));
-                return;
-            }
-
-            const int initialUser = std::clamp(stb->currentCategoryIndex(), 0, 9);
-            SetStyleImportDialog dlg(QFileInfo(setDir).fileName(), initialUser, banks, this);
-            if (dlg.exec() != QDialog::Accepted || dlg.selectedStyles().isEmpty()) {
-                return;
-            }
-
-            const int targetUser = std::clamp(dlg.selectedUserIndex(), 0, 9);
-            int totalImported = 0;
-            int conflictPolicy = 0; // 0=Ask, 1=YesToAll, 2=NoToAll, 3=CancelAll
-            for (const auto& batch : dlg.selectedBatches()) {
-                if (conflictPolicy == 3) break;
-                const int startSlot = std::clamp(batch.startSlot, 0, 15);
-                const auto imported = core::SetStyleImporter::importSelectedStyles(
-                    batch.styles, targetUser, QString(), startSlot,
-                    [this, &conflictPolicy](int slotIdx, const QString& existingFile) {
-                        if (conflictPolicy == 1) return core::SlotConflictAction::Overwrite;
-                        if (conflictPolicy == 2) return core::SlotConflictAction::Skip;
-                        if (conflictPolicy == 3) return core::SlotConflictAction::Cancel;
-
-                        QMessageBox box(this);
-                        box.setWindowTitle(QStringLiteral("Slot já ocupado"));
-                        box.setText(QStringLiteral("Slot %1 já tem %2. Sobrescrever?")
-                                        .arg(slotIdx + 1)
-                                        .arg(QFileInfo(existingFile).completeBaseName()));
-                        box.setIcon(QMessageBox::Question);
-                        box.setStandardButtons(
-                            QMessageBox::Yes | QMessageBox::YesToAll |
-                            QMessageBox::No | QMessageBox::NoToAll |
-                            QMessageBox::Cancel);
-                        box.setStyleSheet(QStringLiteral(
-                            "QMessageBox { background-color: #1c2026; color: #e6e8ec; }"
-                            "QLabel { color: #e6e8ec; }"
-                            "QPushButton { background-color: #2e333d; color: #e6e8ec; border: 1px solid #3e4552; border-radius: 4px; padding: 5px 12px; }"));
-                        const int res = box.exec();
-                        if (res == QMessageBox::Yes) return core::SlotConflictAction::Overwrite;
-                        if (res == QMessageBox::YesToAll) {
-                            conflictPolicy = 1;
-                            return core::SlotConflictAction::Overwrite;
-                        }
-                        if (res == QMessageBox::No) return core::SlotConflictAction::Skip;
-                        if (res == QMessageBox::NoToAll) {
-                            conflictPolicy = 2;
-                            return core::SlotConflictAction::Skip;
-                        }
-                        conflictPolicy = 3;
-                        return core::SlotConflictAction::Cancel;
-                    });
-                totalImported += imported.size();
-            }
-            refreshStyleBrowser(targetUser);
-            if (!dlg.selectedBatches().isEmpty() && !dlg.selectedBatches().first().styles.isEmpty()) {
-                const QString firstName = dlg.selectedBatches().first().styles.first().styleName;
-                const int firstSlot = std::clamp(dlg.selectedBatches().first().startSlot, 0, 15);
-                const QStringList cats = core::SetStyleImporter::loadCategoryNames(targetUser);
-                lcdPanel_->setStyleStateText(QStringLiteral("%1 [Draft]").arg(firstName));
-                if (auto* kbd = lcdPanel_->kbdSetView()) {
-                    kbd->setBankAndMeterText(
-                        QStringLiteral("U%1 - %2").arg(targetUser + 1).arg(cats.value(firstSlot)),
-                        QStringLiteral("4/4"));
-                }
-            }
-        });
-    }
 
     if (auto* sb = lcdPanel_->soundBrowser()) {
         refreshSoundBrowserBank(sb->currentCategoryIndex(), sb->currentBankIndex());
@@ -3099,14 +1760,321 @@ void MainWindow::sendKorgControlProgram(int program, const QString& label) {
                                  .arg(program)
                                  .arg(label)
                                  .arg(korgControlChannel_ + 1);
-        simulationLog_.append(line);
-        if (simulationLog_.size() > 4000) simulationLog_.removeFirst();
+        appendSimulationLog(line);
         qWarning().noquote() << line;
         return;
     }
     midiOutput_->sendProgramChange(korgControlChannel_, program);
     qWarning().noquote()
         << QStringLiteral("[CTRL] PC=%1 (%2) ch=%3").arg(program).arg(label).arg(korgControlChannel_ + 1);
+}
+
+void MainWindow::refreshStyleBrowser(int userIdx, int slotIdx) {
+    if (!lcdPanel_) return;
+    BrowserView* stb = lcdPanel_->styleBrowser();
+    if (!stb) return;
+    userIdx = std::clamp(userIdx, 0, 9);
+    slotIdx = std::clamp(slotIdx, 0, 15);
+    stb->setBankNames(core::SetStyleImporter::loadCategoryNames(userIdx));
+    const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
+                       .arg(QDir::currentPath())
+                       .arg(userIdx + 1)
+                       .arg(slotIdx + 1));
+    QStringList names;
+    if (dir.exists()) {
+        const QStringList files = dir.entryList(
+            {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
+            QDir::Files | QDir::Readable, QDir::Name);
+        for (const QString& f : files) {
+            const QString fp = dir.filePath(f);
+            names.append(QStringLiteral("%1 [%2]")
+                             .arg(QFileInfo(f).completeBaseName(),
+                                  QStringLiteral("Verified")));
+        }
+    }
+    stb->setItems(names);
+    if (names.isEmpty() && lcdPanel_) lcdPanel_->setBpmValue(0);
+
+    // Vazios: desabilita slots (lateral 1..16) e abas (U1..U10) + visual.
+    auto dirHasSty = [](const QDir& d) -> bool {
+        if (!d.exists()) return false;
+        return !d.entryList({QStringLiteral("*.STY"), QStringLiteral("*.sty")},
+                            QDir::Files | QDir::Readable, QDir::Name)
+                    .isEmpty();
+    };
+    const QDir styBase(QStringLiteral("%1/imports/styles").arg(QDir::currentPath()));
+    for (int s = 0; s < 16; ++s) {
+        const QDir sd(styBase.filePath(
+            QStringLiteral("user_%1/slot_%2").arg(userIdx + 1).arg(s + 1)));
+        stb->setBankEnabled(s, dirHasSty(sd));
+    }
+    for (int u = 0; u < 10; ++u) {
+        bool occupied = false;
+        for (int s = 0; s < 16 && !occupied; ++s) {
+            const QDir sd(styBase.filePath(
+                QStringLiteral("user_%1/slot_%2").arg(u + 1).arg(s + 1)));
+            occupied = dirHasSty(sd);
+        }
+        stb->setCategoryEnabled(u, occupied);
+    }
+    updateKorgUsbButtons();
+
+}
+
+void MainWindow::setupStyleBrowser() {
+    if (!lcdPanel_) return;
+    BrowserView* stb = lcdPanel_->styleBrowser();
+    if (!stb) return;
+    refreshStyleBrowser(0, 0);
+
+    stb->setKorgUsbVisible(true);
+    connect(stb, &BrowserView::sendToKorgRequested, this, [this]() { openKorgUsbFromSelection(true); });
+    connect(stb, &BrowserView::receiveFromKorgRequested, this, [this]() { openKorgUsbFromSelection(false); });
+    connect(stb, &BrowserView::selectionChanged, this, [this](int) { updateKorgUsbButtons(); });
+    korgUsbButtonsTimer_ = new QTimer(this);
+    korgUsbButtonsTimer_->setInterval(500);
+    connect(korgUsbButtonsTimer_, &QTimer::timeout, this, [this]() { updateKorgUsbButtons(); });
+    korgUsbButtonsTimer_->start();
+    updateKorgUsbButtons();
+
+    connect(stb, &BrowserView::categorySelected, this, [this, stb](int catIdx) {
+        refreshStyleBrowser(catIdx, stb->currentBankIndex());
+    });
+    connect(stb, &BrowserView::bankSelected, this, [this, stb](int bankIdx) {
+        refreshStyleBrowser(stb->currentCategoryIndex(), bankIdx);
+    });
+    connect(stb, &BrowserView::renameRequested, this, [this, stb](int bankIdx, int) {
+        const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
+        const int slotIdx = std::clamp(bankIdx, 0, 15);
+        const QStringList currentNames = core::SetStyleImporter::loadCategoryNames(userIdx);
+        bool ok = false;
+        const QString newName = QInputDialog::getText(
+            this,
+            QStringLiteral("Renomear Categoria"),
+            QStringLiteral("Nome do Slot %1 em U%2:").arg(slotIdx + 1).arg(userIdx + 1),
+            QLineEdit::Normal,
+            currentNames.value(slotIdx),
+            &ok);
+        if (ok && core::SetStyleImporter::saveCategoryName(userIdx, slotIdx, newName)) {
+            refreshStyleBrowser(userIdx, slotIdx);
+        }
+    });
+    connect(stb, &BrowserView::itemSelected, this, [this, stb](int, int absSlot) {
+        const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
+        const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
+                           .arg(QDir::currentPath())
+                           .arg(userIdx + 1)
+                           .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
+        const QStringList files = dir.entryList(
+            {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
+            QDir::Files | QDir::Readable, QDir::Name);
+        if (absSlot >= 0 && absSlot < files.size()) {
+            const QString fp = dir.filePath(files[absSlot]);
+            const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
+            const QStringList cats = core::SetStyleImporter::loadCategoryNames(userIdx);
+            const QString bankLabel = QStringLiteral("U%1 - %2").arg(userIdx + 1).arg(cats.value(std::clamp(stb->currentBankIndex(), 0, 15)));
+
+            int internalIdx = 0;
+            QFile mf(fp + QStringLiteral(".meta.json"));
+            if (mf.open(QIODevice::ReadOnly)) {
+                internalIdx = QJsonDocument::fromJson(mf.readAll()).object().value(QStringLiteral("internalIndex")).toInt(0);
+            }
+            loadKorgStyleFile(fp, internalIdx);
+
+            lcdPanel_->setStyleStateText(
+                baseName);
+            if (auto* kbd = lcdPanel_->kbdSetView()) {
+                kbd->setBankAndMeterText(bankLabel, QStringLiteral("4/4"));
+                kbd->setClockProgress(1, korgStylePlayer_->totalBars(), 1, QStringLiteral("A"));
+            }
+        }
+    });
+    connect(stb, &BrowserView::deleteRequested, this, [this, stb](int, int absSlot) {
+        const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
+        const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
+                           .arg(QDir::currentPath())
+                           .arg(userIdx + 1)
+                           .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
+        const QStringList files = dir.entryList(
+            {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
+            QDir::Files | QDir::Readable, QDir::Name);
+        if (absSlot >= 0 && absSlot < files.size()) {
+            QFile::remove(dir.filePath(files[absSlot]));
+            refreshStyleBrowser(userIdx, stb->currentBankIndex());
+        }
+    });
+
+
+    connect(stb, &BrowserView::importSetRequested, this, [this, stb]() {
+        const QString setDir = QFileDialog::getExistingDirectory(
+            this, QStringLiteral("Selecionar pasta .SET"));
+        if (setDir.isEmpty()) return;
+
+        const auto banks = core::SetStyleImporter::scanSetDirectory(setDir);
+        if (banks.isEmpty()) {
+            QMessageBox::warning(this, QStringLiteral("Importar .SET"),
+                                 QStringLiteral("Nenhum arquivo .STY encontrado nesta pasta .SET."));
+            return;
+        }
+
+        const int initialUser = std::clamp(stb->currentCategoryIndex(), 0, 9);
+        SetStyleImportDialog dlg(QFileInfo(setDir).fileName(), initialUser, banks, this);
+        if (dlg.exec() != QDialog::Accepted || dlg.selectedStyles().isEmpty()) {
+            return;
+        }
+
+        const int targetUser = std::clamp(dlg.selectedUserIndex(), 0, 9);
+        int totalImported = 0;
+        int conflictPolicy = 0; // 0=Ask, 1=YesToAll, 2=NoToAll, 3=CancelAll
+        for (const auto& batch : dlg.selectedBatches()) {
+            if (conflictPolicy == 3) break;
+            const int startSlot = std::clamp(batch.startSlot, 0, 15);
+            const auto imported = core::SetStyleImporter::importSelectedStyles(
+                batch.styles, targetUser, QString(), startSlot,
+                [this, &conflictPolicy](int slotIdx, const QString& existingFile) {
+                    if (conflictPolicy == 1) return core::SlotConflictAction::Overwrite;
+                    if (conflictPolicy == 2) return core::SlotConflictAction::Skip;
+                    if (conflictPolicy == 3) return core::SlotConflictAction::Cancel;
+
+                    QMessageBox box(this);
+                    box.setWindowTitle(QStringLiteral("Slot já ocupado"));
+                    box.setText(QStringLiteral("Slot %1 já tem %2. Sobrescrever?")
+                                    .arg(slotIdx + 1)
+                                    .arg(QFileInfo(existingFile).completeBaseName()));
+                    box.setIcon(QMessageBox::Question);
+                    box.setStandardButtons(
+                        QMessageBox::Yes | QMessageBox::YesToAll |
+                        QMessageBox::No | QMessageBox::NoToAll |
+                        QMessageBox::Cancel);
+                    box.setStyleSheet(QStringLiteral(
+                        "QMessageBox { background-color: #1c2026; color: #e6e8ec; }"
+                        "QLabel { color: #e6e8ec; }"
+                        "QPushButton { background-color: #2e333d; color: #e6e8ec; border: 1px solid #3e4552; border-radius: 4px; padding: 5px 12px; }"));
+                    const int res = box.exec();
+                    if (res == QMessageBox::Yes) return core::SlotConflictAction::Overwrite;
+                    if (res == QMessageBox::YesToAll) {
+                        conflictPolicy = 1;
+                        return core::SlotConflictAction::Overwrite;
+                    }
+                    if (res == QMessageBox::No) return core::SlotConflictAction::Skip;
+                    if (res == QMessageBox::NoToAll) {
+                        conflictPolicy = 2;
+                        return core::SlotConflictAction::Skip;
+                    }
+                    conflictPolicy = 3;
+                    return core::SlotConflictAction::Cancel;
+                });
+            totalImported += imported.size();
+        }
+        refreshStyleBrowser(targetUser, stb->currentBankIndex());
+        if (!dlg.selectedBatches().isEmpty() && !dlg.selectedBatches().first().styles.isEmpty()) {
+            const QString firstName = dlg.selectedBatches().first().styles.first().styleName;
+            const int firstSlot = std::clamp(dlg.selectedBatches().first().startSlot, 0, 15);
+            const QStringList cats = core::SetStyleImporter::loadCategoryNames(targetUser);
+            lcdPanel_->setStyleStateText(QStringLiteral("%1 [Draft]").arg(firstName));
+            if (auto* kbd = lcdPanel_->kbdSetView()) {
+                kbd->setBankAndMeterText(
+                    QStringLiteral("U%1 - %2").arg(targetUser + 1).arg(cats.value(firstSlot)),
+                    QStringLiteral("4/4"));
+            }
+        }
+    });
+}
+
+bool MainWindow::korgUsbCanNow() const {
+    const auto mode = midiOutput_ ? midiOutput_->operationMode() : midi::OperationMode::LiveShow;
+    const bool korgPlaying = korgStylePlayer_ && korgStylePlayer_->isPlaying();
+    const bool corePlaying = core_.sharedState().isPlaying.load(std::memory_order_relaxed);
+    const bool filePlaying = midiFilePlayer_ && midiFilePlayer_->isPlaying();
+    return core::canTransfer(mode, korgPlaying, corePlaying, filePlaying);
+}
+
+QString MainWindow::korgUsbBlockReason() const {
+    if (!midiOutput_ || midiOutput_->operationMode() != midi::OperationMode::Laboratory) {
+        return QStringLiteral("Indisponivel em LIVE - mude para LAB.");
+    }
+    return QStringLiteral("De STOP antes de transferir (ritmo tocando).");
+}
+
+QString MainWindow::slotStylePath(int userIdx, int slotIdx, int absSlot) const {
+    const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
+                       .arg(QDir::currentPath())
+                       .arg(userIdx + 1)
+                       .arg(slotIdx + 1));
+    if (absSlot < 0 || !dir.exists()) return QString();
+    const QStringList files = dir.entryList({QStringLiteral("*.STY"), QStringLiteral("*.sty")},
+                                            QDir::Files | QDir::Readable, QDir::Name);
+    if (absSlot >= files.size()) return QString();
+    return dir.filePath(files.at(absSlot));
+}
+
+void MainWindow::openKorgUsbDialog() {
+    KorgUsbTransferDialog::Prefill pf;
+    KorgUsbTransferDialog dlg([this]() { return korgUsbCanNow(); },
+                              [this]() { return korgUsbBlockReason(); },
+                              QDir::currentPath(), korgUsbDriveRootsOverride_, pf, this);
+    connect(&dlg, &KorgUsbTransferDialog::browserRefreshRequested, this,
+            [this](int u, int s) { refreshStyleBrowser(u, s); });
+    dlg.exec();
+    updateKorgUsbButtons();
+}
+
+void MainWindow::openKorgUsbFromSelection(bool send) {
+    if (!lcdPanel_) return;
+    BrowserView* stb = lcdPanel_->styleBrowser();
+    if (!stb || !stb->hasUserSelection()) return;
+    const int absSlot = stb->selectedAbsSlot();
+    const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
+    const int slotIdx = std::clamp(stb->currentBankIndex(), 0, 15);
+    const QString path = slotStylePath(userIdx, slotIdx, absSlot);
+    if (path.isEmpty() || !korgUsbCanNow()) {
+        updateKorgUsbButtons();
+        return;
+    }
+
+    KorgUsbTransferDialog::Prefill pf;
+    pf.mode = send ? KorgUsbTransferDialog::Mode::Send : KorgUsbTransferDialog::Mode::Replace;
+    pf.userIndex = userIdx;
+    pf.slotIndex = slotIdx;
+    pf.absSlot = absSlot;
+    pf.styleFilePath = path;
+    QFile mf(path + QStringLiteral(".meta.json"));
+    if (mf.open(QIODevice::ReadOnly)) {
+        const QJsonObject mo = QJsonDocument::fromJson(mf.readAll()).object();
+        pf.bankName = mo.value(QStringLiteral("bankName")).toString();
+        pf.styleName = mo.value(QStringLiteral("styleName")).toString();
+        pf.internalIndex = mo.value(QStringLiteral("internalIndex")).toInt(-1);
+    }
+
+    KorgUsbTransferDialog dlg([this]() { return korgUsbCanNow(); },
+                              [this]() { return korgUsbBlockReason(); },
+                              QDir::currentPath(), korgUsbDriveRootsOverride_, pf, this);
+    connect(&dlg, &KorgUsbTransferDialog::browserRefreshRequested, this,
+            [this](int u, int s) { refreshStyleBrowser(u, s); });
+    connect(&dlg, &KorgUsbTransferDialog::itemReplaced, this, [this](int u, int s, int absIdx) {
+        refreshStyleBrowser(u, s);
+        if (lcdPanel_ && lcdPanel_->styleBrowser()) lcdPanel_->styleBrowser()->selectAbsSlot(absIdx);
+    });
+    dlg.exec();
+    updateKorgUsbButtons();
+}
+
+void MainWindow::updateKorgUsbButtons() {
+    if (!lcdPanel_) return;
+    BrowserView* stb = lcdPanel_->styleBrowser();
+    if (!stb) return;
+    const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
+    const int slotIdx = std::clamp(stb->currentBankIndex(), 0, 15);
+    const bool hasItem = stb->hasUserSelection() &&
+                         !slotStylePath(userIdx, slotIdx, stb->selectedAbsSlot()).isEmpty();
+    const bool can = korgUsbCanNow();
+    QString tip;
+    if (!hasItem) {
+        tip = QStringLiteral("Selecione um ritmo no browser.");
+    } else if (!can) {
+        tip = korgUsbBlockReason();
+    }
+    stb->setKorgUsbEnabled(hasItem && can, tip);
 }
 
 bool MainWindow::loadKorgStyleFile(const QString& styFilePath, int internalIndex) {

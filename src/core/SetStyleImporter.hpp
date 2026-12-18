@@ -35,7 +35,8 @@ struct ImportedStyleEntry {
 enum class SlotConflictAction {
     Overwrite,
     Skip,
-    Cancel
+    Cancel,
+    KeepBoth  ///< grava "NOME (2).STY" (proximo livre) em vez de substituir
 };
 
 class SetStyleImporter {
@@ -51,7 +52,11 @@ public:
         int targetUserIndex,
         const QString& projectRootPath = QString(),
         int startSlot = 0,
-        const std::function<SlotConflictAction(int slotIndex, const QString& existingFile)>& onConflict = nullptr);
+        const std::function<SlotConflictAction(int slotIndex, const QString& existingFile)>& onConflict = nullptr,
+        const QString& backupRootPath = QString(),
+        const std::function<void(int done, int total)>& onProgress = nullptr,
+        const std::function<bool()>& isCanceled = nullptr,
+        QStringList* failedNames = nullptr);
 
     /// Carrega/salva os nomes das 16 categorias (Slot 1..16) de um banco U1..U10.
     static QStringList loadCategoryNames(int targetUserIndex, const QString& projectRootPath = QString());

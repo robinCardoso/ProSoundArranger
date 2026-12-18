@@ -9,6 +9,8 @@
 #include "core/SoundLibraryController.hpp"
 
 #include <QMainWindow>
+#include <QMutex>
+#include <QMutexLocker>
 #include <array>
 #include <atomic>
 #include <memory>
@@ -29,6 +31,7 @@ namespace prosound::midi {
 class MidiInputManager;
 class MidiOutputManager;
 class KorgMidiRouter;
+class QTimer;
 }
 
 namespace prosound::ui {
@@ -50,8 +53,9 @@ public:
     // Modo Simulacao (START sem Korg): roda o motor e loga, sem audio/SysEx.
     bool simulateNoKorg() const noexcept { return simulateNoKorg_; }
     void setSimulateNoKorg(bool enabled);
-    QStringList simulationLog() const { return simulationLog_; }
-    void clearSimulationLog() { simulationLog_.clear(); }
+    void setKorgUsbDriveRootsOverride(const QStringList& roots) { korgUsbDriveRootsOverride_ = roots; }
+    QStringList simulationLog() const { QMutexLocker lk(&simulationLogMutex_); return simulationLog_; }
+    void clearSimulationLog() { QMutexLocker lk(&simulationLogMutex_); simulationLog_.clear(); }
 
     /// Carrega um .STY Korg no motor (mesmo caminho do browser: parse + setDocument
     /// + botoes de secao + BPM do display). Retorna false se o arquivo nao abrir.
@@ -115,6 +119,14 @@ private:
     };
 
     void configureKorgStripForDocument(const core::KorgStyleDocument& doc);
+    void setupStyleBrowser();
+    void refreshStyleBrowser(int userIdx, int slotIdx);
+    void openKorgUsbDialog();
+    void openKorgUsbFromSelection(bool send);
+    void updateKorgUsbButtons();
+    bool korgUsbCanNow() const;
+    QString korgUsbBlockReason() const;
+    QString slotStylePath(int userIdx, int slotIdx, int absSlot) const;
     void refreshKorgMixerMutes();
     void sendKorgControlProgram(int program, const QString& label);
     KorgMemorySnapshot captureKorgSnapshot() const;
@@ -171,7 +183,17 @@ private:
     int tapCount_{0};
     qint64 tapAccumMs_{0};
     bool simulateNoKorg_{false};
+    QTimer* korgUsbButtonsTimer_{nullptr};
+    QStringList korgUsbDriveRootsOverride_;
+    /// Log de simulacao: escrito pela thread do motor KORG e lido/limpo pela GUI.
+    /// R12: protegido por mutex (o motor chama o sender de fora da thread da UI).
+    void appendSimulationLog(const QString& line) {
+        QMutexLocker lk(&simulationLogMutex_);
+        simulationLog_.append(line);
+        if (simulationLog_.size() > 4000) simulationLog_.removeFirst();
+    }
     QStringList simulationLog_;
+    mutable QMutex simulationLogMutex_;
     QTimer* midiPlaybackTimer_{nullptr};
     std::atomic<bool> midiThreadStop_{false};
     std::thread midiSchedulerThread_;
