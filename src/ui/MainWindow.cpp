@@ -3,6 +3,8 @@
 #include "ui/ThemeLoader.hpp"
 #include "audio/SoundFontSource.hpp"
 #include "core/SoundCatalog.hpp"
+#include "midi/KorgIdentityVerifier.hpp"
+#include "midi/MidiInputRouterController.hpp"
 #include "midi/MidiInputManager.hpp"
 #include "midi/MidiOutputManager.hpp"
 #include "midi/KorgMidiRouter.hpp"
@@ -14,6 +16,8 @@
 #include "core/KorgMidiStylePlayer.hpp"
 #include "core/StyleStartGate.hpp"
 #include "core/SetStyleImporter.hpp"
+#include "core/KorgUsbOrchestrator.hpp"
+#include "core/StyleBrowserController.hpp"
 #include "ui/dialogs/DeviceVerificationDialog.hpp"
 #include "ui/dialogs/OperationModeDialog.hpp"
 #include "ui/dialogs/PresetPickerDialog.hpp"
@@ -126,9 +130,11 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 [this]() { openKorgUsbDialog(); });
     }
     connect(lcdPanel_, &LcdPanel::deviceVerificationClicked, this, [this]() {
-        const auto st = (midiOutput_ && midiOutput_->isOpen())
-            ? midi::DeviceVerificationState::PortOpenUnverified
-            : midi::DeviceVerificationState::Disconnected;
+        const auto st = korgVerifier_
+            ? korgVerifier_->state()
+            : ((midiOutput_ && midiOutput_->isOpen())
+                ? midi::DeviceVerificationState::PortOpenUnverified
+                : midi::DeviceVerificationState::Disconnected);
         const QString port = midiOutput_ ? midiOutput_->currentPortName() : QString();
         DeviceVerificationDialog dlg(st, port, this);
         dlg.exec();
@@ -424,7 +430,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
             handleRegistrationSlot(slot);
         });
         connect(regBar_, &RegistrationBar::bankChanged, this, [this](int bank) {
-            currentRegBank_ = bank;
+            regMemoryController_.setCurrentBank(bank);
             qWarning() << "[REG] banco" << (bank + 1);
         });
         connect(regBar_, &RegistrationBar::saveRequested, this, [this]() {
@@ -432,7 +438,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
             qWarning() << "[REG] salvo em registrations.json";
         });
         loadRegistrations();
-        regBar_->setCurrentBank(currentRegBank_);
+        regBar_->setCurrentBank(regMemoryController_.currentBank());
     }
     connect(padsAuxPanel, &PadsAuxPanel::transposeChanged, lcdPanel_, &LcdPanel::setTransposeText);
     connect(lcdPanel_, &LcdPanel::testToneToggled, this, [this](bool checked) {
@@ -463,10 +469,12 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
     });
     connect(rhythmStrip_, &RhythmStrip::syncStartToggled, this, [this](bool enabled) {
         syncStartArmed_ = enabled;
+        if (inputRouterController_) inputRouterController_->setSyncStartArmed(enabled);
         qWarning() << "[SYNC START]" << (enabled ? "armado (toca na 1a tecla/acorde)" : "off");
     });
     connect(rhythmStrip_, &RhythmStrip::syncStopToggled, this, [this](bool enabled) {
         syncStopEnabled_ = enabled;
+        if (inputRouterController_) inputRouterController_->setSyncStopEnabled(enabled);
         qWarning() << "[SYNC STOP]" << (enabled ? "armado" : "off");
     });
     connect(rhythmStrip_, &RhythmStrip::fadeRequested, this, [this]() {
@@ -512,6 +520,30 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
     midiInput_ = new midi::MidiInputManager(this);
     midiOutput_ = new midi::MidiOutputManager(this);
     korgRouter_ = new midi::KorgMidiRouter(core_, midiOutput_, this);
+    korgVerifier_ = new midi::KorgIdentityVerifier(
+        [this](const std::vector<std::uint8_t>& sysex) {
+            if (midiOutput_ && midiOutput_->isOpen()) {
+                midiOutput_->sendSysEx(sysex, midi::MappingTrustStatus::Verified);
+            }
+        },
+        800, 2, this);
+    connect(korgVerifier_, &midi::KorgIdentityVerifier::verificationChanged,
+            this, [this](midi::DeviceVerificationState state) {
+                if (lcdPanel_) {
+                    lcdPanel_->setDeviceVerificationBadge(state);
+                }
+            });
+    connect(midiInput_, &midi::MidiInputManager::sysExReceived,
+            korgVerifier_, &midi::KorgIdentityVerifier::onSysExReceived);
+    connect(midiOutput_, &midi::MidiOutputManager::connectionChanged,
+            this, [this](bool connected, const QString&) {
+                if (!korgVerifier_) return;
+                if (connected) {
+                    korgVerifier_->onPortOpened();
+                } else {
+                    korgVerifier_->onPortClosed();
+                }
+            });
     if (const QString appDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation); !appDir.isEmpty()) {
         QDir().mkpath(appDir);
         korgRouter_->setPersistencePath((appDir + "/korg_sysex.json").toStdString());
@@ -668,68 +700,34 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         });
     }
 
-    connect(midiInput_, &midi::MidiInputManager::noteOnReceived, this, [this](std::uint8_t ch, std::uint8_t note, std::uint8_t vel) {
-        // SYNC STOP: registra teclas seguradas.
-        kbdNotesHeld_[note & 0x7F] = (vel > 0);
-        // Acorde do teclado -> CV por ChordTable + transposicao NTT no motor Korg.
-        korgChordRecognizer_.noteOn(note, vel);
-        const core::ChordResult kch = korgChordRecognizer_.recognize();
-        if (korgStylePlayer_) {
-            korgStylePlayer_->setChord(kch.root, kch.quality, kch.bass, kch.valid);
-        }
-        // SYNC START: armado e parado -> a 1a tecla/acorde inicia (respeita o gate).
-        if (vel > 0 && syncStartArmed_ && korgStyleLoaded_ && korgStylePlayer_ &&
-            !korgStylePlayer_->isPlaying() && rhythmStrip_) {
+    inputRouterController_ = new midi::MidiInputRouterController(
+        core_, korgChordRecognizer_, korgRouter_, korgStylePlayer_.get(), libraryController_.get(), this);
+    inputRouterController_->setSyncStartArmed(syncStartArmed_);
+    inputRouterController_->setSyncStopEnabled(syncStopEnabled_);
+    inputRouterController_->setStyleLoaded(korgStyleLoaded_);
+
+    connect(inputRouterController_, &midi::MidiInputRouterController::chordChanged,
+            lcdPanel_, &LcdPanel::setChordText);
+    connect(inputRouterController_, &midi::MidiInputRouterController::syncStartTriggered, this, [this]() {
+        if (rhythmStrip_) {
             if (auto* sb = rhythmStrip_->startStopButton()) {
                 if (sb->isEnabled() && !sb->isChecked()) sb->setChecked(true);
             }
         }
-        if (korgRouter_ && korgRouter_->outputTarget() == midi::OutputTarget::ExternalKorgMidi) {
-            korgRouter_->handleIncomingNoteOn(note, vel);
-            lcdPanel_->setChordText(QString::fromStdString(kch.name));
-            return;
-        }
-        core_.handleMidiNoteOn(note, vel);
-        lcdPanel_->setChordText(QString::fromStdString(kch.name));
-        if (libraryController_) {
-            libraryController_->noteOn(static_cast<int>(ch), note, static_cast<float>(vel) / 127.0f);
+    });
+    connect(inputRouterController_, &midi::MidiInputRouterController::syncStopTriggered, this, [this]() {
+        qWarning() << "[SYNC STOP] ultima tecla solta - parando";
+        if (auto* sb = rhythmStrip_ ? rhythmStrip_->startStopButton() : nullptr) {
+            if (sb->isChecked()) sb->setChecked(false);
+        } else if (korgStylePlayer_) {
+            korgStylePlayer_->stop();
         }
     });
-    connect(midiInput_, &midi::MidiInputManager::noteOffReceived, this, [this](std::uint8_t ch, std::uint8_t note) {
-        kbdNotesHeld_[note & 0x7F] = false;
-        if (syncStopEnabled_ && korgStylePlayer_ && korgStylePlayer_->isPlaying()) {
-            bool anyHeld = false;
-            for (bool held : kbdNotesHeld_) {
-                if (held) {
-                    anyHeld = true;
-                    break;
-                }
-            }
-            if (!anyHeld) {
-                qWarning() << "[SYNC STOP] ultima tecla solta - parando";
-                if (auto* sb = rhythmStrip_ ? rhythmStrip_->startStopButton() : nullptr) {
-                    if (sb->isChecked()) sb->setChecked(false); // playToggled(false) -> stop
-                } else {
-                    korgStylePlayer_->stop();
-                }
-            }
-        }
-        korgChordRecognizer_.noteOff(note);
-        const core::ChordResult kch = korgChordRecognizer_.recognize();
-        if (korgStylePlayer_) {
-            korgStylePlayer_->setChord(kch.root, kch.quality, kch.bass, kch.valid);
-        }
-        if (korgRouter_ && korgRouter_->outputTarget() == midi::OutputTarget::ExternalKorgMidi) {
-            korgRouter_->handleIncomingNoteOff(note);
-            lcdPanel_->setChordText(QString::fromStdString(kch.name));
-            return;
-        }
-        core_.handleMidiNoteOff(note);
-        lcdPanel_->setChordText(QString::fromStdString(kch.name));
-        if (libraryController_) {
-            libraryController_->noteOff(static_cast<int>(ch), note);
-        }
-    });
+
+    connect(midiInput_, &midi::MidiInputManager::noteOnReceived,
+            inputRouterController_, &midi::MidiInputRouterController::handleNoteOn);
+    connect(midiInput_, &midi::MidiInputManager::noteOffReceived,
+            inputRouterController_, &midi::MidiInputRouterController::handleNoteOff);
 
     connect(mixerPanel, &MixerPanel::voiceVolumeChanged, this, [this](int layer, int vol) {
         if (korgRouter_) korgRouter_->setVoiceVolume(layer, vol);
@@ -1066,24 +1064,20 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
             });
         }
 
-        midiThreadStop_.store(false, std::memory_order_relaxed);
-        midiSchedulerThread_ = std::thread([this, dispatchMidiEvent]() {
-            std::uint64_t lastAudioFrames = audio_.totalFramesProcessed();
-            while (!midiThreadStop_.load(std::memory_order_relaxed)) {
-                const std::uint64_t curFrames = audio_.totalFramesProcessed();
-                const std::uint64_t deltaFrames = (curFrames >= lastAudioFrames) ? (curFrames - lastAudioFrames) : 0;
-                lastAudioFrames = curFrames;
-                if (deltaFrames > 0 && midiFilePlayer_ && midiFilePlayer_->isPlaying()) {
-                    const std::uint32_t sr = audio_.sampleRate();
-                    midiFilePlayer_->advanceFrames(deltaFrames, sr > 0 ? sr : 48000, dispatchMidiEvent);
-                    if (!midiFilePlayer_->isPlaying() && korgRouter_ &&
-                        korgRouter_->outputTarget() == midi::OutputTarget::ExternalKorgMidi) {
-                        korgRouter_->panicActiveChannels();
-                    }
+        auto lastAudioFrames = std::make_shared<std::uint64_t>(audio_.totalFramesProcessed());
+        midiActivityMonitor_.start([this, dispatchMidiEvent, lastAudioFrames]() {
+            const std::uint64_t curFrames = audio_.totalFramesProcessed();
+            const std::uint64_t deltaFrames = (curFrames >= *lastAudioFrames) ? (curFrames - *lastAudioFrames) : 0;
+            *lastAudioFrames = curFrames;
+            if (deltaFrames > 0 && midiFilePlayer_ && midiFilePlayer_->isPlaying()) {
+                const std::uint32_t sr = audio_.sampleRate();
+                midiFilePlayer_->advanceFrames(deltaFrames, sr > 0 ? sr : 48000, dispatchMidiEvent);
+                if (!midiFilePlayer_->isPlaying() && korgRouter_ &&
+                    korgRouter_->outputTarget() == midi::OutputTarget::ExternalKorgMidi) {
+                    korgRouter_->panicActiveChannels();
                 }
-                std::this_thread::sleep_for(std::chrono::milliseconds(2));
             }
-        });
+        }, 2);
 
         midiPlaybackTimer_ = new QTimer(this);
         connect(midiPlaybackTimer_, &QTimer::timeout, this, [this, mpv, mixerPanel, midiActivity, midiUiPendingVol, midiInstNames, midiInstMutex]() {
@@ -1323,10 +1317,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
 }
 
 MainWindow::~MainWindow() {
-    midiThreadStop_.store(true, std::memory_order_relaxed);
-    if (midiSchedulerThread_.joinable()) {
-        midiSchedulerThread_.join();
-    }
+    midiActivityMonitor_.stop();
     audio_.setSoundSource(nullptr);
     audio_.shutdown();
 }
@@ -1519,6 +1510,7 @@ void MainWindow::applyKorgSnapshot(const KorgMemorySnapshot& s, bool onlyVoices)
             refreshKorgMixerMutes();
         }
         syncStopEnabled_ = s.syncStop;
+        if (inputRouterController_) inputRouterController_->setSyncStopEnabled(s.syncStop);
         tempoLocked_ = s.tempoLock;
         if (auto* ob = rhythmStrip_ ? rhythmStrip_->syncStopButton() : nullptr) {
             ob->setChecked(s.syncStop);
@@ -1592,22 +1584,21 @@ void MainWindow::applyVoicesFromSnapshot(const KorgMemorySnapshot& s) {
 
 void MainWindow::handleRegistrationSlot(int slot0To9) {
     if (slot0To9 < 0 || slot0To9 > 9) return;
+    const int bank = regMemoryController_.currentBank();
     if (registrationArmed_) {
-        regMemory_[static_cast<std::size_t>(currentRegBank_)][static_cast<std::size_t>(slot0To9)] =
-            captureKorgSnapshot();
+        regMemoryController_.setSlot(bank, slot0To9, captureKorgSnapshot());
         saveRegistrations();
         registrationArmed_ = false;
         if (regBar_) {
             regBar_->setMemoryArmed(false);
             regBar_->selectSlot(slot0To9);
         }
-        qWarning() << "[REG] slot" << (slot0To9 + 1) << "gravado no banco" << (currentRegBank_ + 1);
+        qWarning() << "[REG] slot" << (slot0To9 + 1) << "gravado no banco" << (bank + 1);
         return;
     }
-    const KorgMemorySnapshot& s =
-        regMemory_[static_cast<std::size_t>(currentRegBank_)][static_cast<std::size_t>(slot0To9)];
+    const KorgMemorySnapshot& s = regMemoryController_.slot(bank, slot0To9);
     if (!s.valid) {
-        qWarning() << "[REG] slot" << (slot0To9 + 1) << "vazio no banco" << (currentRegBank_ + 1);
+        qWarning() << "[REG] slot" << (slot0To9 + 1) << "vazio no banco" << (bank + 1);
         return;
     }
     applyKorgSnapshot(s, registrationFreeze_);
@@ -1618,119 +1609,13 @@ void MainWindow::handleRegistrationSlot(int slot0To9) {
 void MainWindow::loadRegistrations() {
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     if (dir.isEmpty()) return;
-    QFile f(dir + "/registrations.json");
-    if (!f.open(QIODevice::ReadOnly)) return;
-    const QJsonObject root = QJsonDocument::fromJson(f.readAll()).object();
-    currentRegBank_ = std::clamp(root.value("currentBank").toInt(0), 0, 9);
-    const QJsonArray banks = root.value("banks").toArray();
-    for (int b = 0; b < 10 && b < banks.size(); ++b) {
-        const QJsonArray slotArr = banks.at(b).toObject().value("slots").toArray();
-        for (int sl = 0; sl < 10 && sl < slotArr.size(); ++sl) {
-            if (!slotArr.at(sl).isObject()) continue;
-            const QJsonObject so = slotArr.at(sl).toObject();
-            KorgMemorySnapshot sn;
-            sn.valid = true;
-            sn.bpm = so.value("bpm").toInt(120);
-            sn.variation = so.value("variation").toInt(0);
-            const QJsonArray vol = so.value("volumes").toArray();
-            const QJsonArray mute = so.value("mute").toArray();
-            const QJsonArray solo = so.value("solo").toArray();
-            for (int ch = 0; ch < 16; ++ch) {
-                sn.volumes[static_cast<std::size_t>(ch)] = vol.at(ch).toInt(100);
-                sn.mute[static_cast<std::size_t>(ch)] = mute.at(ch).toBool(false);
-                sn.solo[static_cast<std::size_t>(ch)] = solo.at(ch).toBool(false);
-            }
-            sn.bassInv = so.value("bassInv").toBool(false);
-            sn.manualBass = so.value("manualBass").toBool(false);
-            sn.syncStop = so.value("syncStop").toBool(false);
-            sn.tempoLock = so.value("tempoLock").toBool(false);
-            sn.autoFill = so.value("autoFill").toBool(false);
-            sn.stylePath = so.value("stylePath").toString();
-            sn.styleIndex = so.value("styleIndex").toInt(0);
-            const QJsonArray voicesArr = so.value("voices").toArray();
-            for (int v = 0; v < 4 && v < voicesArr.size(); ++v) {
-                if (!voicesArr.at(v).isObject()) continue;
-                const QJsonObject vo = voicesArr.at(v).toObject();
-                auto& dst = sn.voices[static_cast<std::size_t>(v)];
-                dst.valid = vo.value("valid").toBool(true);
-                dst.kind = vo.value("kind").toInt(0);
-                dst.msb = vo.value("msb").toInt(0);
-                dst.lsb = vo.value("lsb").toInt(0);
-                dst.program = vo.value("program").toInt(0);
-                dst.name = vo.value("name").toString();
-                dst.volume = vo.value("volume").toInt(100);
-                dst.mute = vo.value("mute").toBool(false);
-                dst.solo = vo.value("solo").toBool(false);
-                dst.octave = vo.value("octave").toInt(0);
-            }
-            regMemory_[static_cast<std::size_t>(b)][static_cast<std::size_t>(sl)] = sn;
-        }
-    }
+    regMemoryController_.loadFromFile(dir + "/registrations.json");
 }
 
 void MainWindow::saveRegistrations() {
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     if (dir.isEmpty()) return;
-    QDir().mkpath(dir);
-    QJsonObject root;
-    root["currentBank"] = currentRegBank_;
-    QJsonArray banks;
-    for (int b = 0; b < 10; ++b) {
-        QJsonObject bo;
-        QJsonArray slotArr;
-        for (int sl = 0; sl < 10; ++sl) {
-            const KorgMemorySnapshot& sn =
-                regMemory_[static_cast<std::size_t>(b)][static_cast<std::size_t>(sl)];
-            if (!sn.valid) {
-                slotArr.append(QJsonValue::Null);
-                continue;
-            }
-            QJsonObject so;
-            so["bpm"] = sn.bpm;
-            so["variation"] = sn.variation;
-            QJsonArray vol, mute, solo;
-            for (int ch = 0; ch < 16; ++ch) {
-                vol.append(sn.volumes[static_cast<std::size_t>(ch)]);
-                mute.append(sn.mute[static_cast<std::size_t>(ch)]);
-                solo.append(sn.solo[static_cast<std::size_t>(ch)]);
-            }
-            so["volumes"] = vol;
-            so["mute"] = mute;
-            so["solo"] = solo;
-            so["bassInv"] = sn.bassInv;
-            so["manualBass"] = sn.manualBass;
-            so["syncStop"] = sn.syncStop;
-            so["tempoLock"] = sn.tempoLock;
-            so["autoFill"] = sn.autoFill;
-            so["stylePath"] = sn.stylePath;
-            so["styleIndex"] = sn.styleIndex;
-            QJsonArray voicesArr;
-            for (int v = 0; v < 4; ++v) {
-                const KorgMemorySnapshot::VoiceSlot& vs = sn.voices[static_cast<std::size_t>(v)];
-                QJsonObject vo;
-                vo["valid"] = vs.valid;
-                vo["kind"] = vs.kind;
-                vo["msb"] = vs.msb;
-                vo["lsb"] = vs.lsb;
-                vo["program"] = vs.program;
-                vo["name"] = vs.name;
-                vo["volume"] = vs.volume;
-                vo["mute"] = vs.mute;
-                vo["solo"] = vs.solo;
-                vo["octave"] = vs.octave;
-                voicesArr.append(vo);
-            }
-            so["voices"] = voicesArr;
-            slotArr.append(so);
-        }
-        bo["slots"] = slotArr;
-        banks.append(bo);
-    }
-    root["banks"] = banks;
-    QFile f(dir + "/registrations.json");
-    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        f.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
-    }
+    regMemoryController_.saveToFile(dir + "/registrations.json");
 }
 
 void MainWindow::automationSetVoice(int layer, int msb, int lsb, int program, const QString& name) {
@@ -1776,49 +1661,24 @@ void MainWindow::refreshStyleBrowser(int userIdx, int slotIdx) {
     userIdx = std::clamp(userIdx, 0, 9);
     slotIdx = std::clamp(slotIdx, 0, 15);
     stb->setBankNames(core::SetStyleImporter::loadCategoryNames(userIdx));
-    const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                       .arg(QDir::currentPath())
-                       .arg(userIdx + 1)
-                       .arg(slotIdx + 1));
+    const QString styRoot = QDir::currentPath() + QStringLiteral("/imports/styles");
+    const auto entries = core::StyleBrowserController::listSlotStyles(styRoot, userIdx, slotIdx);
     QStringList names;
-    if (dir.exists()) {
-        const QStringList files = dir.entryList(
-            {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-            QDir::Files | QDir::Readable, QDir::Name);
-        for (const QString& f : files) {
-            const QString fp = dir.filePath(f);
-            names.append(QStringLiteral("%1 [%2]")
-                             .arg(QFileInfo(f).completeBaseName(),
-                                  QStringLiteral("Verified")));
-        }
+    names.reserve(entries.size());
+    for (const auto& entry : entries) {
+        names.append(QStringLiteral("%1 [%2]").arg(entry.displayName, QStringLiteral("Verified")));
     }
     stb->setItems(names);
     if (names.isEmpty() && lcdPanel_) lcdPanel_->setBpmValue(0);
 
     // Vazios: desabilita slots (lateral 1..16) e abas (U1..U10) + visual.
-    auto dirHasSty = [](const QDir& d) -> bool {
-        if (!d.exists()) return false;
-        return !d.entryList({QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                            QDir::Files | QDir::Readable, QDir::Name)
-                    .isEmpty();
-    };
-    const QDir styBase(QStringLiteral("%1/imports/styles").arg(QDir::currentPath()));
     for (int s = 0; s < 16; ++s) {
-        const QDir sd(styBase.filePath(
-            QStringLiteral("user_%1/slot_%2").arg(userIdx + 1).arg(s + 1)));
-        stb->setBankEnabled(s, dirHasSty(sd));
+        stb->setBankEnabled(s, core::StyleBrowserController::hasStylesInSlot(styRoot, userIdx, s));
     }
     for (int u = 0; u < 10; ++u) {
-        bool occupied = false;
-        for (int s = 0; s < 16 && !occupied; ++s) {
-            const QDir sd(styBase.filePath(
-                QStringLiteral("user_%1/slot_%2").arg(u + 1).arg(s + 1)));
-            occupied = dirHasSty(sd);
-        }
-        stb->setCategoryEnabled(u, occupied);
+        stb->setCategoryEnabled(u, core::StyleBrowserController::hasStylesInUser(styRoot, u));
     }
     updateKorgUsbButtons();
-
 }
 
 void MainWindow::setupStyleBrowser() {
@@ -1861,28 +1721,17 @@ void MainWindow::setupStyleBrowser() {
     });
     connect(stb, &BrowserView::itemSelected, this, [this, stb](int, int absSlot) {
         const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-        const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                           .arg(QDir::currentPath())
-                           .arg(userIdx + 1)
-                           .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-        const QStringList files = dir.entryList(
-            {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-            QDir::Files | QDir::Readable, QDir::Name);
-        if (absSlot >= 0 && absSlot < files.size()) {
-            const QString fp = dir.filePath(files[absSlot]);
-            const QString baseName = QFileInfo(files[absSlot]).completeBaseName();
+        const int bankIdx = std::clamp(stb->currentBankIndex(), 0, 15);
+        const QString styRoot = QDir::currentPath() + QStringLiteral("/imports/styles");
+        const QString fp = core::StyleBrowserController::slotStylePath(styRoot, userIdx, bankIdx, absSlot);
+        if (!fp.isEmpty()) {
+            const QString baseName = QFileInfo(fp).completeBaseName();
             const QStringList cats = core::SetStyleImporter::loadCategoryNames(userIdx);
-            const QString bankLabel = QStringLiteral("U%1 - %2").arg(userIdx + 1).arg(cats.value(std::clamp(stb->currentBankIndex(), 0, 15)));
+            const QString bankLabel = QStringLiteral("U%1 - %2").arg(userIdx + 1).arg(cats.value(bankIdx));
+            const auto meta = core::StyleBrowserController::readStyleMeta(fp, 0);
+            loadKorgStyleFile(fp, meta.internalIndex);
 
-            int internalIdx = 0;
-            QFile mf(fp + QStringLiteral(".meta.json"));
-            if (mf.open(QIODevice::ReadOnly)) {
-                internalIdx = QJsonDocument::fromJson(mf.readAll()).object().value(QStringLiteral("internalIndex")).toInt(0);
-            }
-            loadKorgStyleFile(fp, internalIdx);
-
-            lcdPanel_->setStyleStateText(
-                baseName);
+            lcdPanel_->setStyleStateText(baseName);
             if (auto* kbd = lcdPanel_->kbdSetView()) {
                 kbd->setBankAndMeterText(bankLabel, QStringLiteral("4/4"));
                 kbd->setClockProgress(1, korgStylePlayer_->totalBars(), 1, QStringLiteral("A"));
@@ -1891,16 +1740,10 @@ void MainWindow::setupStyleBrowser() {
     });
     connect(stb, &BrowserView::deleteRequested, this, [this, stb](int, int absSlot) {
         const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-        const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                           .arg(QDir::currentPath())
-                           .arg(userIdx + 1)
-                           .arg(std::clamp(stb->currentBankIndex(), 0, 15) + 1));
-        const QStringList files = dir.entryList(
-            {QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-            QDir::Files | QDir::Readable, QDir::Name);
-        if (absSlot >= 0 && absSlot < files.size()) {
-            QFile::remove(dir.filePath(files[absSlot]));
-            refreshStyleBrowser(userIdx, stb->currentBankIndex());
+        const int bankIdx = std::clamp(stb->currentBankIndex(), 0, 15);
+        const QString styRoot = QDir::currentPath() + QStringLiteral("/imports/styles");
+        if (core::StyleBrowserController::deleteSlotStyle(styRoot, userIdx, bankIdx, absSlot)) {
+            refreshStyleBrowser(userIdx, bankIdx);
         }
     });
 
@@ -1982,26 +1825,17 @@ bool MainWindow::korgUsbCanNow() const {
     const bool korgPlaying = korgStylePlayer_ && korgStylePlayer_->isPlaying();
     const bool corePlaying = core_.sharedState().isPlaying.load(std::memory_order_relaxed);
     const bool filePlaying = midiFilePlayer_ && midiFilePlayer_->isPlaying();
-    return core::canTransfer(mode, korgPlaying, corePlaying, filePlaying);
+    return core::KorgUsbOrchestrator::canTransferNow(mode, korgPlaying, corePlaying, filePlaying);
 }
 
 QString MainWindow::korgUsbBlockReason() const {
-    if (!midiOutput_ || midiOutput_->operationMode() != midi::OperationMode::Laboratory) {
-        return QStringLiteral("Indisponivel em LIVE - mude para LAB.");
-    }
-    return QStringLiteral("De STOP antes de transferir (ritmo tocando).");
+    const auto mode = midiOutput_ ? midiOutput_->operationMode() : midi::OperationMode::LiveShow;
+    return core::KorgUsbOrchestrator::blockReason(mode);
 }
 
 QString MainWindow::slotStylePath(int userIdx, int slotIdx, int absSlot) const {
-    const QDir dir(QStringLiteral("%1/imports/styles/user_%2/slot_%3")
-                       .arg(QDir::currentPath())
-                       .arg(userIdx + 1)
-                       .arg(slotIdx + 1));
-    if (absSlot < 0 || !dir.exists()) return QString();
-    const QStringList files = dir.entryList({QStringLiteral("*.STY"), QStringLiteral("*.sty")},
-                                            QDir::Files | QDir::Readable, QDir::Name);
-    if (absSlot >= files.size()) return QString();
-    return dir.filePath(files.at(absSlot));
+    return core::StyleBrowserController::slotStylePath(
+        QDir::currentPath() + QStringLiteral("/imports/styles"), userIdx, slotIdx, absSlot);
 }
 
 void MainWindow::openKorgUsbDialog() {
@@ -2019,28 +1853,27 @@ void MainWindow::openKorgUsbFromSelection(bool send) {
     if (!lcdPanel_) return;
     BrowserView* stb = lcdPanel_->styleBrowser();
     if (!stb || !stb->hasUserSelection()) return;
-    const int absSlot = stb->selectedAbsSlot();
-    const int userIdx = std::clamp(stb->currentCategoryIndex(), 0, 9);
-    const int slotIdx = std::clamp(stb->currentBankIndex(), 0, 15);
-    const QString path = slotStylePath(userIdx, slotIdx, absSlot);
-    if (path.isEmpty() || !korgUsbCanNow()) {
+    const QString styRoot = QDir::currentPath() + QStringLiteral("/imports/styles");
+    const auto sel = core::KorgUsbOrchestrator::buildSelectionPrefill(
+        styRoot,
+        std::clamp(stb->currentCategoryIndex(), 0, 9),
+        std::clamp(stb->currentBankIndex(), 0, 15),
+        stb->selectedAbsSlot(),
+        send);
+    if (!sel.valid || !korgUsbCanNow()) {
         updateKorgUsbButtons();
         return;
     }
 
     KorgUsbTransferDialog::Prefill pf;
-    pf.mode = send ? KorgUsbTransferDialog::Mode::Send : KorgUsbTransferDialog::Mode::Replace;
-    pf.userIndex = userIdx;
-    pf.slotIndex = slotIdx;
-    pf.absSlot = absSlot;
-    pf.styleFilePath = path;
-    QFile mf(path + QStringLiteral(".meta.json"));
-    if (mf.open(QIODevice::ReadOnly)) {
-        const QJsonObject mo = QJsonDocument::fromJson(mf.readAll()).object();
-        pf.bankName = mo.value(QStringLiteral("bankName")).toString();
-        pf.styleName = mo.value(QStringLiteral("styleName")).toString();
-        pf.internalIndex = mo.value(QStringLiteral("internalIndex")).toInt(-1);
-    }
+    pf.mode = sel.send ? KorgUsbTransferDialog::Mode::Send : KorgUsbTransferDialog::Mode::Replace;
+    pf.userIndex = sel.userIndex;
+    pf.slotIndex = sel.slotIndex;
+    pf.absSlot = sel.absSlot;
+    pf.styleFilePath = sel.styleFilePath;
+    pf.bankName = sel.bankName;
+    pf.styleName = sel.styleName;
+    pf.internalIndex = sel.internalIndex;
 
     KorgUsbTransferDialog dlg([this]() { return korgUsbCanNow(); },
                               [this]() { return korgUsbBlockReason(); },
@@ -2075,8 +1908,9 @@ void MainWindow::updateKorgUsbButtons() {
 
 bool MainWindow::loadKorgStyleFile(const QString& styFilePath, int internalIndex) {
     const int bpmBefore = lcdPanel_ ? lcdPanel_->bpmValue() : 0;
-    core::KorgStyleBank bank;
-    if (!bank.loadFromFile(styFilePath)) {
+    core::KorgStyleDocument doc;
+    if (!core::StyleBrowserController::loadStyleDocument(
+            styFilePath, internalIndex, korgStylePlayer_.get(), doc)) {
         return false;
     }
     // Fase 5: guarda o estilo anterior (STYLE CHANGE) e o BPM atual (TEMPO LOCK).
@@ -2086,10 +1920,6 @@ bool MainWindow::loadKorgStyleFile(const QString& styFilePath, int internalIndex
     }
     currentStylePath_ = styFilePath;
     currentStyleIndex_ = internalIndex;
-    const auto doc = bank.parseStyleByIndex(internalIndex);
-    if (korgStylePlayer_) {
-        korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
-    }
     if (rhythmStrip_) {
         configureKorgStripForDocument(doc);
         rhythmStrip_->setStyleLoaded(true);
@@ -2128,6 +1958,7 @@ bool MainWindow::loadKorgStyleFile(const QString& styFilePath, int internalIndex
         }
     }
     korgStyleLoaded_ = true;
+    if (inputRouterController_) inputRouterController_->setStyleLoaded(true);
     korgChordRecognizer_.clear();
     if (korgStylePlayer_) {
         korgStylePlayer_->setChord(0, 0, -1, false);

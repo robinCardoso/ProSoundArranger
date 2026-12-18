@@ -34,32 +34,40 @@ QStringList MidiOutputManager::availablePorts() const {
 
 bool MidiOutputManager::openPort(unsigned int portIndex) {
     close();
-    std::lock_guard<std::mutex> lock(sendMutex_);
-    if (!midiOut_) {
-        lastError_ = "RtMidiOut nao inicializado.";
-        emit errorOccurred(lastError_);
-        return false;
-    }
-    try {
-        const unsigned int count = midiOut_->getPortCount();
-        if (portIndex >= count) {
-            lastError_ = "Porta MIDI OUT indisponivel.";
-            emit errorOccurred(lastError_);
-            return false;
+    QString errMsg;
+    QString openedPort;
+    {
+        std::lock_guard<std::mutex> lock(sendMutex_);
+        if (!midiOut_) {
+            lastError_ = "RtMidiOut nao inicializado.";
+            errMsg = lastError_;
+        } else {
+            try {
+                const unsigned int count = midiOut_->getPortCount();
+                if (portIndex >= count) {
+                    lastError_ = "Porta MIDI OUT indisponivel.";
+                    errMsg = lastError_;
+                } else {
+                    currentPortName_ = QString::fromStdString(midiOut_->getPortName(portIndex));
+                    midiOut_->openPort(portIndex);
+                    isOpen_ = true;
+                    lastError_.clear();
+                    openedPort = currentPortName_;
+                }
+            } catch (const RtMidiError& err) {
+                lastError_ = QString::fromStdString(err.getMessage());
+                isOpen_ = false;
+                currentPortName_.clear();
+                errMsg = lastError_;
+            }
         }
-        currentPortName_ = QString::fromStdString(midiOut_->getPortName(portIndex));
-        midiOut_->openPort(portIndex);
-        isOpen_ = true;
-        lastError_.clear();
-        emit connectionChanged(true, currentPortName_);
-        return true;
-    } catch (const RtMidiError& err) {
-        lastError_ = QString::fromStdString(err.getMessage());
-        isOpen_ = false;
-        currentPortName_.clear();
-        emit errorOccurred(lastError_);
+    }
+    if (!errMsg.isEmpty()) {
+        emit errorOccurred(errMsg);
         return false;
     }
+    emit connectionChanged(true, openedPort);
+    return true;
 }
 
 void MidiOutputManager::close() {

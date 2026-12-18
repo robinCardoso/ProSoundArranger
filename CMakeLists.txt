@@ -60,6 +60,8 @@ set(PROSOUND_APP_SOURCES
     src/midi/MidiAuditLogger.cpp
     src/midi/KorgMidiRouter.hpp
     src/midi/KorgMidiRouter.cpp
+    src/midi/KorgIdentityVerifier.cpp
+    src/midi/KorgIdentityVerifier.hpp
     third_party/rtmidi/RtMidi.h
     third_party/rtmidi/RtMidi.cpp
     src/audio/miniaudio_impl.cpp
@@ -92,6 +94,16 @@ set(PROSOUND_APP_SOURCES
     src/core/CatalogPersistence.cpp
     src/ui/MainWindow.hpp
     src/ui/MainWindow.cpp
+    src/core/StyleBrowserController.cpp
+    src/core/StyleBrowserController.hpp
+    src/core/KorgUsbOrchestrator.cpp
+    src/core/KorgUsbOrchestrator.hpp
+    src/core/RegistrationMemoryController.cpp
+    src/core/RegistrationMemoryController.hpp
+    src/midi/MidiInputRouterController.cpp
+    src/midi/MidiInputRouterController.hpp
+    src/midi/MidiActivityMonitor.cpp
+    src/midi/MidiActivityMonitor.hpp
     src/ui/ThemeLoader.hpp
     src/ui/ThemeLoader.cpp
     src/ui/GraphicsComboHelper.hpp
@@ -249,6 +261,8 @@ add_executable(ProSoundTests
     src/midi/MidiAuditLogger.cpp
     src/midi/KorgMidiRouter.hpp
     src/midi/KorgMidiRouter.cpp
+    src/midi/KorgIdentityVerifier.cpp
+    src/midi/KorgIdentityVerifier.hpp
     third_party/rtmidi/RtMidi.h
     third_party/rtmidi/RtMidi.cpp
 )
@@ -481,6 +495,8 @@ add_executable(KorgMidiRouterTests
     src/midi/MidiAuditLogger.cpp
     src/midi/KorgMidiRouter.hpp
     src/midi/KorgMidiRouter.cpp
+    src/midi/KorgIdentityVerifier.cpp
+    src/midi/KorgIdentityVerifier.hpp
     third_party/rtmidi/RtMidi.h
     third_party/rtmidi/RtMidi.cpp
 )

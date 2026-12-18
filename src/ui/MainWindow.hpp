@@ -1,11 +1,13 @@
 #pragma once
 
 #include "midi/MidiSecurityTypes.hpp"
+#include "midi/MidiActivityMonitor.hpp"
 #include "audio/AudioEngine.hpp"
 #include "core/ArrangerCore.hpp"
 #include "core/KorgStyleModel.hpp"
 #include "core/MidiFilePlayer.hpp"
 #include "core/MidiLibraryManager.hpp"
+#include "core/RegistrationMemoryController.hpp"
 #include "core/SoundLibraryController.hpp"
 
 #include <QMainWindow>
@@ -28,10 +30,11 @@ class KorgMidiStylePlayer;
 class SoundCatalog;
 }
 namespace prosound::midi {
+class KorgIdentityVerifier;
 class MidiInputManager;
 class MidiOutputManager;
 class KorgMidiRouter;
-class QTimer;
+class MidiInputRouterController;
 }
 
 namespace prosound::ui {
@@ -80,34 +83,7 @@ private slots:
     void syncKorgSectionState();
 
 private:
-    struct KorgMemorySnapshot {
-        struct VoiceSlot {
-            bool valid{false};
-            int kind{0}; // 1 = hardware KORG (Bank/PC no canal da camada), 2 = library SF2
-            int msb{0};
-            int lsb{0};
-            int program{0};
-            QString name;
-            int volume{100};
-            bool mute{false};
-            bool solo{false};
-            int octave{0};
-        };
-        bool valid{false};
-        int bpm{120};
-        int variation{0};
-        std::array<int, 16> volumes{};
-        std::array<bool, 16> mute{};
-        std::array<bool, 16> solo{};
-        bool bassInv{false};
-        bool manualBass{false};
-        bool syncStop{false};
-        bool tempoLock{false};
-        bool autoFill{false};
-        QString stylePath; ///< ritmo (STY) do slot; vazio = sem ritmo
-        int styleIndex{0};
-        std::array<VoiceSlot, 4> voices{}; ///< UP1,UP2,UP3,LOWER
-    };
+    using KorgMemorySnapshot = core::KorgMemorySnapshot;
 
     struct VoiceIdentity {
         bool valid{false};
@@ -145,6 +121,8 @@ private:
     midi::MidiOutputManager* midiOutput_{nullptr};
     std::shared_ptr<core::KorgMidiStylePlayer> korgStylePlayer_;
     midi::KorgMidiRouter* korgRouter_{nullptr};
+    midi::KorgIdentityVerifier* korgVerifier_{nullptr};
+    midi::MidiInputRouterController* inputRouterController_{nullptr};
     std::unique_ptr<core::SoundLibraryController> libraryController_;
     std::unique_ptr<core::MidiLibraryManager> midiLibraryManager_;
     std::unique_ptr<core::MidiFilePlayer> midiFilePlayer_;
@@ -174,9 +152,8 @@ private:
     KorgMemorySnapshot memorySnapshot_;
     PadsAuxPanel* padsAuxPanel_{nullptr};
     RegistrationBar* regBar_{nullptr};
-    std::array<std::array<KorgMemorySnapshot, 10>, 10> regMemory_{};
+    core::RegistrationMemoryController regMemoryController_;
     std::array<VoiceIdentity, 4> voiceIdentity_{};
-    int currentRegBank_{0};
     bool registrationArmed_{false};
     bool registrationFreeze_{false};
     qint64 lastTapMs_{0};
@@ -195,8 +172,7 @@ private:
     QStringList simulationLog_;
     mutable QMutex simulationLogMutex_;
     QTimer* midiPlaybackTimer_{nullptr};
-    std::atomic<bool> midiThreadStop_{false};
-    std::thread midiSchedulerThread_;
+    midi::MidiActivityMonitor midiActivityMonitor_;
 };
 
 } // namespace prosound::ui
