@@ -307,10 +307,6 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         core_.setBpm(static_cast<double>(bpm));
         if (korgStylePlayer_) korgStylePlayer_->setBpm(bpm > 0 ? bpm : 120);
     });
-    connect(padsAuxPanel, &PadsAuxPanel::syncStopToggled, this, [this](bool enabled) {
-        syncStopEnabled_ = enabled;
-        qWarning() << "[SYNC STOP]" << (enabled ? "armado" : "off");
-    });
     connect(padsAuxPanel, &PadsAuxPanel::bassInversionToggled, this, [this](bool enabled) {
         if (korgStylePlayer_) korgStylePlayer_->setBassInversion(enabled);
         qWarning() << "[BASS INVERSION]" << (enabled ? "ON" : "OFF");
@@ -383,7 +379,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
             refreshKorgMixerMutes();
             syncStopEnabled_ = s.syncStop;
             tempoLocked_ = s.tempoLock;
-            if (auto* ob = padsAuxPanel->syncStopButton()) ob->setChecked(s.syncStop);
+            if (auto* ob = rhythmStrip_ ? rhythmStrip_->syncStopButton() : nullptr) ob->setChecked(s.syncStop);
             if (auto* ob = padsAuxPanel->bassInvButton()) ob->setChecked(s.bassInv);
             if (auto* ob = padsAuxPanel->manualBassButton()) ob->setChecked(s.manualBass);
             if (auto* ob = padsAuxPanel->tempoLockButton()) ob->setChecked(s.tempoLock);
@@ -433,6 +429,10 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
     connect(rhythmStrip_, &RhythmStrip::syncStartToggled, this, [this](bool enabled) {
         syncStartArmed_ = enabled;
         qWarning() << "[SYNC START]" << (enabled ? "armado (toca na 1a tecla/acorde)" : "off");
+    });
+    connect(rhythmStrip_, &RhythmStrip::syncStopToggled, this, [this](bool enabled) {
+        syncStopEnabled_ = enabled;
+        qWarning() << "[SYNC STOP]" << (enabled ? "armado" : "off");
     });
     connect(rhythmStrip_, &RhythmStrip::fadeRequested, this, [this]() {
         if (!korgStylePlayer_) return;

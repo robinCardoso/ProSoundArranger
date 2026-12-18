@@ -1,4 +1,5 @@
 #include "ui/widgets/RhythmStrip.hpp"
+#include "ui/widgets/HwStripButton.hpp"
 
 #include <QButtonGroup>
 #include <QHBoxLayout>
@@ -34,59 +35,13 @@ RhythmStrip::RhythmStrip(QWidget* parent) : QFrame(parent) {
     bottomLayout->setContentsMargins(12, 8, 12, 8);
     bottomLayout->setSpacing(8);
 
-    auto makeStripButton = [this, &bottomLayout](const QString& text, const QString& ledColor, bool checkable = false) {
-        auto* container = new QWidget(this);
-        container->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-        auto* col = new QVBoxLayout(container);
-        col->setContentsMargins(0, 0, 0, 0);
-        col->setSpacing(4);
-
-        auto* lbl = new QLabel(text, container);
-        lbl->setAlignment(Qt::AlignCenter);
-        lbl->setObjectName("hwStripLabel");
-        lbl->setMinimumWidth(lbl->sizeHint().width() + 2);
-
-        auto* btn = new QPushButton("", container);
-        btn->setCheckable(checkable);
-        btn->setMinimumHeight(34);
-        btn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        btn->setObjectName("hwStripBtn");
-
-        auto* ledLayout = new QHBoxLayout(btn);
-        ledLayout->setContentsMargins(10, 0, 10, 0);
-        auto* led = new QFrame(btn);
-        led->setFixedHeight(5);
-        led->setAttribute(Qt::WA_TransparentForMouseEvents);
-        led->setObjectName("hwLed");
-        QString ledRole = QStringLiteral("cyan");
-        if (ledColor == QLatin1String("#29b6f6")) ledRole = QStringLiteral("blue");
-        else if (ledColor == QLatin1String("#ffa726")) ledRole = QStringLiteral("amber");
-        else if (ledColor == QLatin1String("#ef5350")) ledRole = QStringLiteral("red");
-        else if (ledColor == QLatin1String("#66bb6a")) ledRole = QStringLiteral("green");
-        else if (ledColor == QLatin1String("#90caf9")) ledRole = QStringLiteral("ice");
-        else if (ledColor == QLatin1String("#4fc3f7")) ledRole = QStringLiteral("sky");
-        else if (ledColor == QLatin1String("#ffb74d")) ledRole = QStringLiteral("orange");
-        else if (ledColor == QLatin1String("#ffee58")) ledRole = QStringLiteral("yellow");
-        else if (ledColor == QLatin1String("#80cbc4")) ledRole = QStringLiteral("teal");
-        led->setProperty("ledRole", ledRole);
-        auto updateLed = [led](bool on) {
-            led->setProperty("ledOn", on);
-            led->style()->unpolish(led);
-            led->style()->polish(led);
-        };
-        updateLed(false);
-        if (checkable) {
-            connect(btn, &QPushButton::toggled, btn, updateLed);
-        } else {
-            connect(btn, &QPushButton::pressed, btn, [updateLed]() { updateLed(true); });
-            connect(btn, &QPushButton::released, btn, [updateLed]() { updateLed(false); });
-        }
-        ledLayout->addWidget(led);
-
-        col->addWidget(lbl);
-        col->addWidget(btn);
-        bottomLayout->addWidget(container);
-        return btn;
+    auto makeStripButton = [this, &bottomLayout](const QString& text, const QString& ledColor,
+                                                 bool checkable = false) {
+        auto* hw = new HwStripButton(
+            text, ledColor,
+            checkable ? HwStripButton::Mode::Toggle : HwStripButton::Mode::Momentary, this);
+        bottomLayout->addWidget(hw);
+        return hw->button();
     };
 
     for (int i = 0; i < 3; ++i) {
@@ -175,6 +130,8 @@ RhythmStrip::RhythmStrip(QWidget* parent) : QFrame(parent) {
     bottomLayout->addSpacing(14);
     syncStartButton_ = makeStripButton("SYNC START", "#ffb300", true);
     connect(syncStartButton_, &QPushButton::toggled, this, &RhythmStrip::syncStartToggled);
+    syncStopButton_ = makeStripButton("SYNC STOP", "#ffb300", true);
+    connect(syncStopButton_, &QPushButton::toggled, this, &RhythmStrip::syncStopToggled);
     startStopButton_ = makeStripButton("START / STOP", "#66bb6a", true);
     accompButton_ = makeStripButton("ACCOMP", "#66bb6a", true);
     accompButton_->setObjectName("hwAccompBtn");
@@ -208,6 +165,7 @@ void RhythmStrip::setStyleLoaded(bool loaded) {
     };
     enable(autoFillButton_);
     enable(syncStartButton_);
+    enable(syncStopButton_);
     enable(accompButton_);
     enable(startStopButton_);
     enable(fadeButton_);

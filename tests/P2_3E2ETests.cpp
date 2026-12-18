@@ -9,6 +9,7 @@
 #include "core/ArrangerCore.hpp"
 #include "midi/MidiInputManager.hpp"
 #include "ui/MainWindow.hpp"
+#include "ui/widgets/PadsAuxPanel.hpp"
 #include "ui/widgets/RhythmStrip.hpp"
 
 #include <cstdio>
@@ -49,6 +50,13 @@ void check(bool cond, const QString& msg) {
         std::cerr << line.toStdString() << "\n";
         ++g_failures;
     }
+}
+
+ui::PadsAuxPanel* findPadsPanel() {
+    for (QWidget* w : QApplication::allWidgets()) {
+        if (auto* p = qobject_cast<ui::PadsAuxPanel*>(w)) return p;
+    }
+    return nullptr;
 }
 
 bool ledOn(QPushButton* b) {
@@ -348,19 +356,12 @@ int main(int argc, char** argv) {
 
     // (4e) FASE 4: SYNC STOP (soltar a ultima tecla para) + toggles BASS INV / MAN BASS.
     {
-        auto findBtn = [](const QString& name) -> QPushButton* {
-            for (QWidget* w : QApplication::allWidgets()) {
-                if (w->objectName() == name) {
-                    if (auto* b = qobject_cast<QPushButton*>(w)) return b;
-                }
-            }
-            return nullptr;
-        };
-        auto* syncStopBtn = findBtn(QStringLiteral("auxSyncStopBtn"));
-        auto* bassInvBtn = findBtn(QStringLiteral("auxBassInvBtn"));
-        auto* manBassBtn = findBtn(QStringLiteral("auxManualBassBtn"));
+        auto* pads = findPadsPanel();
+        auto* syncStopBtn = strip->syncStopButton(); // Fase 6: SYNC STOP na barra inferior
+        auto* bassInvBtn = pads ? pads->bassInvButton() : nullptr;
+        auto* manBassBtn = pads ? pads->manualBassButton() : nullptr;
         check(syncStopBtn && bassInvBtn && manBassBtn,
-              QStringLiteral("toggles SYNC STOP / BASS INV / MAN BASS presentes"));
+              QStringLiteral("toggles SYNC STOP (strip) / BASS INV / MAN BASS (KORG CONTROLS) presentes"));
         if (syncStopBtn) QTest::mouseClick(syncStopBtn, Qt::LeftButton); // liga SYNC STOP
         QTest::mouseClick(strip->mainButton(0), Qt::LeftButton);
         QTest::qWait(30);
@@ -397,18 +398,11 @@ int main(int argc, char** argv) {
 
     // (4f) FASE 5: STS 1..4 (Control), TEMPO LOCK, MEMORY (salvar/restaurar), STYLE CHG.
     {
-        auto findBtn5 = [](const QString& name) -> QPushButton* {
-            for (QWidget* w : QApplication::allWidgets()) {
-                if (w->objectName() == name) {
-                    if (auto* b = qobject_cast<QPushButton*>(w)) return b;
-                }
-            }
-            return nullptr;
-        };
-        auto* sts1 = findBtn5(QStringLiteral("auxSts1Btn"));
-        auto* tempoLock = findBtn5(QStringLiteral("auxTempoLockBtn"));
-        auto* memory = findBtn5(QStringLiteral("auxMemoryBtn"));
-        auto* styleChg = findBtn5(QStringLiteral("auxStyleChangeBtn"));
+        auto* pads = findPadsPanel();
+        auto* sts1 = pads ? pads->stsButton(0) : nullptr;
+        auto* tempoLock = pads ? pads->tempoLockButton() : nullptr;
+        auto* memory = pads ? pads->memoryButton() : nullptr;
+        auto* styleChg = pads ? pads->styleChangeButton() : nullptr;
         check(sts1 && tempoLock && memory && styleChg,
               QStringLiteral("controles STS/TEMPO LOCK/MEMORY/STYLE CHG presentes"));
         win.clearSimulationLog();
@@ -416,7 +410,7 @@ int main(int argc, char** argv) {
         check(logHas(win.simulationLog(), QStringLiteral("CTRL PC=64"), QStringLiteral("STS 1")),
               QStringLiteral("STS 1 envia PC 64 no Control channel (log)"));
         win.clearSimulationLog();
-        if (auto* sts4 = findBtn5(QStringLiteral("auxSts4Btn"))) {
+        if (auto* sts4 = pads ? pads->stsButton(3) : nullptr) {
             QTest::mouseClick(sts4, Qt::LeftButton);
         }
         check(logHas(win.simulationLog(), QStringLiteral("CTRL PC=67"), QStringLiteral("STS 4")),

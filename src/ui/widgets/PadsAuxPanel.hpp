@@ -17,7 +17,6 @@ public:
 
     void setBpmValue(int bpm);
 
-    QPushButton* syncStopButton() const noexcept { return syncStopBtn_; }
     QPushButton* bassInvButton() const noexcept { return bassInvBtn_; }
     QPushButton* manualBassButton() const noexcept { return manualBassBtn_; }
     QPushButton* tempoLockButton() const noexcept { return tempoLockBtn_; }
@@ -32,7 +31,6 @@ signals:
     void bpmChanged(int bpm);
     void octaveChanged(int octave);
     void transposeChanged(int transpose);
-    void syncStopToggled(bool enabled);
     void bassInversionToggled(bool enabled);
     void manualBassToggled(bool enabled);
     void stsSelected(int index0To3);
@@ -46,7 +44,6 @@ private:
     QLabel* transposeLabel_{nullptr};
     int octave_{0};
     int transpose_{0};
-    QPushButton* syncStopBtn_{nullptr};
     QPushButton* bassInvBtn_{nullptr};
     QPushButton* manualBassBtn_{nullptr};
     QPushButton* tempoLockBtn_{nullptr};

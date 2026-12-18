@@ -39,6 +39,7 @@ signals:
     void sectionLabelRequested(const QString& text);
     void accompToggled(bool enabled);
     void syncStartToggled(bool enabled);
+    void syncStopToggled(bool enabled);
     void fadeRequested();
     void tapResetRequested();
     void elementSelected(int elementId); ///< id KorgStyleElementId (0..14)
@@ -47,6 +48,7 @@ public:
     QPushButton* accompButton() const noexcept { return accompButton_; }
     QPushButton* startStopButton() const noexcept { return startStopButton_; }
     QPushButton* syncStartButton() const noexcept { return syncStartButton_; }
+    QPushButton* syncStopButton() const noexcept { return syncStopButton_; }
     QPushButton* fadeButton() const noexcept { return fadeButton_; }
     QPushButton* tapResetButton() const noexcept { return tapResetButton_; }
     QPushButton* autoFillButton() const noexcept { return autoFillButton_; }
@@ -74,6 +76,7 @@ private:
     QPushButton* breakButton_{nullptr};
     std::array<QPushButton*, 3> endingButtons_{};
     QPushButton* syncStartButton_{nullptr};
+    QPushButton* syncStopButton_{nullptr};
     QPushButton* accompButton_{nullptr};
     QPushButton* startStopButton_{nullptr};
     QPushButton* fadeButton_{nullptr};

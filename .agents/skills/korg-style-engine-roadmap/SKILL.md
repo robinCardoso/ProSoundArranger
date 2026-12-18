@@ -45,9 +45,10 @@ Arquivos principais:
 - `src/core/KorgStyleModel.{hpp,cpp}` — parser KORF: TOC/XRef `KBEG`, descompressao OC31/OC32/OC20, containerwalking, mapeamento `MIDITrackMap` + `trackMapping` do CV → 8 trilhas nomeadas (`Drum`, `Perc`, `Bass`, `Acc1..5`) com `MSB/LSB/PC`, `expression`, `ntt` e `keyLo/keyHi` por trilha. Guarda: `KorgStyleModelTests` exige **8 trilhas** e `tempoBpm == 0` (Ballada 1 sem meta `0x51`).
 - `src/core/KorgMidiStylePlayer.{hpp,cpp}` — motor. Thread `std::thread` + `steady_clock`, 384 PPQN, Bank/PC **antes das notas**, troca de secao **na virada do compasso**, CC7 por trilha (volume do estilo), fade, reset, NTT, chord->CV, one-shots, bass inversion/manual bass.
 - `src/core/ChordRecognizer.{hpp,cpp}` — `ChordResult{valid, root, bass, name, quality}`; `quality` = indice do template (0=Major, 1=Minor, 2=Dim, 3=Aug, 4=Sus2, 5=Sus4, 6=Maj7, 7=Dom7, 8=m7, 9=mMaj7, 10=dim7, 11=m7b5, 12=6, 13=m6, 14=add9).
-- `src/ui/widgets/RhythmStrip.{hpp,cpp}` — botoes de secao (`elementSelected(id)`), disponibilidade (`setElementAvailability`), ativo/pendente (`setActiveElement`/`setPendingElement`, blink 80 ms), `setKorgElementMode` (Korg vs Yamaha), **FADE** (`fadeRequested`) e **TAP/RESET** (`tapResetRequested`), `autoFillButton()`/`syncStartButton()`/`fadeButton()`/`tapResetButton()`.
+- `src/ui/widgets/HwStripButton.{hpp,cpp}` — componente padrao de botao do sistema: label (`hwStripLabel`) + `QPushButton` (`hwStripBtn`) + LED (`hwLed`, `ledRole`/`ledOn`); `Mode::Toggle` (LED aceso quando checked) e `Mode::Momentary` (LED aceso enquanto pressionado); `setAvailable()`, `setChecked()` (sem sinais), `button()`. Usado pelo `RhythmStrip` e pelo card KORG CONTROLS.
+- `src/ui/widgets/RhythmStrip.{hpp,cpp}` — botoes de secao (`elementSelected(id)`), disponibilidade (`setElementAvailability`), ativo/pendente (`setActiveElement`/`setPendingElement`, blink 80 ms), `setKorgElementMode` (Korg vs Yamaha), **SYNC START** e **SYNC STOP** (na barra, lado a lado: `syncStartToggled`/`syncStopToggled`, accessors `syncStartButton()`/`syncStopButton()`), **FADE** (`fadeRequested`) e **TAP/RESET** (`tapResetRequested`), `autoFillButton()`/`fadeButton()`/`tapResetButton()`.
 - `src/ui/widgets/MixerPanel.{hpp,cpp}` + `ChannelStrip.{hpp,cpp}` — **MIXER MIDI 16** (reaproveitado para as trilhas Korg nos canais 8..15), setters/getters usados pelo snapshot MEMORY: `setMidiChannelVolume/Mute/Solo` + `midiChannelVolume()`; `ChannelStrip` tem `volume()/setMuted()/setSoloed()`.
-- `src/ui/widgets/PadsAuxPanel.{hpp,cpp}` — controles Korg: toggles `SYNC STOP` (`auxSyncStopBtn`), `BASS INV` (`auxBassInvBtn`), `MAN BASS` (`auxManualBassBtn`), `TEMPO LOCK` (`auxTempoLockBtn`), `MEMORY` (`auxMemoryBtn`), botoes `STS 1..4` (`auxSts1Btn..4`), `STYLE CHG` (`auxStyleChangeBtn`); signals correspondentes.
+- `src/ui/widgets/PadsAuxPanel.{hpp,cpp}` — card **KORG CONTROLS** (padrao `HwStripButton`): toggles `BASS INV`, `MAN BASS`, `TEMPO LOCK`, `MEMORY`; momentary `STS 1..4`, `STYLE CHG`. Accessors (retornam o `QPushButton` interno): `bassInvButton()`, `manualBassButton()`, `tempoLockButton()`, `memoryButton()`, `styleChangeButton()`, `stsButton(i)`.
 - `src/ui/MainWindow.{hpp,cpp}` — orquestra: `loadKorgStyleFile`, `setOperationMode`, feed de acorde, telemetria do LCD, gate START, SYNC START/STOP, ACCOMP, armar one-shots, mixer (por canal), FADE/TAP/RESET, STS (Control channel), TEMPO LOCK, STYLE CHANGE, MEMORY snapshot.
 
 ## 3. Modelo KORF (o que e parseado)
@@ -102,12 +103,13 @@ Arquivos principais:
 | AUTO FILL | — | Off: MAIN direto; On: FILL na virada |
 | SYNC START | arma; 1a tecla MIDI IN inicia (respeita gate) | — |
 | ACCOMP | ON: todas as trilhas; OFF: so drums (ch9) | idem |
+| **SYNC STOP** (toggle) | arma; ao soltar a **ultima tecla** do MIDI IN com o player tocando → para (desmarca START/STOP) | idem |
 | START/STOP | inicia; STOP = stop+panic; desmarca sozinho quando o player para sozinho (ENDING/FADE OUT) | — |
 | **FADE** | Fade-In (600ms) e inicia | Fade-Out (600ms) e para (com panic) |
 | **TAP/RESET** | **TAP TEMPO**: >=2 cliques (intervalo <2.5s) → media → BPM 32..300 (LCD/player) | **RESET** ao compasso 1 |
 
-### PadsAuxPanel (card auxiliar) — controles Korg
-- **SYNC STOP** toggle: `kbdNotesHeld_[128]` (MIDI IN); ao soltar a ultima tecla com o player tocando → para e desmarca START/STOP.
+### PadsAuxPanel — card "KORG CONTROLS" (padrao `HwStripButton`)
+- (SYNC STOP fica na barra inferior, ao lado do SYNC START — ver tabela do RhythmStrip.)
 - **BASS INV** toggle → `player.setBassInversion`.
 - **MAN BASS** toggle → `player.setManualBassEnabled`.
 - **STS 1..4** (push) → `sendKorgControlProgram(64+idx, "STS n")` — PC **64..67** no **Control channel** (`korgControlChannel_`, 0-based, default 0 = **MIDI 1**; **nao usar 9..16**, ocupados pelo estilo). Em simulacao loga `SIM CTRL PC=64 (STS 1) ch=1`.

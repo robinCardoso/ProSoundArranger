@@ -188,7 +188,7 @@ Configuração do teclado (exemplo Pa700; ajuste por modelo):
 - **Style Change** (trocar estilo via PC), **Tempo Lock** (não aplicar `setBpm` quando o arquivo carregado tem BPM diferente do atual), **Memory** (salvar/restaurar snapshot do arranjo do app — não envolve MIDI).
 - **Style selection** do Korg: somente com tabela de banco editável (`docs` vira configuração do usuário).
 
-**Fase 6 — Padronização visual (UI) dos controles Korg (layout)** — A FAZER (proposta 2026-12-18)
+**Fase 6 — Padronização visual (UI) dos controles Korg (layout)** — DONE (2026-12-18)
 > Diagnóstico: os controles novos (SYNC STOP, BASS INV, MAN BASS, STS 1..4, TEMPO LOCK, MEMORY, STYLE CHG) foram
 > criados como `QPushButton` "crus" dentro do card GENERAL (VALUE/OCT-TR/BALANCE/MASTER) e ficaram **fora do padrão**
 > do sistema — que é o botão da barra inferior (`RhythmStrip::makeStripButton`): label acima (`hwStripLabel`) +
@@ -237,7 +237,13 @@ Configuração do teclado (exemplo Pa700; ajuste por modelo):
 - Testado: `KorgMidiStylePlayerTests` (novo bloco 10) — CC7 por trilha do arquivo, mute->0, restore, override e retorno ao estilo.
 - Falta da Fase 2: faders de volume (so mute por enquanto); opcao CC11 (Expression) no lugar de CC7.
 
-### Fase 6 (UI/Layout) — A FAZER (proposta)
+### Fase 6 (UI/Layout) — DONE (2026-12-18)
+- Criado o componente reutilizavel `ui/widgets/HwStripButton` (label `hwStripLabel` + `hwStripBtn` + LED `hwLed`; modos Toggle/Momentary; `setAvailable`; `setChecked` sem sinais) — o mesmo padrao da barra inferior. O `RhythmStrip::makeStripButton` agora usa esse componente.
+- **SYNC STOP** movido para a barra inferior, ao lado do **SYNC START** (`RhythmStrip::syncStopToggled` / `syncStopButton()`); removido do PadsAuxPanel.
+- PadsAuxPanel: os `QPushButton` crus do card GENERAL foram removidos; novo card **"KORG CONTROLS"** (`panelCard` + `auxTitle`) com 2 linhas em `HwStripButton`: (1) BASS INV · MAN BASS · TEMPO LOCK · MEMORY (toggles); (2) STS 1..4 · STYLE CHG (momentary).
+- Testes E2E 4e/4f usam os accessors (`strip->syncStopButton()`, `pads->bassInvButton()`, `stsButton()`, etc.). CTest 23/23 Release e Debug.
+
+### (diagnostico original da Fase 6, mantido para referencia)
 - Diagnostico: SYNC STOP / BASS INV / MAN BASS / STS 1..4 / TEMPO LOCK / MEMORY / STYLE CHG estao em QPushButton crus no card GENERAL (fora do padrao `hwStripBtn`/`hwLed` da barra inferior) e espremeram o card.
 - Proposta: extrair `HwStripButton` (label + `hwStripBtn` + LED; toggle/momentary), recriar os controles num card "KORG CONTROLS" em 3 linhas com o padrao do strip; opcional mover SYNC STOP para junto do SYNC START; criterios: paridade visual + card GENERAL restaurado + E2E 4e/4f + CTest 23/23.
 

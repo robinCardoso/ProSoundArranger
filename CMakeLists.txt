@@ -108,6 +108,10 @@ set(PROSOUND_APP_SOURCES
     src/ui/widgets/PadsAuxPanel.cpp
     src/ui/widgets/RegistrationBar.hpp
     src/ui/widgets/RegistrationBar.cpp
+    src/ui/widgets/HwStripButton.hpp
+    src/ui/widgets/HwStripButton.cpp
+    src/ui/widgets/HwStripButton.hpp
+    src/ui/widgets/HwStripButton.cpp
     src/ui/widgets/RhythmStrip.hpp
     src/ui/widgets/RhythmStrip.cpp
     src/ui/lcd/AudioView.hpp
@@ -561,6 +565,8 @@ add_test(NAME KorgStartGateTests COMMAND KorgStartGateTests)
 
 add_executable(RhythmStripElementTests
     tests/RhythmStripElementTests.cpp
+    src/ui/widgets/HwStripButton.hpp
+    src/ui/widgets/HwStripButton.cpp
     src/ui/widgets/RhythmStrip.hpp
     src/ui/widgets/RhythmStrip.cpp
 )
@@ -574,6 +580,8 @@ add_executable(P2_3IntegrationTests
     src/core/KorgStyleModel.cpp
     src/core/KorgMidiStylePlayer.hpp
     src/core/KorgMidiStylePlayer.cpp
+    src/ui/widgets/HwStripButton.hpp
+    src/ui/widgets/HwStripButton.cpp
     src/ui/widgets/RhythmStrip.hpp
     src/ui/widgets/RhythmStrip.cpp
 )
