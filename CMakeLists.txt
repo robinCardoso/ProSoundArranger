@@ -506,6 +506,17 @@ target_include_directories(AudioViewTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/s
 target_link_libraries(AudioViewTests PRIVATE Qt6::Widgets Qt6::Test)
 add_test(NAME AudioViewTests COMMAND AudioViewTests)
 
+add_executable(ThemeLoaderTests
+    tests/ThemeLoaderTests.cpp
+    src/ui/ThemeLoader.hpp
+    src/ui/ThemeLoader.cpp
+    src/ui/lcd/MenuView.hpp
+    src/ui/lcd/MenuView.cpp
+)
+target_include_directories(ThemeLoaderTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(ThemeLoaderTests PRIVATE Qt6::Widgets Qt6::Test)
+add_test(NAME ThemeLoaderTests COMMAND ThemeLoaderTests)
+
 
 add_executable(MidiFirewallTests
     tests/MidiFirewallTests.cpp
@@ -654,7 +665,7 @@ set(PROSOUND_TEST_TARGETS
     P2_3E2ETests KorgUsbUiTests ProSoundTests AudioBackendTests SoundCatalogTests SoundFontTests
     SoundBankManagerTests SoundLibraryControllerTests MultiLibraryTests
     CatalogPersistenceTests MidiLibraryManagerTests MidiFilePlayerTests
-    KorgMidiRouterTests AudioViewTests MidiFirewallTests KorgIdentityVerifierTests
+    KorgMidiRouterTests AudioViewTests ThemeLoaderTests MidiFirewallTests KorgIdentityVerifierTests
     MidiAuditLoggerTests SetStyleImporterTests KorgStyleModelTests
     KorgMidiStylePlayerTests KorgStartGateTests RhythmStripElementTests KorgUsbTransferTests
     KorgStyleBankBuilderTests
@@ -671,7 +682,7 @@ endforeach()
 # Testes que usam QTest (Qt6::Test) precisam de Qt6Test.dll ao lado do .exe para
 # rodar por duplo clique no Explorer (os demais DLLs do Qt ja sao copiados).
 set(PROSOUND_QT_TEST_TARGETS
-    P2_3E2ETests KorgUsbUiTests AudioViewTests KorgIdentityVerifierTests
+    P2_3E2ETests KorgUsbUiTests AudioViewTests ThemeLoaderTests KorgIdentityVerifierTests
     MidiAuditLoggerTests RhythmStripElementTests P2_3IntegrationTests
 )
 foreach(_t IN LISTS PROSOUND_QT_TEST_TARGETS)

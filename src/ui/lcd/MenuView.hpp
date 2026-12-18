@@ -49,6 +49,7 @@ signals:
     void backRequested();
     void simulationToggled(bool enabled);
     void korgUsbRequested();
+    void themeChanged(const QString& themeId);
 
 private:
     QString selectedLibraryId() const;
@@ -67,6 +68,7 @@ private:
     QPushButton* configBtn_{nullptr};
     QPushButton* korgUsbBtn_{nullptr};
     QPushButton* simSwitchBtn_{nullptr};
+    QComboBox* themeCombo_{nullptr};
     bool simEnabled_{false};
     bool simLocked_{false};
 };

@@ -7,6 +7,7 @@
 #include "midi/MidiSecurityTypes.hpp"
 #include "ui/MainWindow.hpp"
 #include "ui/dialogs/KorgUsbTransferDialog.hpp"
+#include "ui/ThemeLoader.hpp"
 #include "ui/lcd/BrowserView.hpp"
 #include "ui/lcd/KbdSetView.hpp"
 #include "ui/lcd/LcdPanel.hpp"
@@ -403,11 +404,11 @@ void testSendDefaultNameFromSlotAndInlineValidation() {
     // nome invalido -> borda vermelha; valido -> limpa
     le(&dlg, "usbSendDestName")->setText(QStringLiteral("a/b"));
     QTest::qWait(20);
-    check(le(&dlg, "usbSendDestName")->styleSheet().contains(QStringLiteral("ff8a80")),
+    check(le(&dlg, "usbSendDestName")->property("validationError").toBool(),
           "nome invalido: validacao inline (borda vermelha)");
     le(&dlg, "usbSendDestName")->setText(QStringLiteral("MEUSET"));
     QTest::qWait(20);
-    check(!le(&dlg, "usbSendDestName")->styleSheet().contains(QStringLiteral("ff8a80")),
+    check(!le(&dlg, "usbSendDestName")->property("validationError").toBool(),
           "nome valido (sem .STY, normalizado): validacao inline limpa");
 
     // edicao manual nao e sobrescrita ao trocar o Slot
@@ -952,8 +953,9 @@ void testStyleBrowserButtons() {
 void testQssSelectorsMatchObjectNames() {
     QTemporaryDir proj;
     KorgUsbTransferDialog dlg([]() { return true; }, []() { return QString(); }, proj.path(), {}, emptyPrefill());
-    const QString qss = dlg.styleSheet();
-    QRegularExpression re(QStringLiteral("\\w#([A-Za-z_]\\w*)"));
+    check(dlg.styleSheet().isEmpty(), "dialog USB sem QSS inline duplicado");
+    const QString qss = qApp->styleSheet();
+    QRegularExpression re(QStringLiteral("\\w#(korgUsbDialog|usb[A-Za-z_0-9]*)"));
     QStringList missing;
     int seen = 0;
     auto it = re.globalMatch(qss);
@@ -1106,8 +1108,8 @@ void testExportSendScreenshots() {
         dlg.show();
         QTest::qWait(150);
         check(!btn(&dlg, "usbSendStartBtn")->isEnabled(), "print 1: sem drive -> Enviar desabilitado");
-        check(dlg.styleSheet().contains(QStringLiteral("usbSendStartBtn:disabled")),
-              "QSS tem regra especifica :disabled para Enviar");
+        check(qApp->styleSheet().contains(QStringLiteral("[variant=\"primario\"]:disabled")),
+              "QSS global tem regra especifica :disabled para variant=primario");
         const QColor c1 = dominantColor(btn(&dlg, "usbSendStartBtn")->grab().toImage());
         check(c1.blue() <= c1.red() + 20 && c1.red() < 60,
               QStringLiteral("print 1: botao Enviar cinza apagado (dominante rgb %1,%2,%3)")
@@ -1181,6 +1183,7 @@ void testExportSendScreenshots() {
 int main(int argc, char** argv) {
     std::cout << std::unitbuf;
     QApplication app(argc, argv);
+    prosound::ui::ThemeLoader::applyDarkTheme();
     if (fixturePath().isEmpty()) {
         std::cout << "SKIP: fixture FAVORITE01.STY ausente\n";
         return 0;

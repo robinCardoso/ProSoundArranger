@@ -20,12 +20,6 @@ SetStyleImportDialog::SetStyleImportDialog(const QString& setFolderName,
     setModal(true);
     setMinimumSize(820, 540);
     resize(920, 620);
-    setStyleSheet(QStringLiteral(
-        "QDialog { background-color: #1c2026; color: #e6e8ec; }"
-        "QListWidget { background-color: #14171c; color: #e6e8ec; border: 1px solid #3e4552; }"
-        "QPushButton { background-color: #2e333d; color: #e6e8ec; border: 1px solid #3e4552; "
-        "border-radius: 4px; padding: 6px 12px; }"
-        "QPushButton:hover { background-color: #3a404d; }"));
 
     auto* root = new QVBoxLayout(this);
     root->setSpacing(10);
@@ -33,7 +27,12 @@ SetStyleImportDialog::SetStyleImportDialog(const QString& setFolderName,
 
     auto* topRow = new QHBoxLayout();
     auto* destLbl = new QLabel(QStringLiteral("Destino:"), this);
-    destLbl->setStyleSheet(QStringLiteral("font-weight: bold; color: #ffd54f;"));
+    destLbl->setProperty("tone", QStringLiteral("warn"));
+    {
+        QFont f = destLbl->font();
+        f.setBold(true);
+        destLbl->setFont(f);
+    }
     targetUserCombo_ = new QComboBox(this);
     for (int u = 1; u <= 10; ++u) {
         targetUserCombo_->addItem(QStringLiteral("U%1 (Ritmos)").arg(u), u - 1);
@@ -43,7 +42,12 @@ SetStyleImportDialog::SetStyleImportDialog(const QString& setFolderName,
     }
 
     auto* statusLbl = new QLabel(QStringLiteral("|   Status inicial: Draft (bloqueado em LiveShow)"), this);
-    statusLbl->setStyleSheet(QStringLiteral("font-weight: bold; color: #ffd54f;"));
+    statusLbl->setProperty("tone", QStringLiteral("warn"));
+    {
+        QFont f = statusLbl->font();
+        f.setBold(true);
+        statusLbl->setFont(f);
+    }
 
     topRow->addWidget(destLbl);
     topRow->addWidget(targetUserCombo_);
@@ -53,7 +57,7 @@ SetStyleImportDialog::SetStyleImportDialog(const QString& setFolderName,
     auto* columns = new QHBoxLayout();
     auto* leftCol = new QVBoxLayout();
     auto* leftTitle = new QLabel(QStringLiteral("Arquivos .STY no .SET"), this);
-    leftTitle->setStyleSheet(QStringLiteral("font-weight: bold; color: #b0bec5;"));
+    leftTitle->setProperty("tone", QStringLiteral("subtitle"));
     auto* leftBtns = new QHBoxLayout();
     auto* leftAllBtn = new QPushButton(QStringLiteral("Marcar Todos"), this);
     auto* leftNoneBtn = new QPushButton(QStringLiteral("Desmarcar Todos"), this);
@@ -66,7 +70,7 @@ SetStyleImportDialog::SetStyleImportDialog(const QString& setFolderName,
 
     auto* rightCol = new QVBoxLayout();
     auto* rightTitle = new QLabel(QStringLiteral("Ritmo dentro do .STY"), this);
-    rightTitle->setStyleSheet(QStringLiteral("font-weight: bold; color: #b0bec5;"));
+    rightTitle->setProperty("tone", QStringLiteral("subtitle"));
     auto* rightBtns = new QHBoxLayout();
     auto* rightAllBtn = new QPushButton(QStringLiteral("Marcar Todos"), this);
     auto* rightNoneBtn = new QPushButton(QStringLiteral("Desmarcar Todos"), this);
@@ -82,7 +86,7 @@ SetStyleImportDialog::SetStyleImportDialog(const QString& setFolderName,
     root->addLayout(columns, 1);
 
     variationsLabel_ = new QLabel(QStringLiteral("Variações: ---"), this);
-    variationsLabel_->setStyleSheet(QStringLiteral("color: #90a4ae; font-size: 11px;"));
+    variationsLabel_->setProperty("tone", QStringLiteral("muted"));
     root->addWidget(variationsLabel_);
 
     for (int i = 0; i < banks_.size(); ++i) {
@@ -95,7 +99,6 @@ SetStyleImportDialog::SetStyleImportDialog(const QString& setFolderName,
         auto* check = new QCheckBox(
             QStringLiteral("%1 (%2)").arg(b.bankName).arg(b.styles.size()), rowWidget);
         check->setChecked(true);
-        check->setStyleSheet(QStringLiteral("QCheckBox { color: #e6e8ec; }"));
         rowLayout->addWidget(check);
         rowLayout->addStretch(1);
 

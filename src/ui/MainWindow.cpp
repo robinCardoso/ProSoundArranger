@@ -69,7 +69,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
     }
     setMinimumSize(640, 360);
 
-    ThemeLoader::applyDarkTheme();
+    ThemeLoader::applySavedTheme();
 
     auto* central = new QWidget();
     central->setObjectName("centralWidget");
@@ -291,7 +291,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
     reloadThemeShortcut->setContext(Qt::ApplicationShortcut);
     connect(reloadThemeShortcut, &QShortcut::activated, this, [this]() {
         QString err;
-        if (ThemeLoader::applyDarkTheme(nullptr, &err)) {
+        if (ThemeLoader::applyTheme(ThemeLoader::currentThemeId(), nullptr, &err)) {
             if (lcdPanel_) {
                 lcdPanel_->setStyleStateText("Tema QSS recarregado (F5)");
             }
@@ -1946,10 +1946,6 @@ void MainWindow::setupStyleBrowser() {
                         QMessageBox::Yes | QMessageBox::YesToAll |
                         QMessageBox::No | QMessageBox::NoToAll |
                         QMessageBox::Cancel);
-                    box.setStyleSheet(QStringLiteral(
-                        "QMessageBox { background-color: #1c2026; color: #e6e8ec; }"
-                        "QLabel { color: #e6e8ec; }"
-                        "QPushButton { background-color: #2e333d; color: #e6e8ec; border: 1px solid #3e4552; border-radius: 4px; padding: 5px 12px; }"));
                     const int res = box.exec();
                     if (res == QMessageBox::Yes) return core::SlotConflictAction::Overwrite;
                     if (res == QMessageBox::YesToAll) {

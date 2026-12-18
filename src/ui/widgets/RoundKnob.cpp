@@ -1,4 +1,5 @@
 #include "ui/widgets/RoundKnob.hpp"
+#include "ui/ThemeLoader.hpp"
 
 #include <QPainter>
 #include <QPen>
@@ -32,18 +33,20 @@ void RoundKnob::paintEvent(QPaintEvent* /*event*/) {
     const int spanAngle = -270;
 
     // Trilho
-    QPen track(QColor(0x3a, 0x45, 0x52), 4.0, Qt::SolidLine, Qt::RoundCap);
+    QPen track(ThemeLoader::color(QStringLiteral("cor.knob.trilha"), QColor(0x3a, 0x45, 0x52)),
+               4.0, Qt::SolidLine, Qt::RoundCap);
     p.setPen(track);
     p.drawArc(r, startAngle * 16, spanAngle * 16);
 
     // Arco ativo (cor accent)
-    QPen active(QColor(0x29, 0xb6, 0xf6), 4.0, Qt::SolidLine, Qt::RoundCap);
+    QPen active(ThemeLoader::color(QStringLiteral("cor.knob.ativo"), QColor(0x29, 0xb6, 0xf6)),
+                4.0, Qt::SolidLine, Qt::RoundCap);
     p.setPen(active);
     p.drawArc(r, startAngle * 16, static_cast<int>(spanAngle * frac * 16));
 
     // Ticks (pontinhos ao redor)
     p.setPen(Qt::NoPen);
-    p.setBrush(QColor(0x5c, 0x6b, 0x7a));
+    p.setBrush(ThemeLoader::color(QStringLiteral("cor.knob.corpo"), QColor(0x5c, 0x6b, 0x7a)));
     for (int i = 0; i <= 10; ++i) {
         const qreal a = (225.0 - 270.0 * static_cast<qreal>(i) / 10.0) * M_PI / 180.0;
         const QPointF pt(c.x() + (arcR + 4.0) * std::cos(a),
@@ -53,17 +56,18 @@ void RoundKnob::paintEvent(QPaintEvent* /*event*/) {
 
     // Corpo do knob
     const qreal knobR = std::max(5.0, arcR * 0.62);
-    p.setBrush(QColor(0xd7, 0xdf, 0xe6));
-    p.setPen(QPen(QColor(0x20, 0x26, 0x2e), 2.0));
+    p.setBrush(ThemeLoader::color(QStringLiteral("cor.knob.topo"), QColor(0xd7, 0xdf, 0xe6)));
+    p.setPen(QPen(ThemeLoader::color(QStringLiteral("cor.knob.borda"), QColor(0x20, 0x26, 0x2e)), 2.0));
     p.drawEllipse(c, knobR, knobR);
 
     // Ponteiro
     const qreal a = (225.0 - 270.0 * frac) * M_PI / 180.0;
     const QPointF dir(std::cos(a), -std::sin(a));
-    QPen ptr(QColor(0x1b, 0x1e, 0x23), 3.0, Qt::SolidLine, Qt::RoundCap);
+    QPen ptr(ThemeLoader::color(QStringLiteral("cor.knob.ponteiro"), QColor(0x1b, 0x1e, 0x23)),
+             3.0, Qt::SolidLine, Qt::RoundCap);
     p.setPen(ptr);
     p.drawLine(c + dir * (knobR * 0.30), c + dir * (knobR - 2.5));
-    p.setBrush(QColor(0x55, 0x62, 0x72));
+    p.setBrush(ThemeLoader::color(QStringLiteral("cor.knob.centro"), QColor(0x55, 0x62, 0x72)));
     p.setPen(Qt::NoPen);
     p.drawEllipse(c, 2.2, 2.2);
 }

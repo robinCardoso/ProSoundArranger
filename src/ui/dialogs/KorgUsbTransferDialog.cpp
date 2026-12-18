@@ -25,6 +25,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QStackedWidget>
+#include <QStyle>
 #include <QThread>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -80,41 +81,13 @@ KorgUsbTransferDialog::KorgUsbTransferDialog(const std::function<bool()>& canTra
     setWindowTitle(QStringLiteral("KORG USB"));
     setModal(true);
     resize(700, 540);
-    QString checkIcon = QStringLiteral("assets/icons/usb_check.png");
-    {
-        const QString themePath = ui::ThemeLoader::resolveThemePath();
-        const QString cand =
-            QDir(QFileInfo(themePath).absolutePath()).filePath(QStringLiteral("../icons/usb_check.png"));
-        if (QFile::exists(cand)) checkIcon = QDir::cleanPath(cand);
-    }
-    setStyleSheet(QStringLiteral(
-        "QDialog#korgUsbDialog { background-color: #1c222b; color: #e6e8ec; }"
-        "QLabel { color: #e6e8ec; font-size: 12px; }"
-        "QPushButton { background-color: #23262d; color: #e6e8ec; border: 1px solid #3e4552; border-radius: 4px; padding: 6px 12px; font-size: 12px; font-weight: bold; }"
-        "QPushButton:hover { background-color: #323741; }"
-        "QPushButton:disabled { color: #69737f; background-color: #1a1e24; border-color: #2a2f38; }"
-        "QPushButton#usbHomeSendBtn, QPushButton#usbHomeRecvBtn { background-color: #141d26; border: 1px solid #2e3f52; color: #4fc3f7; font-size: 15px; padding: 14px; text-align: left; border-radius: 6px; }"
-        "QPushButton#usbHomeSendBtn:hover, QPushButton#usbHomeRecvBtn:hover { border-color: #4fc3f7; }"
-        "QPushButton#usbSendStartBtn, QPushButton#usbRecvStartBtn { background-color: #1976d2; border: 1px solid #42a5f5; color: #ffffff; }"
-        "QPushButton#usbSendStartBtn:disabled, QPushButton#usbRecvStartBtn:disabled { background-color: #1a1e24; border: 1px solid #2a2f38; color: #69737f; }"
-        "QComboBox, QListWidget { background-color: #10151c; color: #e6e8ec; border: 1px solid #2e3f52; border-radius: 4px; padding: 4px; }"
-        "QLineEdit { background-color: #10151c; color: #e6e8ec; border: 1px solid #2e3f52; border-radius: 4px; padding: 4px; }"
-        "QLineEdit:focus { border-color: #4fc3f7; }"
-        "QRadioButton { color: #e6e8ec; spacing: 6px; }"
-        "QRadioButton:disabled { color: #69737f; }"
-        "QRadioButton::indicator { width: 14px; height: 14px; border-radius: 7px; border: 1px solid #6b7a8c; background: #10151c; }"
-        "QRadioButton::indicator:checked { background: #4fc3f7; border-color: #4fc3f7; }"
-        "QListWidget::indicator { width: 14px; height: 14px; border: 1px solid #6b7a8c; border-radius: 2px; background: #10151c; }"
-        "QListWidget::indicator:checked { background: #4fc3f7; border: 1px solid #4fc3f7; image: url(\"%1\"); }"
-        "QLabel#usbSendErrorLabel, QLabel#usbRecvErrorLabel { color: #ff8a80; }"
-        "QLabel#usbHomeStatusLabel, QLabel#usbProgressLabel { color: #ffd54f; }").arg(checkIcon));
 
     auto* rootLayout = new QVBoxLayout(this);
     rootLayout->setContentsMargins(16, 16, 16, 16);
     rootLayout->setSpacing(10);
 
     auto* title = new QLabel(QStringLiteral("KORG USB"), this);
-    title->setStyleSheet(QStringLiteral("font-size: 15px; font-weight: bold; color: #ffb74d;"));
+    title->setObjectName(QStringLiteral("usbDialogTitle"));
     rootLayout->addWidget(title);
     titleLabel_ = title;
 
@@ -202,11 +175,13 @@ void KorgUsbTransferDialog::buildHomePage() {
 
     homeSendBtn_ = new QPushButton(QStringLiteral("Enviar para o KORG"), page);
     homeSendBtn_->setObjectName(QStringLiteral("usbHomeSendBtn"));
+    homeSendBtn_->setProperty("variant", QStringLiteral("card"));
     homeSendBtn_->setMinimumHeight(64);
     homeSendBtn_->setCursor(Qt::PointingHandCursor);
 
     homeRecvBtn_ = new QPushButton(QStringLiteral("Receber do KORG"), page);
     homeRecvBtn_->setObjectName(QStringLiteral("usbHomeRecvBtn"));
+    homeRecvBtn_->setProperty("variant", QStringLiteral("card"));
     homeRecvBtn_->setMinimumHeight(64);
     homeRecvBtn_->setCursor(Qt::PointingHandCursor);
 
@@ -260,7 +235,7 @@ void KorgUsbTransferDialog::buildSendPage() {
     lay->setSpacing(8);
 
     auto* hdr = new QLabel(QStringLiteral("ENVIAR PARA O KORG"), page);
-    hdr->setStyleSheet(QStringLiteral("font-size: 13px; font-weight: bold; color: #4fc3f7;"));
+    hdr->setObjectName(QStringLiteral("usbSendHeader"));
     lay->addWidget(hdr);
 
     sendInfoLabel_ = new QLabel(QString(), page);
@@ -319,7 +294,7 @@ void KorgUsbTransferDialog::buildSendPage() {
     sendSingleHint_->setObjectName(QStringLiteral("usbSendSingleHint"));
     sendSingleHint_->setWordWrap(true);
     sendSingleHint_->setFixedHeight(140);
-    sendSingleHint_->setStyleSheet(QStringLiteral("color: #9aa7b4; font-size: 11px; padding: 8px; border: 1px dashed #2e3f52; border-radius: 4px;"));
+    sendSingleHint_->setObjectName(QStringLiteral("usbSendSingleHint"));
     sendSingleHint_->setVisible(false);
     lay->addWidget(sendSingleHint_);
 
@@ -384,7 +359,6 @@ void KorgUsbTransferDialog::buildSendPage() {
             QStringLiteral("Leva só os ritmos; os sons precisam já estar no SET de destino."), page);
         note->setObjectName(QStringLiteral("usbSendSoundNote"));
         note->setWordWrap(true);
-        note->setStyleSheet(QStringLiteral("color: #9aa7b4; font-size: 11px;"));
         lay->addWidget(note);
     }
 
@@ -393,6 +367,7 @@ void KorgUsbTransferDialog::buildSendPage() {
     sendBackBtn_->setObjectName(QStringLiteral("usbSendBackBtn"));
     sendStartBtn_ = new QPushButton(QStringLiteral("Enviar agora"), page);
     sendStartBtn_->setObjectName(QStringLiteral("usbSendStartBtn"));
+    sendStartBtn_->setProperty("variant", QStringLiteral("primario"));
     btns->addWidget(sendBackBtn_);
     btns->addStretch(1);
     btns->addWidget(sendStartBtn_);
@@ -460,7 +435,7 @@ void KorgUsbTransferDialog::buildRecvPage() {
     lay->setSpacing(8);
 
     auto* hdr = new QLabel(QStringLiteral("RECEBER DO KORG"), page);
-    hdr->setStyleSheet(QStringLiteral("font-size: 13px; font-weight: bold; color: #4fc3f7;"));
+    hdr->setObjectName(QStringLiteral("usbRecvHeader"));
     lay->addWidget(hdr);
 
     recvInfoLabel_ = new QLabel(
@@ -516,6 +491,7 @@ void KorgUsbTransferDialog::buildRecvPage() {
     recvBackBtn_->setObjectName(QStringLiteral("usbRecvBackBtn"));
     recvStartBtn_ = new QPushButton(QStringLiteral("Receber"), page);
     recvStartBtn_->setObjectName(QStringLiteral("usbRecvStartBtn"));
+    recvStartBtn_->setProperty("variant", QStringLiteral("primario"));
     btns->addWidget(recvBackBtn_);
     btns->addStretch(1);
     btns->addWidget(recvStartBtn_);
@@ -1072,13 +1048,15 @@ void KorgUsbTransferDialog::validateSendDestName() {
     if (norm.isEmpty()) norm = QStringLiteral("MEUSET.STY");
     if (!norm.endsWith(QStringLiteral(".STY"), Qt::CaseInsensitive)) norm += QStringLiteral(".STY");
     if (core::isValidBankFileName(norm)) {
-        sendDestNameEdit_->setStyleSheet(QString());
+        sendDestNameEdit_->setProperty("validationError", false);
         sendDestNameEdit_->setToolTip(QString());
     } else {
-        sendDestNameEdit_->setStyleSheet(QStringLiteral("border: 1px solid #ff8a80;"));
+        sendDestNameEdit_->setProperty("validationError", true);
         sendDestNameEdit_->setToolTip(
             QStringLiteral("Nome de banco inválido (sem \\ / : * ? \" < > |, termine com .STY)."));
     }
+    sendDestNameEdit_->style()->unpolish(sendDestNameEdit_);
+    sendDestNameEdit_->style()->polish(sendDestNameEdit_);
 }
 
 void KorgUsbTransferDialog::refreshSendButtons() {

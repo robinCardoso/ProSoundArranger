@@ -1,4 +1,5 @@
-﻿#include "ui/lcd/MenuView.hpp"
+#include "ui/lcd/MenuView.hpp"
+#include "ui/ThemeLoader.hpp"
 
 #include <QApplication>
 #include <QComboBox>
@@ -9,6 +10,7 @@
 #include <QListWidget>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QVBoxLayout>
 
@@ -194,6 +196,48 @@ MenuView::MenuView(QWidget* parent) : QWidget(parent) {
     });
     simLay->addWidget(simSwitchBtn_, 0);
     cfgLayout->addWidget(simBox);
+
+    auto* themeBox = new QFrame(cfgPage);
+    themeBox->setStyleSheet("QFrame { background-color: #14181f; border: 1px solid #262e3d; border-radius: 6px; }");
+    auto* themeLay = new QHBoxLayout(themeBox);
+    themeLay->setContentsMargins(12, 12, 12, 12);
+    themeLay->setSpacing(12);
+    auto* themeTextWrap = new QVBoxLayout();
+    auto* themeTitle = new QLabel("Tema Visual (Aparencia)", themeBox);
+    themeTitle->setStyleSheet("font-size: 12px; font-weight: bold; color: #e6e8ec; border: none;");
+    auto* themeDesc = new QLabel("Troca em tempo real sem reiniciar o aplicativo.", themeBox);
+    themeDesc->setStyleSheet("font-size: 10px; color: #90a4ae; border: none;");
+    themeTextWrap->addWidget(themeTitle);
+    themeTextWrap->addWidget(themeDesc);
+    themeLay->addLayout(themeTextWrap, 1);
+
+    themeCombo_ = new QComboBox(themeBox);
+    themeCombo_->setObjectName(QStringLiteral("menuThemeCombo"));
+    themeCombo_->setMinimumWidth(190);
+    {
+        const QSignalBlocker blocker(themeCombo_);
+        const QList<ThemeInfo> themes = ThemeLoader::availableThemes();
+        for (const ThemeInfo& info : themes) {
+            themeCombo_->addItem(info.name, info.id);
+        }
+        const int curIdx = themeCombo_->findData(ThemeLoader::currentThemeId());
+        if (curIdx >= 0) {
+            themeCombo_->setCurrentIndex(curIdx);
+        }
+    }
+    connect(themeCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int idx) {
+        if (idx < 0 || !themeCombo_) return;
+        const QString themeId = themeCombo_->itemData(idx).toString();
+        if (ThemeLoader::applyTheme(themeId)) {
+            ThemeLoader::saveThemePreference(themeId);
+            for (QWidget* w : QApplication::topLevelWidgets()) {
+                w->update();
+            }
+            emit themeChanged(themeId);
+        }
+    });
+    themeLay->addWidget(themeCombo_, 0);
+    cfgLayout->addWidget(themeBox);
     cfgLayout->addStretch(1);
 
     auto* cfgBackRow = new QHBoxLayout();
