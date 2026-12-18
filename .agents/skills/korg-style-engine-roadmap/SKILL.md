@@ -1,11 +1,12 @@
 ---
 name: korg-style-engine-roadmap
-description: Estado completo e atual (2026-12-17) do motor de ritmos KORG no ProSound Arranger — parser .STY (KORF), modelo Elementos/CVs/NTT, motor real-time, botões Korg (MAIN/INTRO/FILL/BREAK/ENDING/SYNC START/AUTO FILL/ACCOMP), telemetria no LCD, acordes→CV/NTT, testes e invariantes. Use ao mexer em KorgStyleModel / KorgMidiStylePlayer / RhythmStrip / MainWindow / MainWindow widgets.
+description: Estado completo e atual (2026-12-18) do motor de ritmos KORG no ProSound Arranger — parser .STY (KORF), Elementos/CVs/NTT, motor real-time, botoes Korg (MAIN/INTRO/FILL/BREAK/ENDING/SYNC START/AUTO FILL/ACCOMP/SYNC STOP/FADE/TAP-RESET), MIXER MIDI 16 reaproveitado (CC7/mute/solo das trilhas), BASS INVERSION/MANUAL BASS, STS 1..4 via Control channel, TEMPO LOCK/MEMORY/STYLE CHANGE, telemetria no LCD, acordes->CV/NTT, testes e invariantes. Use ao mexer em KorgStyleModel / KorgMidiStylePlayer / RhythmStrip / MixerPanel / PadsAuxPanel / MainWindow.
 ---
 
-# KORG Style Engine — Estado Atual Completo (P2.0 → P2.4)
+# KORG Style Engine + Controles (P2.0 → Fase 5) — Estado Atual
 
-> Leia junto com `pro-sound-architecture/SKILL.md` (regras de camadas) e `korg-set-style-importer/SKILL.md` (importação `.SET`/`.STY`). Nunca sobrescreva `KorgStyleModel.cpp` inteiro: alterações são incrementais e o `KorgStyleModelTests` guarda a regressão.
+> Leia junto com `pro-sound-architecture/SKILL.md` (regras de camadas) e `korg-set-style-importer/SKILL.md` (importacao `.SET`/`.STY`). Nunca sobrescreva `KorgStyleModel.cpp` inteiro: alteracoes sao incrementais e o `KorgStyleModelTests` guarda a regressao.
+> Docs do plano: `docs/PLANO_KORG_LIVE_CONTROL.md` (arquitetura App=arranjador, Korg=modulo sonoro + fases 1..5) e `docs/PA700_SETUP.md` (setup do Pa700: canais MIDI IN, Control, STS).
 
 ## 1. Build & testes (comandos reais)
 
@@ -17,131 +18,169 @@ cmake --build --preset msys2-mingw64-debug
 ctest --test-dir build/debug --output-on-failure   # 23/23
 ```
 
-- Testes usam `assert` — por isso **todos os alvos de teste compilam com `-UNDEBUG`** (o `-DNDEBUG` do Release desligava as asserções). O app `ProSoundArranger` continua com `NDEBUG`.
-- `P2_3E2ETests.exe` (em `build/*`) instancia o `MainWindow` de verdade, carrega `sf2/OriginalJan2025.SET/STYLE/FAVORITE01.STY`, clica nos botões (`QTest::mouseClick`) e valida motor + `simulationLog` + LCD. **Reporter `[PASS]`/`[FAIL]`**, grava `P2_3E2ETests.result.txt` ao lado do `.exe`, e pausa só se for aberto por duplo clique (console interativo). `Qt6Test.dll` é copiada no pós-build dos testes que usam `QTest`.
+- Testes usam `assert` — por isso **todos os alvos de teste compilam com `-UNDEBUG`** (o `-DNDEBUG` do Release desligava as assercoes). O app `ProSoundArranger` continua com `NDEBUG`.
+- `P2_3E2ETests.exe` (em `build/*`) instancia o `MainWindow` de verdade, carrega `sf2/OriginalJan2025.SET/STYLE/FAVORITE01.STY`, clica nos botoes (`QTest::mouseClick`) e valida motor + `simulationLog` + LCD. **Reporter `[PASS]`/`[FAIL]`**, grava `P2_3E2ETests.result.txt` ao lado do `.exe`, e pausa so se aberto por duplo clique (console interativo). `Qt6Test.dll` e copiada no pos-build dos testes que usam `QTest`.
 - Testes de motor (sem UI): `KorgMidiStylePlayerTests`, `KorgStyleModelTests`, `KorgStartGateTests`, `P2_3IntegrationTests`, `RhythmStripElementTests`.
 
 ## 2. Arquitetura
 
-Fluxo:
 ```
 .STY (.SET) → KorgStyleBank::loadFromFile → parseStyleByIndex
-      → KorgStyleDocument (elements[15], cada 1..6 CVs) 
-      → KorgMidiStylePlayer (thread própria) → sender →
-           SIMULATION: simulationLog_ ("SIM ch=…") (Laboratory)
-           LIVE: MidiOutputManager → RtMidiOut → Korg (canal 8..15)
+      → KorgStyleDocument (elements[15], cada 1..6 CVs)
+      → KorgMidiStylePlayer (thread propria) → sender →
+           SIMULATION: simulationLog_ ("SIM ch=…", "SIM SECT …", "SIM CTRL …") (Laboratory)
+           LIVE: MidiOutputManager → RtMidiOut → KORG (canais do estilo 8..15 = MIDI 9..16)
+
+Teclado MIDI IN (KORG/USB) → MidiInputManager → noteOn/noteOff →
+      korgChordRecognizer_ → player.setChord(root, quality, bass, valid)  (CV + NTT)
+      kbdNotesHeld_[128]  (SYNC STOP)
+      SYNC START (1a tecla com start)
+
+MIXER MIDI 16 (MixerPanel)  → volume/mute/solo (ch 0..15) →
+      channels 8..15 (CH 9..16) tambem: player.setTrackVolumeByChannel / setTrackMuteByChannel
+      (os demais continuam no SoundLibraryController/SF2)
 ```
 
 Arquivos principais:
-- `src/core/KorgStyleModel.{hpp,cpp}` — parser KORF: TOC/XRef `KBEG`, decompressão OC31/OC32/OC20, containerwalking, mapeamento `MIDITrackMap` + `trackMapping` do CV → 8 trilhas nomeadas (`Drum`, `Perc`, `Bass`, `Acc1..5`) com `MSB/LSB/PC`. Guarda de regressão: `KorgStyleModelTests` exige **8 trilhas** e `tempoBpm == 0` (Ballada 1 não tem meta `0x51`).
-- `src/core/KorgMidiStylePlayer.{hpp,cpp}` — motor. Thread `std::thread` + `steady_clock`, 384 PPQN, reprodução com ticks, Bank/PC **antes das notas**, troca de seção **na virada do compasso**.
-- `src/core/ChordRecognizer.{hpp,cpp}` — `ChordResult{valid, root, bass, name, quality}`; `quality` é o índice do template (0=Major, 1=Minor, 2=Dim, 3=Aug, 4=Sus2, 5=Sus4, 6=Maj7, 7=Dom7, 8=m7, 9=mMaj7, 10=dim7, 11=m7b5, 12=6, 13=m6, 14=add9).
-- `src/ui/widgets/RhythmStrip.{hpp,cpp}` — botões de seção (`elementSelected(id)`), disponibilidade (`setElementAvailability`), ativo/pendente (`setActiveElement`/`setPendingElement`, blink 80 ms), `setKorgElementMode`, modos Korg vs Yamaha (`variationSelected`/`fillTriggered` só no modo Yamaha).
-- `src/ui/MainWindow.{hpp,cpp}` — orquestra: carrega `.STY` (`loadKorgStyleFile`), `setOperationMode`, feed de acorde (`korgChordRecognizer_` → `player.setChord`), telemetria do LCD, gate START (Live/Laboratory), SYNC START, ACCOMP, armar INTRO/ENDING/FILL/BREAK.
+- `src/core/KorgStyleModel.{hpp,cpp}` — parser KORF: TOC/XRef `KBEG`, descompressao OC31/OC32/OC20, containerwalking, mapeamento `MIDITrackMap` + `trackMapping` do CV → 8 trilhas nomeadas (`Drum`, `Perc`, `Bass`, `Acc1..5`) com `MSB/LSB/PC`, `expression`, `ntt` e `keyLo/keyHi` por trilha. Guarda: `KorgStyleModelTests` exige **8 trilhas** e `tempoBpm == 0` (Ballada 1 sem meta `0x51`).
+- `src/core/KorgMidiStylePlayer.{hpp,cpp}` — motor. Thread `std::thread` + `steady_clock`, 384 PPQN, Bank/PC **antes das notas**, troca de secao **na virada do compasso**, CC7 por trilha (volume do estilo), fade, reset, NTT, chord->CV, one-shots, bass inversion/manual bass.
+- `src/core/ChordRecognizer.{hpp,cpp}` — `ChordResult{valid, root, bass, name, quality}`; `quality` = indice do template (0=Major, 1=Minor, 2=Dim, 3=Aug, 4=Sus2, 5=Sus4, 6=Maj7, 7=Dom7, 8=m7, 9=mMaj7, 10=dim7, 11=m7b5, 12=6, 13=m6, 14=add9).
+- `src/ui/widgets/RhythmStrip.{hpp,cpp}` — botoes de secao (`elementSelected(id)`), disponibilidade (`setElementAvailability`), ativo/pendente (`setActiveElement`/`setPendingElement`, blink 80 ms), `setKorgElementMode` (Korg vs Yamaha), **FADE** (`fadeRequested`) e **TAP/RESET** (`tapResetRequested`), `autoFillButton()`/`syncStartButton()`/`fadeButton()`/`tapResetButton()`.
+- `src/ui/widgets/MixerPanel.{hpp,cpp}` + `ChannelStrip.{hpp,cpp}` — **MIXER MIDI 16** (reaproveitado para as trilhas Korg nos canais 8..15), setters/getters usados pelo snapshot MEMORY: `setMidiChannelVolume/Mute/Solo` + `midiChannelVolume()`; `ChannelStrip` tem `volume()/setMuted()/setSoloed()`.
+- `src/ui/widgets/PadsAuxPanel.{hpp,cpp}` — controles Korg: toggles `SYNC STOP` (`auxSyncStopBtn`), `BASS INV` (`auxBassInvBtn`), `MAN BASS` (`auxManualBassBtn`), `TEMPO LOCK` (`auxTempoLockBtn`), `MEMORY` (`auxMemoryBtn`), botoes `STS 1..4` (`auxSts1Btn..4`), `STYLE CHG` (`auxStyleChangeBtn`); signals correspondentes.
+- `src/ui/MainWindow.{hpp,cpp}` — orquestra: `loadKorgStyleFile`, `setOperationMode`, feed de acorde, telemetria do LCD, gate START, SYNC START/STOP, ACCOMP, armar one-shots, mixer (por canal), FADE/TAP/RESET, STS (Control channel), TEMPO LOCK, STYLE CHANGE, MEMORY snapshot.
 
-## 3. Modelo KORF (o que é parseado)
+## 3. Modelo KORF (o que e parseado)
 
 `KorgStyleElement` (15 slots, ordinal do enum `KorgStyleElementId`: Var1..4=0..3, Intro1=4, Intro2=5, Fill1=6, Fill2=7, Ending1=8, Ending2=9, Break=10, Intro3=11, Ending3=12, Fill3=13, Fill4=14):
 
 | Campo | Origem | Uso |
 |---|---|---|
 | `numerator/denominator` | StyleElementInfo `encTs` | `ticksPerBar` |
-| `chordTable.entries[24]` | `nChordEnt` + entries (StyleElementInfo) | quality → índice de CV |
-| `trackCfg[8]` (`keyLo/keyHi/ntt/msb/lsb/program/expression`) | TrackConfig (8×6 bytes) + NTT global (v0) ou 8 bytes NTT (v2) | transposição |
-| `cvs[]` (`available`, `tracks[]`, `lengthTicks`) | Chord Variation | conteúdo/ativação |
-| `cvWithDataMask` | StyleElementInfo | quantos CVs válidos |
+| `chordTable.entries[24]` | `nChordEnt` + entries | quality → indice de CV |
+| `trackCfg[8]` (`expression/msb/lsb/program/keyLo/keyHi/ntt`) | TrackConfig (8x6) + NTT global (v0) ou 8 bytes NTT (v2) | NTT, transposicao, volume |
+| `cvs[]` (`available`, `tracks[]`, `lengthTicks`) | Chord Variation | conteudo/ativacao |
+| `cvWithDataMask` | StyleElementInfo | quantos CVs validos |
+| `KorgStyleTrackData.expression` | TrackConfig `expression` (default 127 se faltar) | CC7 por trilha |
 
-**NTT (transposição):**
+**NTT (transposicao):**
 - Drum (track 0) e Percussion (1) **nunca** transpõem.
-- NTT tipo `(ntt >> 5) & 0x07 == 1` (**Fixed**) não transpõe.
-- Bass (track 2): segue a fundamental do baixo (slash) do acorde.
-- Demais (Bass já incluído acima; Acc track 3..7): `target = root + adapt(interval)` (adapta 3ª/7ª conforme `quality`), wrap para o semitom mais próximo, respeitando `keyLo/keyHi`.
-- **Premissa:** estilos gravados em C (sourceRoot=0). CVs usam o `ChordTable` do arquivo; sem chord table, cai em **CV0**.
-
-**Subonhos importantes:** MIDITrackMap mapeia trilha crua → slot; cada trilha referencia a trilha crua via `map[rel]`; trilhas fora de range são ignoradas (proteção OOB adicionada — ver `KorgStyleModel.cpp`).
+- NTT tipo `(ntt >> 5) & 0x07 == 1` (**Fixed**) nao transpõe.
+- **Bass (track 2)**: com **BASS INVERSION OFF** (default) → **root** do acorde; com **BASS INVERSION ON** → **bass** (nota mais grave do acorde, `chordBass`); fallback root.
+- Acc (track 3..7): `target = root + adapt(interval)` (adapta 3a/7a conforme `quality`), wrap para semitom mais proximo (delta>6 => -12), respeitando `keyLo/keyHi` (`fitNoteIntoRange`).
+- **Premissa:** estilos gravados em C (sourceRoot=0). CVs usam o `ChordTable`; sem chord table cai em **CV0**.
 
 ## 4. Motor: comportamento (KorgMidiStylePlayer)
 
-- `setDocument(doc, Verified)`: para, clona o doc; **BPM: 0 → clock interno 120** (só scheduler; o LCD continua mostrando 0); head-beats por compasso = `numerator`; `totalBars` = lengthTicks/ticksPerBar.
-- **Bank/PC antes das notas** (CC0/CC32/PC), channel-encoded.
-- **ACCOMP ON** = todas as trilhas; **OFF** = só `ch 9` (drums).
-- `setActiveElement(id)`: **agendado na virada** do compasso (`loopTick % ticksPerBar == 0`); VAR aplica na virada; um `VAR` selecionado define a "base" (`variationElement_`) para retorno de one-shots.
-- `setActiveElementImmediate(id)`: aplica **agora** (usado com o player parado: troca imediata de MAIN; e nos "one-shots armados").
-- `setActiveCv(cv)`: **agendado** (CV por acorde/forçado).
-- **One-shots** (`INTRO*`, `FILL*`, `BREAK`): tocam e retornam ao `baseVar`; se o usuário clicar outra seção **durante** o one-shot, ela vira **destino** (não corta o one-shot).
-- `ENDING`: toca até o fim e **stop + panic**; se clicar outra seção durante o ending, ele é cancelado na virada.
-- **`setChord(root, quality, bass, valid)`** (feed do `MidiInputManager` via `korgChordRecognizer_`):
-  - No próximo compasso, se o CV do `VAR` for outro e houver ChordTable, troca o CV na virada.
-  - Transpõe as notas por NTT em tempo real (drum/percussion fixos; baixo segue a fundamental; Acc adapta 3ª/7ª).
-  - Notas ativas são rastreadas → **note-off sempre com a nota transposta correta**; flush de ativas ao trocar seção/CV.
-- **STOP** = stop + `korgRouter_->panicActiveChannels()` (Note Off rastreadas + `CC 123` por canal ativo; sem `CC 121` global).
+- `setDocument(doc, Verified)`: para, clona o doc; **BPM: 0 → clock interno 120** (so scheduler; LCD mostra 0); `numerator` → beats/bar; `totalBars` = lengthTicks/ticksPerBar.
+- **Bank/PC antes das notas** (CC0/CC32/PC), channel-encoded; em seguida **CC7 = volume do estilo** (via `scaledTrackVolume(i)` = `effectiveTrackVolume` x fade gain).
+- **Volume/mute por trilha (Fase 2):**
+  - `setTrackVolume(trackId, 0..127 | -1 auto)`, `setTrackMute(trackId, bool)` — enviam CC7 na hora (canal ativo).
+  - `setTrackVolumeByChannel(ch, val)` / `setTrackMuteByChannel(ch, muted)` — usado pelo MIXER MIDI 16: mapa canonico `9→Drum(0), 10→Perc(1), 8→Bass(2), 11..15→Acc1..5(3..7)` (demais canais retornam false).
+  - `effectiveTrackVolume` = mute ? 0 : (override>=0 ? override : expression do estilo). `activeChannel_[8]`, `trackExpression_[8]`, `trackVolumeOverride_[8]`, `trackMuted_[8]` sao atomicos.
+- **ACCOMP ON** = todas as trilhas; **OFF** = so `ch 9` (drums).
+- `setActiveElement(id)`: **agendado na virada** (`loopTick % ticksPerBar == 0`); VAR aplica na virada; um VAR selecionado define a base (`variationElement_`) de retorno dos one-shots.
+- `setActiveElementImmediate(id)`: aplica **agora** (parado: MAIN imediato; one-shots **armados** para o START).
+- `setActiveCv(cv)`: agendado (CV forcado/acorde).
+- **One-shots** (INTRO/FILL/BREAK): tocam e voltam ao `baseVar`; clicar outra secao **durante** o one-shot vira **destino** (nao corta; consumido no wrap). **ENDING** toca ate o fim + stop + panic; troca durante ending cancela na virada.
+- **`setChord(root, quality, bass, valid)`** (via `korgChordRecognizer_`): CV do VAR pelo `ChordTable` agendado na virada; NTT em tempo real; notas ativas rastreadas (`activeOut[16][128]`) → note-off com a nota transposta certa; **flushActive** ao trocar secao/CV (e libera o bass manual).
+- **BASS INVERSION / MANUAL BASS (Fase 4):** `setBassInversion(bool)` (default **false** = root); `setManualBassEnabled(bool)` — silencia a trilha Bass do estilo (skip de `trackId==2` no envio + flush do canal) e toca uma nota manual no canal do Bass (`48 + pc`, C3..B3) seguindo `bassInv ? chordBass : root`; libera em troca de acorde/secao/desligar/stop.
+- **FADE / RESET (Fase 3):** `armFadeIn(ms)` (antes de `start()`: gain 0→1), `startFadeOut(ms)` (1→0, depois para+panic), `cancelFade()`, `resetToBarStart()` (volta ao inicio do compasso 1 da secao atual, reenvia Bank/PC+CC7). Ramp de CC7 ~1% por passo (`fadeGainPermille_`), `scaledTrackVolume`.
+- **STOP** = stop + `korgRouter_->panicActiveChannels()`; START apos fade-out reseta o gain.
+- **`start()`** junta worker antigo; se `fadeTarget_==0` (fade-out concluido) reseta gain/target para 1000.
 
-**Telemetria:** `currentBar/currentBeat/beatsPerBar/totalBars` são atualizados no laço; `MainWindow::updateTelemetry()` os exibe no LCD (`Bar: N | Beat: N | Var: X` + pauzinhos de beat) quando um estilo Korg está carregado; caso contrário usa o `ArrangerCore` (Yamaha) como antes.
+**Telemetria:** `currentBar/currentBeat/beatsPerBar/totalBars` (compasso DENTRO da secao → em secao de 1 compasso `currentBar` fica sempre 1); `MainWindow::updateTelemetry()` exibe no LCD (`Bar: N | Beat: N | Var: X` + beat indicator) quando `korgStyleLoaded_`.
 
-## 5. Botões do RhythmStrip × motor (Korg) — tabela consolidada
+## 5. Controles na UI × motor (Korg)
 
-| Ação | Parado (player stop) | Tocando |
+### RhythmStrip (barra inferior)
+| Acao | Parado | Tocando |
 |---|---|---|
-| MAIN A–D | troca **imediata** (só aceso) | agenda → **virada**; com **AUTO FILL** ligado: toca `FILL n` (A→F1, B→F2, C→F3, D→F4) e entra no MAIN |
-| INTRO 1–3 | **arma** (START inicia por ele; ao terminar volta ao MAIN) | agenda → toca e volta ao MAIN |
-| FILL 1–4 | **arma** | agenda → toca e volta ao MAIN |
-| BREAK | **arma** | agenda → toca e volta ao MAIN |
-| ENDING 1–3 | **arma** | agenda → toca até o fim e **para** |
-| AUTO FILL ON/OFF | — | Off: MAIN direto; On: FILL na virada |
-| SYNC START | **arma**; a 1ª tecla/acorde (`noteOn` do MIDI IN) inicia o ritmo (respeita o gate Live/Lab) | — |
-| ACCOMP ON/OFF | ON: todas as trilhas · OFF: só drums (ch9) | idem |
-| START/STOP | START inicia; STOP = stop + panic (e desmarca botão se bloqueado sem Korg) | — |
+| MAIN A–D | troca **imediata** | agenda → virada; AUTO FILL ON: FILL correspondente (A→F1..D→F4) e entra no MAIN |
+| INTRO 1–3 / FILL 1–4 / BREAK | **arma** (START inicia por ele; volta ao MAIN) | agenda → toca e volta ao MAIN |
+| ENDING 1–3 | **arma** | agenda → toca ate o fim e para (panic) |
+| AUTO FILL | — | Off: MAIN direto; On: FILL na virada |
+| SYNC START | arma; 1a tecla MIDI IN inicia (respeita gate) | — |
+| ACCOMP | ON: todas as trilhas; OFF: so drums (ch9) | idem |
+| START/STOP | inicia; STOP = stop+panic; desmarca sozinho quando o player para sozinho (ENDING/FADE OUT) | — |
+| **FADE** | Fade-In (600ms) e inicia | Fade-Out (600ms) e para (com panic) |
+| **TAP/RESET** | **TAP TEMPO**: >=2 cliques (intervalo <2.5s) → media → BPM 32..300 (LCD/player) | **RESET** ao compasso 1 |
 
-- **Nome do ritmo no LCD nunca é sobrescrito** (removida a conexão `sectionLabelRequested → setStyleStateText`). O clique de seção não altera o nome.
-- `START` em **LIVE sem Korg** (`BlockNoKorg`): **não inicia**; o botão START/STOP volta a apagado; a instalação permanece em Trial/Live. O nome do ritmo permanece.
-- Seção só é clicável no engine quando há dados; elemento sem dados = botão desabilitado + LED cinza.
-- One-shot clicado durante VAR: ficam como "pendente" piscando; VAR mostra aceso estável; nunca dois MAINs sólidos.
-- **Modo Yamaha vs Korg**: `setKorgElementMode(true)` (default ao carregar `.STY`) → cliques emitem `elementSelected`; botões MAIN/FILL etc. só vão ao motor Korg nesse modo. No modo Yamaha continuam `variationSelected`/`fillTriggered`.
+### PadsAuxPanel (card auxiliar) — controles Korg
+- **SYNC STOP** toggle: `kbdNotesHeld_[128]` (MIDI IN); ao soltar a ultima tecla com o player tocando → para e desmarca START/STOP.
+- **BASS INV** toggle → `player.setBassInversion`.
+- **MAN BASS** toggle → `player.setManualBassEnabled`.
+- **STS 1..4** (push) → `sendKorgControlProgram(64+idx, "STS n")` — PC **64..67** no **Control channel** (`korgControlChannel_`, 0-based, default 0 = **MIDI 1**; **nao usar 9..16**, ocupados pelo estilo). Em simulacao loga `SIM CTRL PC=64 (STS 1) ch=1`.
+- **TEMPO LOCK** toggle: `loadKorgStyleFile` mantem o BPM atual (`bpmBefore`) ao carregar outro `.STY`.
+- **MEMORY** toggle: ON guarda `KorgMemorySnapshot` {BPM, volumes/mute/solo ch 0..15, bassInv, manualBass, syncStop, tempoLock, autoFill, variation}; OFF restaura tudo (inclui UI e player).
+- **STYLE CHG** (push): alterna `currentStylePath_/Index` <-> `previousStylePath_/Index` chamando `loadKorgStyleFile` (que atualiza o "anterior" a cada troca).
+
+### Mixer (reuso do MIXER MIDI 16)
+- `MixerPanel` 16 `ChannelStrip`s (fader/M/S). `midiChannelVolumeChanged/MuteToggled/SoloToggled` vao para `libraryController_` (SF2) **e** para o player Korg por canal (8..15).
+- Solo do Korg: `midiMixMute_[16]`/`midiMixSolo_[16]` no MainWindow; `refreshKorgMixerMutes()` → se ha solo em 8..15, muta os nao-solo; senao aplica mute.
+- `loadKorgStyleFile` nomeia CH 9..16 (indices 8..15): Drums/Perc/Bass/Acc1..5 e sincroniza os **faders** com `TrackConfig.expression` (`setMidiChannelVolume` bloqueia signals → nao dispara override).
+- **Nao existe mais** o bloco antigo `STYLE MIX` no PadsAuxPanel (removido na Fase 2).
+
+- **Nome do ritmo no LCD nunca e sobrescrito** (sem `sectionLabelRequested → setStyleStateText`).
+- `START` em **LIVE sem Korg** (`BlockNoKorg`): nao inicia; START/STOP desmarca; `cancelFade()`.
+- Secao sem dados = botao desabilitado + LED cinza; pendente pisca (80ms); ativo solido; nunca 2 MAIN solidos.
+- `setKorgElementMode(true)` (default ao carregar `.STY`) → `elementSelected`; Yamaha usa `variationSelected`/`fillTriggered`.
 
 ## 6. MainWindow: pontos de encaixe
 
-- `loadKorgStyleFile(path, index)` — caminho único de carga (parser + `configureKorgStripForDocument` + `setBpmValue` + **salva nome do ritmo no LCD** + `korgStyleLoaded_`). Todos os sites de carga (7 pontos) chamam este método.
-- `setOperationMode()` — Live bloqueia simulação (`setSimulationLocked`); Laboratory libera.
-- `PLAY (STRIP toggle)`: gate `decideStyleStart` (`LiveShow`+sem Korg → `BlockNoKorg`: botão desmarca) → `korgStylePlayer_->start()`.
-- `noteOnReceived`: alimenta `korgChordRecognizer_` → `player.setChord(...)`; se `SYNC START` armado e parado → `startStopButton()->setChecked(true)` (→ `playToggled(true)` → gate).
-- `elementSelected`: roteamento stopped/playing + AUTO FILL + log de simulação (`SIM SECT …`).
-- `configureKorgStripForDocument`: disponibilidade por CV + `setKorgElementMode(true)` + marcação do ativo.
-- `korgChordRecognizer_` usa **todas** as notas dos MIDI INs (sem zona de acordes) — ver Limitações.
+- `loadKorgStyleFile(path, index)` — carga unica: parser (KorgStyleBank) + `setDocument` + `configureKorgStripForDocument` + `setStyleLoaded(true)` + BPM/nome no LCD + **TEMPO LOCK** + nomes/faders do MIDI 16 + guarda `current/previousStylePath_` + `korgStyleLoaded_` + `korgChordRecognizer_.clear()` + `player.setChord(...,false)`.
+- `setOperationMode()` — Live bloqueia simulacao (setSimulationLocked); Laboratory libera.
+- `playToggled`: gate `decideStyleStart` (`BlockNoKorg`: desmarca + `cancelFade()`; `Simulate`: limpa log) → `korgStylePlayer_->start()`.
+- `elementSelected`: parado = MAIN imediato / one-shot **armado** (`setActiveElementImmediate`); tocando = `setActiveElement` + AUTO FILL; log `SIM SECT …`; `setPendingElement`.
+- `syncKorgSectionState` (timer 80ms): quando `player.activeElement()` muda → `setActiveElement` + `setPendingElement(-1)`; **desmarca START/STOP** se o player parou sozinho (ENDING/FADE OUT).
+- `noteOnReceived`: `kbdNotesHeld_[note]=true`; `korgChordRecognizer_.noteOn` → `player.setChord`; SYNC START (se armado & parado → `startStopButton()->setChecked(true)`). `noteOffReceived`: `kbdNotesHeld_[note]=false`; **SYNC STOP** (se habilitado, tocando e nenhuma tecla segurada → `startStopButton()->setChecked(false)` → para); `korgChordRecognizer_.noteOff` → `setChord`.
+- `fadeRequested`: tocando → `startFadeOut(600)`; parado → `armFadeIn(600)` + `startStopButton()->setChecked(true)`.
+- `tapResetRequested`: tocando → `resetToBarStart()`; parado → TAP TEMPO (2+ cliques, media dos intervalos, 2.5s reset, clamp 32..300, `lcdPanel_->setBpmValue` + `emit bpmChanged`).
+- `mixerPanel` signals: volume por canal → `player.setTrackVolumeByChannel` (8..15) + SF2; mute/solo → `midiMixMute_/Solo_` + `refreshKorgMixerMutes()` + SF2.
+- `padsAuxPanel` signals: syncStop/bassInv/manualBass/tempoLock/memory toggles, stsSelected, styleChangeRequested (ver §5).
+- `korgControlChannel_` (0-based, default 0 = MIDI 1) — usado por `sendKorgControlProgram` (LIVE: `midiOutput_->sendProgramChange`; sim: log `SIM CTRL`). Ainda sem UI de configuracao.
 
 ## 7. Testes (CTest 23/23 — Debug e Release)
 
 | Teste | Cobre |
 |---|---|
-| `KorgStyleModelTests` | guarda 8 trilhas / `tempoBpm == 0`; elementos/CVs parseados |
-| `KorgMidiStylePlayerTests` | Bank/PC/elemento, troca de seção na virada, armar INTRO parado, **destino durante FILL**, CV por acorde (ChordTable), transposição NTT (inclui Drum fixo) |
-| `KorgStartGateTests` | `decideStyleStart` (Live+sem Korg ⇒ Block; Lab ⇒ Simulate) |
-| `RhythmStripElementTests` | disponibilidade, ativo/pendente (blink), `elementSelected` (Korg) vs `variationSelected` (Yamaha), `autoFillEnabled` |
+| `KorgStyleModelTests` | guarda 8 trilhas / `tempoBpm == 0`; elementos/CVs; expression/chord table |
+| `KorgMidiStylePlayerTests` | Bank/PC/elemento, troca na virada, armar INTRO parado, destino durante FILL, CV por acorde, NTT (Drum fixo), **bloco 10 Mixer** (CC7 do estilo, mute/override, ByChannel), **bloco 11 Fase 3** (Fade-In 0→100, Fade-Out para+panic, Reset barra 2→1), **bloco 12 Fase 4** (Bass Inversion ON/OFF, Manual Bass on/off) |
+| `KorgStartGateTests` | `decideStyleStart` |
+| `RhythmStripElementTests` | disponibilidade, ativo/pendente (blink), `elementSelected` vs `variationSelected`, `autoFillEnabled`, texto MAIN C sem "AUTO FILL" |
 | `P2_3IntegrationTests` | contrato do motor (VAR1→FILL→MAIN), immediate vs virada |
-| `P2_3E2ETests` | **E2E real**: MainWindow + `.STY` FAVORITE01, cliques reais, `activeKorgElement()`, `simulationLog()`, LCD (nome/Bar/Beat/Var), BPM 0, **SYNC START via MIDI IN**, INTRO→MAIN A, **FILL armado parado**, LIVE sem Korg (START bloqueado + FILL armado) |
+| `P2_3E2ETests` | **E2E real**: MainWindow + FAVORITE01, cliques reais, `activeKorgElement()`, `simulationLog()`, LCD (nome/Bar/Beat/Var), BPM 0, SYNC START, INTRO→MAIN, FILL armado, LIVE sem Korg, **4d** (Fade Out desmarca + TAP + Fade In), **4e** (Sync Stop + toggles Bass/Manual), **4f** (STS 1/4 no log, Tempo Lock mantem BPM, Memory restaura BPM) |
 
 ## 8. Invariantes / armadilhas
 
-1. **Nunca sobrescrever `KorgStyleModel.cpp`** sem rodar `KorgStyleModelTests` (mata o arquivo em sobrescritas anteriores).
-2. `tempoBpm == 0` **é legal** (Ballada 1). UI mostra 0; o scheduler usa 120 **interno** apenas para a thread do player.
-3. **NTT**: NUNCA transpor Drum/Perc. Bass segue a fundamental; Acc adapta 3ª/7ª. NTT Fixed (`(ntt>>5)&7 == 1`) → sem transposição.
-4. **NTT assumido `sourceRoot = 0`** (estilo em C) e mapa de qualidade simplificado (ver `korgChordSlotForQuality`/`adaptIntervalForQuality` em `KorgMidiStylePlayer.cpp`).
-5. **LiveShow sem Korg = `BlockNoKorg`** (sem simular); botão START/STOP desmarca sozinho.
-6. **ACCOMP OFF = só canal 9**; nunca escrever no Korg fora dos canais 8..15 pelo `MidiOutputManager` (fica pelo gate do firewall — canal de drums 9 existe no Korg).
-7. **Notas ativas são rastreadas** (`activeOut`) → note-off sempre consistente; **flush** ao trocar seção/CV (evita "nota presa").
-8. **Nome do ritmo no LCD nunca é sobrescrito** (removido `sectionLabelRequested → setStyleStateText`).
-9. Em **stopped**, FILL/INTRO/BREAK/ENDING não "tocam no vazio" — ficam **armados** (o START executa; o one-shot volta/para conforme o tipo).
-10. `assert` ativo também no Release (`-UNDEBUG` nos alvos de teste).
+1. **Nunca sobrescrever `KorgStyleModel.cpp`** sem rodar `KorgStyleModelTests`.
+2. `tempoBpm == 0` **e legal** (Ballada 1). UI mostra 0; scheduler usa 120 interno.
+3. **NTT**: NUNCA transpor Drum/Perc. Bass = root (default) ou bass/inversao se `bassInversion_`; Acc adapta 3a/7a. NTT Fixed nao transpoe. `sourceRoot = 0` assumido.
+4. **BASS INVERSION default = OFF (root)**; `chordBass` so e usado quando ON.
+5. **MANUAL BASS**: quando ON, a trilha Bass do estilo e ignorada (skip `trackId==2` + flush do canal) e a nota manual e enviada via `activeOut` no canal do Bass; sempre liberar no off/secao/stop.
+6. **MIXER MIDI 16 e a fonte unica** de volume/mute/solo das trilhas Korg (canais 8..15). Nao recriar blocos paralelos (o antigo `STYLE MIX` foi removido). `setMidiChannelVolume` usa `blockSignals` (nao dispara override do player); o player usa `expression` do estilo ate o usuario mexer.
+7. **Canais**: estilo ocupa MIDI 9..16 (0-based 8..15; Bass=8(→ch9), Drum=9(→10), Perc=10(→11), Acc1..5=11..15(→12..16)); por isso o **Control channel (STS 1..4, PC 64..67) deve ser um canal livre** (default MIDI 1 = 0-based 0), **nunca 16**.
+8. **Notas ativas** (`activeOut`) → note-off com a nota transposta certa; flush ao trocar secao/CV; `flushChannel` para o bass manual.
+9. **Nome do ritmo no LCD nunca e sobrescrito**.
+10. Em **stopped**, one-shots ficam **armados** (o START executa).
+11. **START/STOP desmarca sozinho** quando o player para sozinho (ENDING/FADE OUT) — `syncKorgSectionState`.
+12. `assert` ativo tambem no Release (`-UNDEBUG` nos alvos de teste).
+13. **TEMPO LOCK** so afeta o carregamento de estilo (mantem BPM); **MEMORY** guarda/restaura snapshot local (nao e MIDI).
+14. **`currentBar` e barra DENTRO da secao** — em secao de 1 compasso fica sempre 1 (nao usar para "compasso absoluto").
 
-## 9. Limitações / Roadmap (não implementados)
+## 9. Limitacoes / Roadmap (nao implementados)
 
-- **NTT completo**: NTT types 2–7 detalhados (ex.: retransposição por arquivo/tabela `NTT Table`), NTT>5, e RTR (Retrigger/Release) — hoje: Fixed + transposição simples.
-- **`sourceRoot`** real (extrair do `SMF`/tail do track) — assumido **0 (C)**.
-- **Zona de acordes (split/lower)**: o acorde detectado usa todas as notas do MIDI IN; não há filtragem de zona (lower) ainda.
-- **SYNC START**: não tem botão de "tap" nem opção de 1/2/4 tempos de antecipação; inicia no 1º acorde.
-- **Sem áudio interno** para o estilo (Opção A atual: MIDI para o Korg; simulação só loga). Falta decisão sobre FluidSynth/sonoro local (ex.: pré-escuta local sem Korg).
-- **BPM real do STS** (`StylePerformances`, submódulo `0x04000108`) — ainda não lido; tempo vem do meta `0x51` (pode faltar → 0 → 120 interno).
-- **Yamaha→Korg paridade** não é objetivo aqui; o engine Yamaha existe em paralelo (`ArrangerCore`) e o RhythmStrip usa `setKorgElementMode` para alternar.
-- **Validação em hardware** KORG Pa700/Pa4X (canais 8–15, Bank/PC, SysEx identity `0x42`).
-- **SYNC START + INTRO**: iniciar com INTRO via armar funciona; não há UI para encadear FILL de INTRO→MAIN automaticamente em cadeias longas (ex.: INTRO→MAIN→ENDING) — usuário aciona cada um.
-- **LiveShow + FILL armado**: mantém aceso após STOP; re-clique no MAIN limpa.
-- `korgRouter_->handleIncomingNoteOn` ainda encaminha o lower split (8) ao Korg quando `ExternalKorgMidi` — verificar contra a zona de acorde ao integrar no teclado.
+- **Selecao de estilo no Korg** via CC00/CC32+PC no Control channel — depende de tabela de bancos por modelo; nao implementado.
+- **UI de configuracao do canal Control** e do `korgControlChannel_` (hoje constante/member default MIDI 1).
+- **Validacao no hardware Pa700** (checklist `docs/PA700_SETUP.md`: MIDI IN Bass=8/Drum=9/Perc=10/Acc=11..15; `Control = 1` para STS; arranger interno/Local Off) — pendente de teste real; loopback MIDI.
+- **NTT completo**: NTT types 2–7, NTT Table, RTR; `sourceRoot` real (assumido C).
+- **Zona de acordes (split/lower)**: `korgChordRecognizer_` usa todas as notas do MIDI IN.
+- **Sem audio interno** para o estilo (modo atual: MIDI para o Korg; simulacao so loga).
+- **BPM real do STS** (`StylePerformances`) nao lido (tempo so pelo meta `0x51`, ou 0 → 120 interno).
+- **FADE**: tempo fixo 600ms na UI; passo de CC7 sem curva log.
+- **TAP/RESET**: reset so ao compasso 1 da secao atual; TAP com 2+ cliques.
+- **MANUAL BASS**: nota manual fixa em C3..B3 (48+pc) e monofonica (nao segue as notas reais do teclado).
+- **MEMORY**: snapshot unico em memoria (nao persiste em disco); nao cobre pad/voice.
+- **STYLE CHANGE**: alterna apenas o estilo anterior em memoria (nao ha tabela de estilos nem "Style Change" do Korg).
+- **Yamaha→Korg paridade** nao e objetivo; engine Yamaha (`ArrangerCore`) convive em paralelo.
+- `korgRouter_->handleIncomingNoteOn` encaminha o lower split (8) ao Korg no modo `ExternalKorgMidi`.
