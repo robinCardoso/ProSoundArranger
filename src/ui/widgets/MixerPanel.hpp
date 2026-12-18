@@ -22,6 +22,9 @@ public:
     void setMidiChannelMute(int ch, bool muted);
     void setMidiChannelSolo(int ch, bool soloed);
     void setVoiceInstrument(int layer0To3, const QString& name);
+    void setVoiceVolume(int layer0To3, int value0To127);
+    void setVoiceMute(int layer0To3, bool muted);
+    void setVoiceSolo(int layer0To3, bool soloed);
 
 signals:
     void midiPlayerRequested();

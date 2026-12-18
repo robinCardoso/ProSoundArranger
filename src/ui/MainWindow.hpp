@@ -63,6 +63,10 @@ public:
     /// Estado real do motor Korg (para automacao/E2E).
     int activeKorgElement() const;
     bool korgPlaying() const;
+    /// Automacao/teste: define a voz de uma camada (0=UP1,1=UP2,2=UP3,3=LOW) como
+    /// selecao de hardware KORG (Bank+PC) e devolve o nome atual da camada.
+    void automationSetVoice(int layer, int msb, int lsb, int program, const QString& name);
+    QString automationVoiceName(int layer) const;
 
 protected:
     void resizeEvent(QResizeEvent* event) override;
@@ -73,6 +77,18 @@ private slots:
 
 private:
     struct KorgMemorySnapshot {
+        struct VoiceSlot {
+            bool valid{false};
+            int kind{0}; // 1 = hardware KORG (Bank/PC no canal da camada), 2 = library SF2
+            int msb{0};
+            int lsb{0};
+            int program{0};
+            QString name;
+            int volume{100};
+            bool mute{false};
+            bool solo{false};
+            int octave{0};
+        };
         bool valid{false};
         int bpm{120};
         int variation{0};
@@ -84,13 +100,26 @@ private:
         bool syncStop{false};
         bool tempoLock{false};
         bool autoFill{false};
+        QString stylePath; ///< ritmo (STY) do slot; vazio = sem ritmo
+        int styleIndex{0};
+        std::array<VoiceSlot, 4> voices{}; ///< UP1,UP2,UP3,LOWER
+    };
+
+    struct VoiceIdentity {
+        bool valid{false};
+        int kind{0};
+        int msb{0};
+        int lsb{0};
+        int program{0};
+        QString name;
     };
 
     void configureKorgStripForDocument(const core::KorgStyleDocument& doc);
     void refreshKorgMixerMutes();
     void sendKorgControlProgram(int program, const QString& label);
     KorgMemorySnapshot captureKorgSnapshot() const;
-    void applyKorgSnapshot(const KorgMemorySnapshot& s, bool freezeBpmAndMixer);
+    void applyKorgSnapshot(const KorgMemorySnapshot& s, bool onlyVoices);
+    void applyVoicesFromSnapshot(const KorgMemorySnapshot& s);
     void handleRegistrationSlot(int slot0To9);
     void loadRegistrations();
     void saveRegistrations();
@@ -134,6 +163,7 @@ private:
     PadsAuxPanel* padsAuxPanel_{nullptr};
     RegistrationBar* regBar_{nullptr};
     std::array<std::array<KorgMemorySnapshot, 10>, 10> regMemory_{};
+    std::array<VoiceIdentity, 4> voiceIdentity_{};
     int currentRegBank_{0};
     bool registrationArmed_{false};
     bool registrationFreeze_{false};

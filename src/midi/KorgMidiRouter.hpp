@@ -74,6 +74,10 @@ public:
     int splitPoint() const noexcept { return splitPoint_; }
 
     void setVoiceVolume(int layer0To3, int volume0To127);
+    int voiceVolume(int layer0To3) const noexcept;
+    bool voiceMuted(int layer0To3) const noexcept;
+    bool voiceSoloed(int layer0To3) const noexcept;
+    int voiceOctave(int layer0To3) const noexcept;
     void setVoiceMute(int layer0To3, bool muted);
     void setVoiceSolo(int layer0To3, bool soloed);
     void setVoiceOctave(int layer0To3, int octaves);

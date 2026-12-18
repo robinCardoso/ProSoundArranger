@@ -25,6 +25,7 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QStandardPaths>
 #include <QString>
 #include <QStringList>
 #include <QTest>
@@ -485,6 +486,63 @@ int main(int argc, char** argv) {
             QTest::qWait(20);
             if (spin) spin->setValue(300);
             QTest::qWait(20);
+        }
+    }
+
+    // (4h) FASE 9: slot grava ritmo (STY) + vozes; FREEZE ON = recall SO vozes; OFF = som + ritmo.
+    {
+        auto* rb = []() -> ui::RegistrationBar* {
+            for (QWidget* w : QApplication::allWidgets()) {
+                if (auto* r = qobject_cast<ui::RegistrationBar*>(w)) return r;
+            }
+            return nullptr;
+        }();
+        if (rb) {
+            auto* memBtn = rb->memoryButton();
+            auto* slot2 = rb->slotButton(1);
+            auto* freezeBtn = rb->freezeButton();
+            if (spin) spin->setValue(300);
+            win.automationSetVoice(0, 121, 0, 1, QStringLiteral("TestA"));
+            QTest::qWait(20);
+            QTest::mouseClick(memBtn, Qt::LeftButton);
+            QTest::qWait(20);
+            QTest::mouseClick(slot2, Qt::LeftButton);
+            QTest::qWait(40);
+            check(!memBtn->isChecked(), QStringLiteral("FASE9: MEMORY gravou slot 2 e desarmou"));
+            win.automationSetVoice(0, 121, 0, 2, QStringLiteral("TestB"));
+            if (spin) spin->setValue(200);
+            QTest::qWait(30);
+            QTest::mouseClick(freezeBtn, Qt::LeftButton);
+            QTest::qWait(20);
+            QTest::mouseClick(slot2, Qt::LeftButton);
+            QTest::qWait(60);
+            check(win.automationVoiceName(0) == QStringLiteral("TestA"),
+                  QStringLiteral("FREEZE ON: recall restaura a voz do slot (%1)")
+                      .arg(win.automationVoiceName(0)));
+            check(spin && spin->value() == 200,
+                  QStringLiteral("FREEZE ON: BPM nao muda (%1)").arg(spin ? spin->value() : -1));
+            QTest::mouseClick(freezeBtn, Qt::LeftButton);
+            QTest::qWait(20);
+            win.automationSetVoice(0, 121, 0, 2, QStringLiteral("TestB"));
+            if (spin) spin->setValue(200);
+            QTest::qWait(30);
+            QTest::mouseClick(slot2, Qt::LeftButton);
+            QTest::qWait(80);
+            check(win.automationVoiceName(0) == QStringLiteral("TestA"),
+                  QStringLiteral("FREEZE OFF: recall restaura a voz (%1)")
+                      .arg(win.automationVoiceName(0)));
+            check(spin && spin->value() == 300,
+                  QStringLiteral("FREEZE OFF: recall restaura BPM 300 (%1)")
+                      .arg(spin ? spin->value() : -1));
+            const QString regFile =
+                QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
+                QStringLiteral("/registrations.json");
+            QFile rf(regFile);
+            bool hasStyle = false;
+            if (rf.open(QIODevice::ReadOnly)) {
+                hasStyle = QString::fromUtf8(rf.readAll()).contains(QStringLiteral("FAVORITE01"));
+            }
+            check(hasStyle, QStringLiteral("REG: registrations.json guarda o ritmo (stylePath) do slot"));
         }
     }
 

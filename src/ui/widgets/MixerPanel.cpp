@@ -266,4 +266,22 @@ void MixerPanel::setVoiceInstrument(int layer0To3, const QString& name) {
     }
 }
 
+void MixerPanel::setVoiceVolume(int layer0To3, int value0To127) {
+    if (layer0To3 >= 0 && layer0To3 < 4 && voiceStrips_[static_cast<std::size_t>(layer0To3)]) {
+        voiceStrips_[static_cast<std::size_t>(layer0To3)]->setVolume(value0To127);
+    }
+}
+
+void MixerPanel::setVoiceMute(int layer0To3, bool muted) {
+    if (layer0To3 >= 0 && layer0To3 < 4 && voiceStrips_[static_cast<std::size_t>(layer0To3)]) {
+        voiceStrips_[static_cast<std::size_t>(layer0To3)]->setMuted(muted);
+    }
+}
+
+void MixerPanel::setVoiceSolo(int layer0To3, bool soloed) {
+    if (layer0To3 >= 0 && layer0To3 < 4 && voiceStrips_[static_cast<std::size_t>(layer0To3)]) {
+        voiceStrips_[static_cast<std::size_t>(layer0To3)]->setSoloed(soloed);
+    }
+}
+
 } // namespace prosound::ui

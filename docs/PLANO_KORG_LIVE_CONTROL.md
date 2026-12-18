@@ -220,6 +220,14 @@ Implementado em 2026-12-18:
 - Backend no `MainWindow`: `regMemory_[10 bancos][10 slots]` (`KorgMemorySnapshot`); **MEMORY** armado → clicar slot grava e desarma; desarmado → slot restaura; **FREEZE** ON → recall nao altera BPM nem mixer (volumes/mute/solo); persistencia `registrations.json` em `QStandardPaths::AppDataLocation` (`loadRegistrations`/`saveRegistrations`).
 - Testes: E2E 4f (SNAPSHOT) e novo 4g (MEMORY arma → slot 1 grava/desarma → recall restaura BPM → FREEZE mantem BPM). CTest 23/23 Release e Debug.
 
+**Fase 9 — Registration Memory com RITMO + VOZES e FREEZE como no YAMAHA** — DONE (2026-12-18)
+- O slot agora guarda tambem o **ritmo** (`stylePath`/`styleIndex`) e as **vozes UP1/UP2/UP3/LOWER** (`kind`: 1=hardware KORG Bank+PC, 2=library SF2; msb/lsb/program, name, volume, mute, solo, octave), persistidos em `registrations.json`.
+- **FREEZE OFF** → recall completo: recarrega o `.STY` do slot (se existir e diferente), BPM, mixer (volumes/mute/solo), toggles, variacao e **as 4 vozes**.
+- **FREEZE ON** → recall aplica **somente o grupo VOICE** (as 4 camadas: som + volume/mute/solo/octave); ritmo, BPM, mixer, toggles e variacao ficam intactos (equivale ao Yamaha com "tudo congelado, exceto Voice").
+- Captura de voz: `voiceIdentity_[4]` atualizado nos dois caminhos de selecao (PresetPickerDialog e SoundBrowser); getters de voz no `KorgMidiRouter` (`voiceVolume/Muted/Soloed/Octave`); `MixerPanel` ganhou `setVoiceVolume/Mute/Solo`.
+- Testes: E2E 4h (slot grava voz+ritmo; FREEZE ON -> so voz; FREEZE OFF -> voz+BPM; `registrations.json` contem o `stylePath`). CTest 23/23 Release e Debug.
+- Hook de automacao: `MainWindow::automationSetVoice(layer, msb, lsb, program, name)` / `automationVoiceName(layer)`.
+
 **Fase 7 — Polimento**
 - Testes E2E (tempo real com loopback MIDI virtual — loop MIDI); validação no hardware; atualizar skill `korg-style-engine-roadmap` e o README.
 

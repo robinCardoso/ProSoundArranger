@@ -747,6 +747,13 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 }
                 const QString name = QString::fromStdString(chosen->name);
                 if (isVoiceLayer && midiChannel0To15 >= 0 && midiChannel0To15 < 4) {
+                    VoiceIdentity& vi = voiceIdentity_[static_cast<std::size_t>(midiChannel0To15)];
+                    vi.valid = true;
+                    vi.name = name;
+                    vi.msb = chosen->address.msb;
+                    vi.lsb = chosen->address.lsb;
+                    vi.program = chosen->address.program;
+                    vi.kind = (korgRouter_ && korgRouter_->outputTarget() == midi::OutputTarget::ExternalKorgMidi && chosen->isHardwareKorg) ? 1 : 2;
                     mixerPanel->setVoiceInstrument(midiChannel0To15, name);
                     if (auto* kbd = lcdPanel_->kbdSetView()) {
                         kbd->setSoundPartName(midiChannel0To15, name);
@@ -2529,6 +2536,13 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
                 }
                 const QString name = QString::fromStdString(entry.name);
                 if (isVoice && targetCh >= 0 && targetCh < 4) {
+                    VoiceIdentity& vi = voiceIdentity_[static_cast<std::size_t>(targetCh)];
+                    vi.valid = true;
+                    vi.name = name;
+                    vi.msb = entry.address.msb;
+                    vi.lsb = entry.address.lsb;
+                    vi.program = entry.address.program;
+                    vi.kind = entry.isHardwareKorg ? 1 : 2;
                     mixerPanel->setVoiceInstrument(targetCh, name);
                     if (auto* kbd = lcdPanel_->kbdSetView()) {
                         kbd->setSoundPartName(targetCh, name);
@@ -2741,56 +2755,122 @@ MainWindow::KorgMemorySnapshot MainWindow::captureKorgSnapshot() const {
     s.syncStop = syncStopEnabled_;
     s.tempoLock = tempoLocked_;
     s.autoFill = rhythmStrip_ && rhythmStrip_->autoFillEnabled();
+    // Fase 9: o ritmo (STY) e as vozes UP1..3 + LOWER tambem vao para o slot.
+    s.stylePath = currentStylePath_;
+    s.styleIndex = currentStyleIndex_;
+    for (int i = 0; i < 4; ++i) {
+        KorgMemorySnapshot::VoiceSlot& v = s.voices[static_cast<std::size_t>(i)];
+        const VoiceIdentity& vi = voiceIdentity_[static_cast<std::size_t>(i)];
+        v.valid = vi.valid;
+        v.kind = vi.kind;
+        v.msb = vi.msb;
+        v.lsb = vi.lsb;
+        v.program = vi.program;
+        v.name = vi.name;
+        v.volume = korgRouter_ ? korgRouter_->voiceVolume(i) : 100;
+        v.mute = korgRouter_ ? korgRouter_->voiceMuted(i) : false;
+        v.solo = korgRouter_ ? korgRouter_->voiceSoloed(i) : false;
+        v.octave = korgRouter_ ? korgRouter_->voiceOctave(i) : 0;
+    }
     return s;
 }
 
-void MainWindow::applyKorgSnapshot(const KorgMemorySnapshot& s, bool freezeBpmAndMixer) {
-    if (!freezeBpmAndMixer && lcdPanel_) {
-        lcdPanel_->setBpmValue(s.bpm);
-        emit lcdPanel_->bpmChanged(s.bpm);
-    }
-    if (!freezeBpmAndMixer && mixerPanel_) {
-        for (int ch = 0; ch < 16; ++ch) {
-            mixerPanel_->setMidiChannelVolume(ch, s.volumes[static_cast<std::size_t>(ch)]);
+void MainWindow::applyKorgSnapshot(const KorgMemorySnapshot& s, bool onlyVoices) {
+    if (!onlyVoices) {
+        // Fase 9: FREEZE OFF -> recall completo, incluindo o RITMO (STY) do slot.
+        if (!s.stylePath.isEmpty() && QFile::exists(s.stylePath) &&
+            (s.stylePath != currentStylePath_ || s.styleIndex != currentStyleIndex_)) {
+            (void)loadKorgStyleFile(s.stylePath, s.styleIndex);
         }
-        for (int ch = 8; ch <= 15; ++ch) {
-            mixerPanel_->setMidiChannelMute(ch, s.mute[static_cast<std::size_t>(ch)]);
-            mixerPanel_->setMidiChannelSolo(ch, s.solo[static_cast<std::size_t>(ch)]);
-            if (korgStylePlayer_) {
-                korgStylePlayer_->setTrackVolumeByChannel(
-                    ch, s.volumes[static_cast<std::size_t>(ch)]);
+        if (lcdPanel_) {
+            lcdPanel_->setBpmValue(s.bpm);
+            emit lcdPanel_->bpmChanged(s.bpm);
+        }
+        if (mixerPanel_) {
+            for (int ch = 0; ch < 16; ++ch) {
+                mixerPanel_->setMidiChannelVolume(ch, s.volumes[static_cast<std::size_t>(ch)]);
+            }
+            for (int ch = 8; ch <= 15; ++ch) {
+                mixerPanel_->setMidiChannelMute(ch, s.mute[static_cast<std::size_t>(ch)]);
+                mixerPanel_->setMidiChannelSolo(ch, s.solo[static_cast<std::size_t>(ch)]);
+                if (korgStylePlayer_) {
+                    korgStylePlayer_->setTrackVolumeByChannel(
+                        ch, s.volumes[static_cast<std::size_t>(ch)]);
+                }
+            }
+            midiMixMute_ = s.mute;
+            midiMixSolo_ = s.solo;
+            refreshKorgMixerMutes();
+        }
+        syncStopEnabled_ = s.syncStop;
+        tempoLocked_ = s.tempoLock;
+        if (auto* ob = rhythmStrip_ ? rhythmStrip_->syncStopButton() : nullptr) {
+            ob->setChecked(s.syncStop);
+        }
+        if (auto* ob = padsAuxPanel_ ? padsAuxPanel_->bassInvButton() : nullptr) {
+            ob->setChecked(s.bassInv);
+        }
+        if (auto* ob = padsAuxPanel_ ? padsAuxPanel_->manualBassButton() : nullptr) {
+            ob->setChecked(s.manualBass);
+        }
+        if (auto* ob = padsAuxPanel_ ? padsAuxPanel_->tempoLockButton() : nullptr) {
+            ob->setChecked(s.tempoLock);
+        }
+        if (rhythmStrip_ && rhythmStrip_->autoFillButton()) {
+            rhythmStrip_->autoFillButton()->setChecked(s.autoFill);
+        }
+        if (korgStylePlayer_) {
+            const int v = std::clamp(s.variation, 0, 3);
+            const auto varId = static_cast<core::KorgStyleElementId>(v);
+            if (korgStylePlayer_->isPlaying()) {
+                korgStylePlayer_->setActiveElement(varId);
+            } else {
+                korgStylePlayer_->setActiveElementImmediate(varId);
+                if (rhythmStrip_) rhythmStrip_->setActiveElement(v);
             }
         }
-        midiMixMute_ = s.mute;
-        midiMixSolo_ = s.solo;
-        refreshKorgMixerMutes();
     }
-    syncStopEnabled_ = s.syncStop;
-    tempoLocked_ = s.tempoLock;
-    if (auto* ob = rhythmStrip_ ? rhythmStrip_->syncStopButton() : nullptr) {
-        ob->setChecked(s.syncStop);
-    }
-    if (auto* ob = padsAuxPanel_ ? padsAuxPanel_->bassInvButton() : nullptr) {
-        ob->setChecked(s.bassInv);
-    }
-    if (auto* ob = padsAuxPanel_ ? padsAuxPanel_->manualBassButton() : nullptr) {
-        ob->setChecked(s.manualBass);
-    }
-    if (auto* ob = padsAuxPanel_ ? padsAuxPanel_->tempoLockButton() : nullptr) {
-        ob->setChecked(s.tempoLock);
-    }
-    if (rhythmStrip_ && rhythmStrip_->autoFillButton()) {
-        rhythmStrip_->autoFillButton()->setChecked(s.autoFill);
-    }
-    if (korgStylePlayer_) {
-        const int v = std::clamp(s.variation, 0, 3);
-        const auto varId = static_cast<core::KorgStyleElementId>(v);
-        if (korgStylePlayer_->isPlaying()) {
-            korgStylePlayer_->setActiveElement(varId);
-        } else {
-            korgStylePlayer_->setActiveElementImmediate(varId);
-            if (rhythmStrip_) rhythmStrip_->setActiveElement(v);
+    // Fase 9: grupo VOICE (UP1^3 + LOWER) e sempre aplicado (FREEZE ON = so vozes).
+    applyVoicesFromSnapshot(s);
+}
+
+void MainWindow::applyVoicesFromSnapshot(const KorgMemorySnapshot& s) {
+    for (int i = 0; i < 4; ++i) {
+        const KorgMemorySnapshot::VoiceSlot& v = s.voices[static_cast<std::size_t>(i)];
+        if (!v.valid) continue;
+        if (korgRouter_) {
+            korgRouter_->setVoiceVolume(i, v.volume);
+            korgRouter_->setVoiceMute(i, v.mute);
+            korgRouter_->setVoiceSolo(i, v.solo);
+            korgRouter_->setVoiceOctave(i, v.octave);
         }
+        if (mixerPanel_) {
+            mixerPanel_->setVoiceInstrument(i, v.name);
+            mixerPanel_->setVoiceVolume(i, v.volume);
+            mixerPanel_->setVoiceMute(i, v.mute);
+            mixerPanel_->setVoiceSolo(i, v.solo);
+        }
+        if (lcdPanel_) {
+            if (auto* kbd = lcdPanel_->kbdSetView()) {
+                kbd->setSoundPartName(i, v.name);
+            }
+        }
+        if (v.kind == 1 && korgRouter_) {
+            korgRouter_->sendBankAndProgram(i, v.msb, v.lsb, v.program);
+        } else if (v.kind == 2 && libraryController_) {
+            core::MidiAddress addr;
+            addr.msb = static_cast<std::uint8_t>(v.msb);
+            addr.lsb = static_cast<std::uint8_t>(v.lsb);
+            addr.program = static_cast<std::uint8_t>(v.program);
+            libraryController_->selectPatchOnChannel(i, addr);
+        }
+        VoiceIdentity& vi = voiceIdentity_[static_cast<std::size_t>(i)];
+        vi.valid = true;
+        vi.kind = v.kind;
+        vi.msb = v.msb;
+        vi.lsb = v.lsb;
+        vi.program = v.program;
+        vi.name = v.name;
     }
 }
 
@@ -2849,6 +2929,24 @@ void MainWindow::loadRegistrations() {
             sn.syncStop = so.value("syncStop").toBool(false);
             sn.tempoLock = so.value("tempoLock").toBool(false);
             sn.autoFill = so.value("autoFill").toBool(false);
+            sn.stylePath = so.value("stylePath").toString();
+            sn.styleIndex = so.value("styleIndex").toInt(0);
+            const QJsonArray voicesArr = so.value("voices").toArray();
+            for (int v = 0; v < 4 && v < voicesArr.size(); ++v) {
+                if (!voicesArr.at(v).isObject()) continue;
+                const QJsonObject vo = voicesArr.at(v).toObject();
+                auto& dst = sn.voices[static_cast<std::size_t>(v)];
+                dst.valid = vo.value("valid").toBool(true);
+                dst.kind = vo.value("kind").toInt(0);
+                dst.msb = vo.value("msb").toInt(0);
+                dst.lsb = vo.value("lsb").toInt(0);
+                dst.program = vo.value("program").toInt(0);
+                dst.name = vo.value("name").toString();
+                dst.volume = vo.value("volume").toInt(100);
+                dst.mute = vo.value("mute").toBool(false);
+                dst.solo = vo.value("solo").toBool(false);
+                dst.octave = vo.value("octave").toInt(0);
+            }
             regMemory_[static_cast<std::size_t>(b)][static_cast<std::size_t>(sl)] = sn;
         }
     }
@@ -2888,6 +2986,25 @@ void MainWindow::saveRegistrations() {
             so["syncStop"] = sn.syncStop;
             so["tempoLock"] = sn.tempoLock;
             so["autoFill"] = sn.autoFill;
+            so["stylePath"] = sn.stylePath;
+            so["styleIndex"] = sn.styleIndex;
+            QJsonArray voicesArr;
+            for (int v = 0; v < 4; ++v) {
+                const KorgMemorySnapshot::VoiceSlot& vs = sn.voices[static_cast<std::size_t>(v)];
+                QJsonObject vo;
+                vo["valid"] = vs.valid;
+                vo["kind"] = vs.kind;
+                vo["msb"] = vs.msb;
+                vo["lsb"] = vs.lsb;
+                vo["program"] = vs.program;
+                vo["name"] = vs.name;
+                vo["volume"] = vs.volume;
+                vo["mute"] = vs.mute;
+                vo["solo"] = vs.solo;
+                vo["octave"] = vs.octave;
+                voicesArr.append(vo);
+            }
+            so["voices"] = voicesArr;
             slotArr.append(so);
         }
         bo["slots"] = slotArr;
@@ -2898,6 +3015,27 @@ void MainWindow::saveRegistrations() {
     if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         f.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
     }
+}
+
+void MainWindow::automationSetVoice(int layer, int msb, int lsb, int program, const QString& name) {
+    if (layer < 0 || layer >= 4) return;
+    VoiceIdentity& vi = voiceIdentity_[static_cast<std::size_t>(layer)];
+    vi.valid = true;
+    vi.kind = 1;
+    vi.msb = msb;
+    vi.lsb = lsb;
+    vi.program = program;
+    vi.name = name;
+    if (korgRouter_) korgRouter_->sendBankAndProgram(layer, msb, lsb, program);
+    if (mixerPanel_) mixerPanel_->setVoiceInstrument(layer, name);
+    if (lcdPanel_) {
+        if (auto* kbd = lcdPanel_->kbdSetView()) kbd->setSoundPartName(layer, name);
+    }
+}
+
+QString MainWindow::automationVoiceName(int layer) const {
+    if (layer < 0 || layer >= 4) return QString();
+    return voiceIdentity_[static_cast<std::size_t>(layer)].name;
 }
 
 void MainWindow::sendKorgControlProgram(int program, const QString& label) {

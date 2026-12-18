@@ -45,6 +45,26 @@ int KorgMidiRouter::effectiveVoiceVolume(int layer0To3) const {
     return layers_[static_cast<std::size_t>(layer0To3)].volume;
 }
 
+int KorgMidiRouter::voiceVolume(int layer0To3) const noexcept {
+    if (layer0To3 < 0 || layer0To3 >= 4) return 100;
+    return layers_[static_cast<std::size_t>(layer0To3)].volume;
+}
+
+bool KorgMidiRouter::voiceMuted(int layer0To3) const noexcept {
+    if (layer0To3 < 0 || layer0To3 >= 4) return false;
+    return layers_[static_cast<std::size_t>(layer0To3)].muted;
+}
+
+bool KorgMidiRouter::voiceSoloed(int layer0To3) const noexcept {
+    if (layer0To3 < 0 || layer0To3 >= 4) return false;
+    return layers_[static_cast<std::size_t>(layer0To3)].soloed;
+}
+
+int KorgMidiRouter::voiceOctave(int layer0To3) const noexcept {
+    if (layer0To3 < 0 || layer0To3 >= 4) return 0;
+    return layers_[static_cast<std::size_t>(layer0To3)].octaveShift;
+}
+
 void KorgMidiRouter::setVoiceVolume(int layer0To3, int volume0To127) {
     if (layer0To3 < 0 || layer0To3 >= 4) return;
     layers_[static_cast<std::size_t>(layer0To3)].volume = std::clamp(volume0To127, 0, 127);
