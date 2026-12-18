@@ -188,7 +188,27 @@ Configuração do teclado (exemplo Pa700; ajuste por modelo):
 - **Style Change** (trocar estilo via PC), **Tempo Lock** (não aplicar `setBpm` quando o arquivo carregado tem BPM diferente do atual), **Memory** (salvar/restaurar snapshot do arranjo do app — não envolve MIDI).
 - **Style selection** do Korg: somente com tabela de banco editável (`docs` vira configuração do usuário).
 
-**Fase 6 — Polimento**
+**Fase 6 — Padronização visual (UI) dos controles Korg (layout)** — A FAZER (proposta 2026-12-18)
+> Diagnóstico: os controles novos (SYNC STOP, BASS INV, MAN BASS, STS 1..4, TEMPO LOCK, MEMORY, STYLE CHG) foram
+> criados como `QPushButton` "crus" dentro do card GENERAL (VALUE/OCT-TR/BALANCE/MASTER) e ficaram **fora do padrão**
+> do sistema — que é o botão da barra inferior (`RhythmStrip::makeStripButton`): label acima (`hwStripLabel`) +
+> botão escuro (`hwStripBtn`) com **LED** (`hwLed`, `ledRole`, `ledOn`). Além disso espremeram o card GENERAL.
+
+1. **Extrair um componente reutilizável** `ui/widgets/HwStripButton.{hpp,cpp}` a partir da fábrica do `RhythmStrip`:
+   - label (`hwStripLabel`) + `QPushButton` (`hwStripBtn`) + `QFrame` LED (`hwLed`, `ledRole`, `ledOn`);
+   - modos: **Toggle** (LED aceso quando checked) e **Momentary** (LED aceso enquanto pressionado);
+   - estado `setAvailable(bool)` (desabilita + LED cinza), equivalente ao `refreshSectionVisuals` do strip;
+   - **mesmos objectNames/props** do strip → herda o QSS existente (`assets/styles/prosound_dark.qss`: `hwStripLabel`, `hwStripBtn`, `hwLed[ledOn][ledRole]`);
+   - o objectName de teste fica no `QPushButton` interno (`auxSyncStopBtn`, `auxBassInvBtn`, `auxManualBassBtn`, `auxSts1..4Btn`, `auxTempoLockBtn`, `auxMemoryBtn`, `auxStyleChangeBtn`) → E2E 4e/4f continuam passando.
+2. **PadsAuxPanel**: recriar os controles Korg com esse componente num **card dedicado "KORG CONTROLS"** (`QFrame#panelCard` + `QLabel#auxTitle`), em 3 linhas (mesma altura/led do strip; versão compacta ~28-34px):
+   - linha 1 (toggles, cor amber/verde): **SYNC STOP · BASS INV · MAN BASS**
+   - linha 2 (momentary, cor sky): **STS 1 · STS 2 · STS 3 · STS 4**
+   - linha 3: **TEMPO LOCK (toggle) · MEMORY (toggle) · STYLE CHG (momentary)**
+   - devolver espaço ao card GENERAL (VALUE/OCT-TR/BALANCE/MASTER) — no print ele ficou sem título e espremido.
+3. **Opcional (performance)**: mover **SYNC STOP** para a barra inferior, ao lado do **SYNC START** (toggle de performance; o resto continua no card).
+4. **Critérios de aceite**: paridade visual com a barra inferior (mesmo label/LED/altura), nenhum `QPushButton` sem LED nos controles novos, card GENERAL restaurado, screenshot 1366x768 sem sobreposição, E2E 4e/4f + CTest 23/23 verdes (Release e Debug).
+
+**Fase 7 — Polimento**
 - Testes E2E (tempo real com loopback MIDI virtual — loop MIDI); validação no hardware; atualizar skill `korg-style-engine-roadmap` e o README.
 
 ---
@@ -217,8 +237,9 @@ Configuração do teclado (exemplo Pa700; ajuste por modelo):
 - Testado: `KorgMidiStylePlayerTests` (novo bloco 10) — CC7 por trilha do arquivo, mute->0, restore, override e retorno ao estilo.
 - Falta da Fase 2: faders de volume (so mute por enquanto); opcao CC11 (Expression) no lugar de CC7.
 
-### Fase 3+
-Nao iniciada. Proximo: Fase 3 (FADE IN/OUT + TAP TEMPO + RESET) ou Fase 4 (SYNC STOP / MANUAL BASS / BASS INVERSION).
+### Fase 6 (UI/Layout) — A FAZER (proposta)
+- Diagnostico: SYNC STOP / BASS INV / MAN BASS / STS 1..4 / TEMPO LOCK / MEMORY / STYLE CHG estao em QPushButton crus no card GENERAL (fora do padrao `hwStripBtn`/`hwLed` da barra inferior) e espremeram o card.
+- Proposta: extrair `HwStripButton` (label + `hwStripBtn` + LED; toggle/momentary), recriar os controles num card "KORG CONTROLS" em 3 linhas com o padrao do strip; opcional mover SYNC STOP para junto do SYNC START; criterios: paridade visual + card GENERAL restaurado + E2E 4e/4f + CTest 23/23.
 
 ### Fase 3 (FADE IN/OUT, TAP TEMPO/RESET) — DONE
 - Player: `armFadeIn(ms)` / `startFadeOut(ms)` / `cancelFade()` (rampa de CC7 via `fadeGainPermille_`), `resetToBarStart()` (volta ao compasso 1), `scaledTrackVolume()` (volume x gain do fade).
