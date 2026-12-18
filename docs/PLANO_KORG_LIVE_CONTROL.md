@@ -231,3 +231,13 @@ Nao iniciada. Proximo: Fase 3 (FADE IN/OUT + TAP TEMPO + RESET) ou Fase 4 (SYNC 
 - Player: `setBassInversion(bool)` (OFF=baixo pela fundamental/root; ON=baixo pela nota mais grave/bass do acorde) e `setManualBassEnabled(bool)` (silencia a trilha Bass do estilo e toca uma nota manual no canal do Bass: 48 + pc, seguindo root/bass conforme BASS INVERSION). Libs de notas ativas/flush do canal mantidas.
 - MainWindow: SYNC STOP (toggle no PadsAuxPanel) — rastreia notas seguradas do MIDI IN (`kbdNotesHeld_[128]`); ao soltar a ultima tecla com o player tocando, desmarca/para o START/STOP. Toggles BASS INV / MAN BASS no PadsAuxPanel (objectNames auxBassInvBtn / auxManualBassBtn / auxSyncStopBtn).
 - Testes: `KorgMidiStylePlayerTests` bloco 12 (inversion ON/OFF, manual bass on/off e volta da linha do estilo); `P2_3E2ETests` cenario 4e (SYNC STOP para ao soltar a tecla + toggles). CTest 23/23 Release e Debug.
+
+### Fase 5 (STS 1..4, TEMPO LOCK, STYLE CHANGE, MEMORY) — DONE
+- PadsAuxPanel: botoes STS 1..4 (enviam PC 64..67 no Control channel), toggles TEMPO LOCK e MEMORY, botao STYLE CHG.
+- MainWindow:
+  - `sendKorgControlProgram(pc, label)` — no LIVE envia `sendProgramChange(korgControlChannel_, pc)`; em simulacao loga `SIM CTRL PC=..`. Canal Control default = MIDI 1 (0-based 0); os canais 9..16 sao das trilhas do estilo (PA700_SETUP secao 7). Config do canal ainda nao tem UI (constante/member).
+  - TEMPO LOCK: loadKorgStyleFile mantem o BPM atual quando o lock esta ON.
+  - STYLE CHANGE: guarda o path/index do estilo atual; o botao alterna atual <-> anterior.
+  - MEMORY: ligar guarda snapshot (BPM, volumes/mute/solo do MIDI 16, BASS INV, MAN BASS, SYNC STOP, TEMPO LOCK, AUTO FILL, variacao); desligar restaura (MixerPanel ganhou getter/setter de volume e setters de mute/solo; ChannelStrip ganhou volume()/setMuted/setSoloed; LcdPanel ganhou bpmValue()).
+- Testes: P2_3E2ETests cenario 4f (STS 1/4 no log `SIM CTRL PC=64/67`, TEMPO LOCK mantem BPM 300 ao recarregar, MEMORY restaura BPM salvo). CTest 23/23 Release e Debug.
+- Deixado para Fase 6: selecao de estilo no Korg via Bank+PC (tabela de bancos por modelo) e UI de configuracao do canal Control; validacao no Pa700.

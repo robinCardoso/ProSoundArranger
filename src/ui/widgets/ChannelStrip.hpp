@@ -127,6 +127,24 @@ public:
         }
     }
 
+    int volume() const { return fader_ ? fader_->value() : 0; }
+
+    void setMuted(bool muted) {
+        if (muteBtn_) {
+            muteBtn_->blockSignals(true);
+            muteBtn_->setChecked(muted);
+            muteBtn_->blockSignals(false);
+        }
+    }
+
+    void setSoloed(bool soloed) {
+        if (soloBtn_) {
+            soloBtn_->blockSignals(true);
+            soloBtn_->setChecked(soloed);
+            soloBtn_->blockSignals(false);
+        }
+    }
+
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override {
         if (watched == titleLabel_ && event->type() == QEvent::MouseButtonPress) {

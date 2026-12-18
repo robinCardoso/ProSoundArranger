@@ -72,6 +72,7 @@ private slots:
 private:
     void configureKorgStripForDocument(const core::KorgStyleDocument& doc);
     void refreshKorgMixerMutes();
+    void sendKorgControlProgram(int program, const QString& label);
     static QString korgElementName(int elementId);
 
     core::ArrangerCore& core_;
@@ -101,6 +102,26 @@ private:
     std::array<bool, 16> midiMixSolo_{};
     bool syncStopEnabled_{false};
     std::array<bool, 128> kbdNotesHeld_{};
+    int korgControlChannel_{0}; ///< canal Control (0-based; default 1 = MIDI ch1; 9..16 sao do estilo)
+    bool tempoLocked_{false};
+    QString currentStylePath_;
+    int currentStyleIndex_{0};
+    QString previousStylePath_;
+    int previousStyleIndex_{0};
+    struct KorgMemorySnapshot {
+        bool valid{false};
+        int bpm{120};
+        int variation{0};
+        std::array<int, 16> volumes{};
+        std::array<bool, 16> mute{};
+        std::array<bool, 16> solo{};
+        bool bassInv{false};
+        bool manualBass{false};
+        bool syncStop{false};
+        bool tempoLock{false};
+        bool autoFill{false};
+    };
+    KorgMemorySnapshot memorySnapshot_;
     qint64 lastTapMs_{0};
     int tapCount_{0};
     qint64 tapAccumMs_{0};

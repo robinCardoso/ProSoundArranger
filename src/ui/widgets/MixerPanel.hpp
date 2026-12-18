@@ -18,6 +18,9 @@ public:
     void setMidiChannelInstrument(int ch, const QString& name);
     void setMidiChannelActivity(int ch, int level);
     void setMidiChannelVolume(int ch, int value0To127);
+    int midiChannelVolume(int ch) const;
+    void setMidiChannelMute(int ch, bool muted);
+    void setMidiChannelSolo(int ch, bool soloed);
     void setVoiceInstrument(int layer0To3, const QString& name);
 
 signals:

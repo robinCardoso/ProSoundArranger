@@ -53,7 +53,7 @@ O app sempre manda os mesmos Bank/PC do arquivo; nao ha (ainda) edicao de timbre
 2. Carregue "Ballada 1" (FAVORITE01.STY) — o BPM deve aparecer como **0** (sem meta de tempo).
 3. Aperte START. Voce deve ouvir o ritmo no Pa700 sem tocar os botoes dele.
 4. Clique nos botoes INTRO/FILL/MAIN/ENDING no app — o Pa700 responde.
-5. Abra **Global > MIDI > MIDI OUT** e ligue o canal Control (ex.: 16) so se quiser o Pa700 como controlador remoto (opcional; nao necessario).
+5. Abra **Global > MIDI > MIDI OUT** e ligue o canal Control (ex.: 16) so se quiser o Pa700 como controlador remoto (opcional; nao necessario). Para **STS 1..4** do app, veja a secao 7 (Control no MIDI IN num canal livre, ex.: 1).
 6. Se nao sair som: confira canais (painel Track no pa700), volume global, e se o app esta no modo **LAB/Live** (simualcao logada vs. MIDI real — em Simulacao nao sai som no hardware!).
 
 ## 5. O que NAO funciona no Pa700 (limitacoes de hardware)
@@ -65,3 +65,12 @@ O app sempre manda os mesmos Bank/PC do arquivo; nao ha (ainda) edicao de timbre
 - OK: ritmo no app toca no Pa700 ao apertar START no app.
 - NOK silencioso: canais errados no MIDI IN; ou Pa700 com arranger interno ligado mas sem notas de baixo (o app envia as notas, nao acordes via Control).
 - OK parcial: alguns instrumentos fazem nada -> checar se o modelo Pa700 tem os bancos (ex. 121/64) para Bank MSB/LSB enviado; ajustar no app via `ENABLE_KORG_STYLE_CHANNEL_OVERRIDE` (futuro) ou remapear no Korg.
+## 7. Canal Control (STS 1..4) — Fase 5
+Os botoes **STS 1..4** do painel auxiliar enviam Program Change **64..67** no **Control channel** do Pa700
+(por manual: Bank+PC 64..67; com estilo ja selecionado basta o PC). No Pa700, o canal Control e configurado em
+`Global > MIDI > MIDI IN Channels` (um unico papel por canal).
+
+ATENCAO: os canais **9..16** estao ocupados pelas trilhas do estilo (Bass=9, Drum=10, Perc=11, Acc1..5=12..16).
+Portanto NAO use o 16 para Control — escolha um canal livre, ex.: **Control = 1**.
+O app envia por padrao no **canal MIDI 1** (0-based 0 = korgControlChannel_ no MainWindow).
+Se voce configurar outro no Pa700, ajuste o mesmo valor no app (constante/setter a expor na config).

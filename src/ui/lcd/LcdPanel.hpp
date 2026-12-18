@@ -25,6 +25,7 @@ public:
     explicit LcdPanel(bool audioBackendAvailable, bool audioInitialized, QWidget* parent = nullptr);
 
     void setBpmValue(int bpm);
+    int bpmValue() const;
     void setTransposeText(int transpose);
     void setChordText(const QString& chordName);
     void setStyleStateText(const QString& text);

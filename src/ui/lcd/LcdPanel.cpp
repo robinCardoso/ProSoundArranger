@@ -191,6 +191,10 @@ void LcdPanel::setBpmValue(int bpm) {
     }
 }
 
+int LcdPanel::bpmValue() const {
+    return bpmSpin_ ? bpmSpin_->value() : 0;
+}
+
 void LcdPanel::setTransposeText(int transpose) {
     if (octTrLabel_) {
         octTrLabel_->setText(QString("b/#: %1").arg(transpose));

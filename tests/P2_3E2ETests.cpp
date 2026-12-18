@@ -395,6 +395,56 @@ int main(int argc, char** argv) {
         }
     }
 
+    // (4f) FASE 5: STS 1..4 (Control), TEMPO LOCK, MEMORY (salvar/restaurar), STYLE CHG.
+    {
+        auto findBtn5 = [](const QString& name) -> QPushButton* {
+            for (QWidget* w : QApplication::allWidgets()) {
+                if (w->objectName() == name) {
+                    if (auto* b = qobject_cast<QPushButton*>(w)) return b;
+                }
+            }
+            return nullptr;
+        };
+        auto* sts1 = findBtn5(QStringLiteral("auxSts1Btn"));
+        auto* tempoLock = findBtn5(QStringLiteral("auxTempoLockBtn"));
+        auto* memory = findBtn5(QStringLiteral("auxMemoryBtn"));
+        auto* styleChg = findBtn5(QStringLiteral("auxStyleChangeBtn"));
+        check(sts1 && tempoLock && memory && styleChg,
+              QStringLiteral("controles STS/TEMPO LOCK/MEMORY/STYLE CHG presentes"));
+        win.clearSimulationLog();
+        if (sts1) QTest::mouseClick(sts1, Qt::LeftButton);
+        check(logHas(win.simulationLog(), QStringLiteral("CTRL PC=64"), QStringLiteral("STS 1")),
+              QStringLiteral("STS 1 envia PC 64 no Control channel (log)"));
+        win.clearSimulationLog();
+        if (auto* sts4 = findBtn5(QStringLiteral("auxSts4Btn"))) {
+            QTest::mouseClick(sts4, Qt::LeftButton);
+        }
+        check(logHas(win.simulationLog(), QStringLiteral("CTRL PC=67"), QStringLiteral("STS 4")),
+              QStringLiteral("STS 4 envia PC 67 no Control channel (log)"));
+
+        // TEMPO LOCK: com lock ON o BPM permanece ao recarregar o estilo (que tem tempo 0).
+        if (tempoLock) QTest::mouseClick(tempoLock, Qt::LeftButton);
+        QTest::qWait(20);
+        (void)win.loadKorgStyleFile(kFav1, 0);
+        QTest::qWait(40);
+        check(spin && spin->value() == 300,
+              QStringLiteral("TEMPO LOCK: BPM mantido (300) ao carregar (%1)")
+                  .arg(spin ? spin->value() : -1));
+        if (tempoLock) QTest::mouseClick(tempoLock, Qt::LeftButton); // desliga
+
+        // MEMORY: grava BPM/mixer/toggles; mudar BPM e restaurar volta ao valor salvo.
+        if (memory) {
+            QTest::mouseClick(memory, Qt::LeftButton); // ON = guarda
+            QTest::qWait(30);
+            if (spin) spin->setValue(200);
+            QTest::qWait(30);
+            QTest::mouseClick(memory, Qt::LeftButton); // OFF = restaura
+            QTest::qWait(60);
+            check(spin && spin->value() == 300,
+                  QStringLiteral("MEMORY: restaura BPM salvo (%1)").arg(spin ? spin->value() : -1));
+        }
+    }
+
     // (5) LIVE sem Korg: START bloqueado; FILL parado fica ARMADO (nao trava).
     win.setOperationMode(midi::OperationMode::LiveShow);
     win.setSimulateNoKorg(true); // em LiveShow a simulacao e forcada OFF

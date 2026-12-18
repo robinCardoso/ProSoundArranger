@@ -244,31 +244,69 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
 
     auxLayout->addWidget(new ChannelStrip("MASTER", "", "#ffffff", false, auxBox));
 
-    // Fase 4 - toggles Korg: SYNC STOP / BASS INVERSION / MANUAL BASS
+    // Fase 4/5 - controles Korg: SYNC STOP / BASS INVERSION / MANUAL BASS
     auto* korgToggleRow = new QHBoxLayout();
     korgToggleRow->setSpacing(6);
-    auto* syncStopBtn = new QPushButton(QStringLiteral("SYNC STOP"), auxBox);
-    syncStopBtn->setCheckable(true);
-    syncStopBtn->setObjectName(QStringLiteral("auxSyncStopBtn"));
-    syncStopBtn->setToolTip(QStringLiteral("Para o ritmo quando todas as teclas forem soltas"));
-    syncStopBtn->setMinimumHeight(24);
-    connect(syncStopBtn, &QPushButton::toggled, this, &PadsAuxPanel::syncStopToggled);
-    korgToggleRow->addWidget(syncStopBtn);
-    auto* bassInvBtn = new QPushButton(QStringLiteral("BASS INV"), auxBox);
-    bassInvBtn->setCheckable(true);
-    bassInvBtn->setObjectName(QStringLiteral("auxBassInvBtn"));
-    bassInvBtn->setToolTip(QStringLiteral("Baixo segue a nota mais grave do acorde (inversao) em vez da fundamental"));
-    bassInvBtn->setMinimumHeight(24);
-    connect(bassInvBtn, &QPushButton::toggled, this, &PadsAuxPanel::bassInversionToggled);
-    korgToggleRow->addWidget(bassInvBtn);
-    auto* manualBassBtn = new QPushButton(QStringLiteral("MAN BASS"), auxBox);
-    manualBassBtn->setCheckable(true);
-    manualBassBtn->setObjectName(QStringLiteral("auxManualBassBtn"));
-    manualBassBtn->setToolTip(QStringLiteral("Silencia o baixo do estilo e toca o baixo manual"));
-    manualBassBtn->setMinimumHeight(24);
-    connect(manualBassBtn, &QPushButton::toggled, this, &PadsAuxPanel::manualBassToggled);
-    korgToggleRow->addWidget(manualBassBtn);
+    syncStopBtn_ = new QPushButton(QStringLiteral("SYNC STOP"), auxBox);
+    syncStopBtn_->setCheckable(true);
+    syncStopBtn_->setObjectName(QStringLiteral("auxSyncStopBtn"));
+    syncStopBtn_->setToolTip(QStringLiteral("Para o ritmo quando todas as teclas forem soltas"));
+    syncStopBtn_->setMinimumHeight(24);
+    connect(syncStopBtn_, &QPushButton::toggled, this, &PadsAuxPanel::syncStopToggled);
+    korgToggleRow->addWidget(syncStopBtn_);
+    bassInvBtn_ = new QPushButton(QStringLiteral("BASS INV"), auxBox);
+    bassInvBtn_->setCheckable(true);
+    bassInvBtn_->setObjectName(QStringLiteral("auxBassInvBtn"));
+    bassInvBtn_->setToolTip(QStringLiteral("Baixo segue a nota mais grave do acorde ao inves da fundamental"));
+    bassInvBtn_->setMinimumHeight(24);
+    connect(bassInvBtn_, &QPushButton::toggled, this, &PadsAuxPanel::bassInversionToggled);
+    korgToggleRow->addWidget(bassInvBtn_);
+    manualBassBtn_ = new QPushButton(QStringLiteral("MAN BASS"), auxBox);
+    manualBassBtn_->setCheckable(true);
+    manualBassBtn_->setObjectName(QStringLiteral("auxManualBassBtn"));
+    manualBassBtn_->setToolTip(QStringLiteral("Silencia o baixo do estilo e toca o baixo manual"));
+    manualBassBtn_->setMinimumHeight(24);
+    connect(manualBassBtn_, &QPushButton::toggled, this, &PadsAuxPanel::manualBassToggled);
+    korgToggleRow->addWidget(manualBassBtn_);
     auxLayout->addLayout(korgToggleRow);
+
+    // Fase 5 - STS 1..4 (Control channel) + TEMPO LOCK / MEMORY / STYLE CHANGE
+    auto* stsRow = new QHBoxLayout();
+    stsRow->setSpacing(6);
+    for (int i = 0; i < 4; ++i) {
+        auto* b = new QPushButton(QStringLiteral("STS %1").arg(i + 1), auxBox);
+        b->setObjectName(QStringLiteral("auxSts%1Btn").arg(i + 1));
+        b->setToolTip(QStringLiteral("Seleciona STS %1 no KORG (PC %2 no canal Control)").arg(i + 1).arg(64 + i));
+        b->setMinimumHeight(24);
+        connect(b, &QPushButton::clicked, this, [this, i]() { emit stsSelected(i); });
+        stsBtns_[static_cast<std::size_t>(i)] = b;
+        stsRow->addWidget(b);
+    }
+    auxLayout->addLayout(stsRow);
+
+    auto* extraRow = new QHBoxLayout();
+    extraRow->setSpacing(6);
+    tempoLockBtn_ = new QPushButton(QStringLiteral("TEMPO LOCK"), auxBox);
+    tempoLockBtn_->setCheckable(true);
+    tempoLockBtn_->setObjectName(QStringLiteral("auxTempoLockBtn"));
+    tempoLockBtn_->setToolTip(QStringLiteral("Mantem o BPM ao carregar outro estilo"));
+    tempoLockBtn_->setMinimumHeight(24);
+    connect(tempoLockBtn_, &QPushButton::toggled, this, &PadsAuxPanel::tempoLockToggled);
+    extraRow->addWidget(tempoLockBtn_);
+    memoryBtn_ = new QPushButton(QStringLiteral("MEMORY"), auxBox);
+    memoryBtn_->setCheckable(true);
+    memoryBtn_->setObjectName(QStringLiteral("auxMemoryBtn"));
+    memoryBtn_->setToolTip(QStringLiteral("Liga: guarda BPM/mixer/toggles. Desliga: restaura"));
+    memoryBtn_->setMinimumHeight(24);
+    connect(memoryBtn_, &QPushButton::toggled, this, &PadsAuxPanel::memoryToggled);
+    extraRow->addWidget(memoryBtn_);
+    styleChangeBtn_ = new QPushButton(QStringLiteral("STYLE CHG"), auxBox);
+    styleChangeBtn_->setObjectName(QStringLiteral("auxStyleChangeBtn"));
+    styleChangeBtn_->setToolTip(QStringLiteral("Alterna entre o estilo atual e o anterior"));
+    styleChangeBtn_->setMinimumHeight(24);
+    connect(styleChangeBtn_, &QPushButton::clicked, this, &PadsAuxPanel::styleChangeRequested);
+    extraRow->addWidget(styleChangeBtn_);
+    auxLayout->addLayout(extraRow);
     auxLayout->addStretch(1);
     auxCol->addWidget(auxBox, 1);
 }

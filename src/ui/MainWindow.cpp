@@ -319,6 +319,90 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         if (korgStylePlayer_) korgStylePlayer_->setManualBassEnabled(enabled);
         qWarning() << "[MANUAL BASS]" << (enabled ? "ON" : "OFF");
     });
+
+    connect(padsAuxPanel, &PadsAuxPanel::stsSelected, this, [this](int idx) {
+        sendKorgControlProgram(64 + idx, QStringLiteral("STS %1").arg(idx + 1));
+    });
+    connect(padsAuxPanel, &PadsAuxPanel::tempoLockToggled, this, [this](bool enabled) {
+        tempoLocked_ = enabled;
+        qWarning() << "[TEMPO LOCK]" << (enabled ? "ON" : "OFF");
+    });
+    connect(padsAuxPanel, &PadsAuxPanel::styleChangeRequested, this, [this]() {
+        if (previousStylePath_.isEmpty()) {
+            qWarning() << "[STYLE CHANGE] sem estilo anterior";
+            return;
+        }
+        const QString target = previousStylePath_;
+        const int idx = previousStyleIndex_;
+        if (!loadKorgStyleFile(target, idx)) {
+            qWarning() << "[STYLE CHANGE] falha ao carregar" << target;
+        } else {
+            qWarning() << "[STYLE CHANGE] ->" << target;
+        }
+    });
+    connect(padsAuxPanel, &PadsAuxPanel::memoryToggled, this, [this, padsAuxPanel](bool on) {
+        if (on) {
+            KorgMemorySnapshot s;
+            s.valid = true;
+            s.bpm = lcdPanel_ ? lcdPanel_->bpmValue() : 0;
+            s.variation = korgStylePlayer_ ? korgStylePlayer_->activeVariation() : 0;
+            for (int ch = 0; ch < 16; ++ch) {
+                s.volumes[static_cast<std::size_t>(ch)] =
+                    mixerPanel_ ? mixerPanel_->midiChannelVolume(ch) : 100;
+            }
+            s.mute = midiMixMute_;
+            s.solo = midiMixSolo_;
+            s.bassInv = korgStylePlayer_ ? korgStylePlayer_->bassInversion() : false;
+            s.manualBass = korgStylePlayer_ ? korgStylePlayer_->manualBassEnabled() : false;
+            s.syncStop = syncStopEnabled_;
+            s.tempoLock = tempoLocked_;
+            s.autoFill = rhythmStrip_ && rhythmStrip_->autoFillEnabled();
+            memorySnapshot_ = s;
+            qWarning() << "[MEMORY] guardado (BPM" << s.bpm << "var" << s.variation << ")";
+        } else if (memorySnapshot_.valid) {
+            const KorgMemorySnapshot& s = memorySnapshot_;
+            if (lcdPanel_) {
+                lcdPanel_->setBpmValue(s.bpm);
+                emit lcdPanel_->bpmChanged(s.bpm);
+            }
+            if (mixerPanel_) {
+                for (int ch = 0; ch < 16; ++ch) {
+                    mixerPanel_->setMidiChannelVolume(ch, s.volumes[static_cast<std::size_t>(ch)]);
+                }
+                for (int ch = 8; ch <= 15; ++ch) {
+                    mixerPanel_->setMidiChannelMute(ch, s.mute[static_cast<std::size_t>(ch)]);
+                    mixerPanel_->setMidiChannelSolo(ch, s.solo[static_cast<std::size_t>(ch)]);
+                    if (korgStylePlayer_) {
+                        korgStylePlayer_->setTrackVolumeByChannel(
+                            ch, s.volumes[static_cast<std::size_t>(ch)]);
+                    }
+                }
+            }
+            midiMixMute_ = s.mute;
+            midiMixSolo_ = s.solo;
+            refreshKorgMixerMutes();
+            syncStopEnabled_ = s.syncStop;
+            tempoLocked_ = s.tempoLock;
+            if (auto* ob = padsAuxPanel->syncStopButton()) ob->setChecked(s.syncStop);
+            if (auto* ob = padsAuxPanel->bassInvButton()) ob->setChecked(s.bassInv);
+            if (auto* ob = padsAuxPanel->manualBassButton()) ob->setChecked(s.manualBass);
+            if (auto* ob = padsAuxPanel->tempoLockButton()) ob->setChecked(s.tempoLock);
+            if (rhythmStrip_ && rhythmStrip_->autoFillButton()) {
+                rhythmStrip_->autoFillButton()->setChecked(s.autoFill);
+            }
+            if (korgStylePlayer_) {
+                const int v = std::clamp(s.variation, 0, 3);
+                const auto varId = static_cast<core::KorgStyleElementId>(v);
+                if (korgStylePlayer_->isPlaying()) {
+                    korgStylePlayer_->setActiveElement(varId);
+                } else {
+                    korgStylePlayer_->setActiveElementImmediate(varId);
+                    if (rhythmStrip_) rhythmStrip_->setActiveElement(v);
+                }
+            }
+            qWarning() << "[MEMORY] restaurado";
+        }
+    });
     connect(padsAuxPanel, &PadsAuxPanel::transposeChanged, lcdPanel_, &LcdPanel::setTransposeText);
     connect(lcdPanel_, &LcdPanel::testToneToggled, this, [this](bool checked) {
         core_.setTestToneEnabled(checked);
@@ -2664,11 +2748,35 @@ void MainWindow::refreshKorgMixerMutes() {
     }
 }
 
+void MainWindow::sendKorgControlProgram(int program, const QString& label) {
+    if (simulateNoKorg_ || !midiOutput_ || !midiOutput_->isOpen()) {
+        const QString line = QStringLiteral("SIM CTRL PC=%1 (%2) ch=%3")
+                                 .arg(program)
+                                 .arg(label)
+                                 .arg(korgControlChannel_ + 1);
+        simulationLog_.append(line);
+        if (simulationLog_.size() > 4000) simulationLog_.removeFirst();
+        qWarning().noquote() << line;
+        return;
+    }
+    midiOutput_->sendProgramChange(korgControlChannel_, program);
+    qWarning().noquote()
+        << QStringLiteral("[CTRL] PC=%1 (%2) ch=%3").arg(program).arg(label).arg(korgControlChannel_ + 1);
+}
+
 bool MainWindow::loadKorgStyleFile(const QString& styFilePath, int internalIndex) {
+    const int bpmBefore = lcdPanel_ ? lcdPanel_->bpmValue() : 0;
     core::KorgStyleBank bank;
     if (!bank.loadFromFile(styFilePath)) {
         return false;
     }
+    // Fase 5: guarda o estilo anterior (STYLE CHANGE) e o BPM atual (TEMPO LOCK).
+    if (styFilePath != currentStylePath_ || internalIndex != currentStyleIndex_) {
+        previousStylePath_ = currentStylePath_;
+        previousStyleIndex_ = currentStyleIndex_;
+    }
+    currentStylePath_ = styFilePath;
+    currentStyleIndex_ = internalIndex;
     const auto doc = bank.parseStyleByIndex(internalIndex);
     if (korgStylePlayer_) {
         korgStylePlayer_->setDocument(doc, midi::MappingTrustStatus::Verified);
@@ -2678,9 +2786,14 @@ bool MainWindow::loadKorgStyleFile(const QString& styFilePath, int internalIndex
         rhythmStrip_->setStyleLoaded(true);
     }
     if (lcdPanel_) {
-        lcdPanel_->setBpmValue(doc.tempoBpm);
+        // Fase 5 - TEMPO LOCK: com lock ON, mantem o BPM atual ao carregar outro estilo.
+        const int targetBpm = tempoLocked_ ? bpmBefore : doc.tempoBpm;
+        lcdPanel_->setBpmValue(targetBpm);
         // Nome do ritmo no LCD (nunca sobrescrito por clique de secao).
         lcdPanel_->setStyleStateText(QFileInfo(styFilePath).completeBaseName());
+        if (tempoLocked_ && korgStylePlayer_) {
+            korgStylePlayer_->setBpm(targetBpm > 0 ? targetBpm : 120);
+        }
     }
     if (mixerPanel_) {
         // Nomes das trilhas do estilo nos canais do MIXER MIDI 16 (CH 9..16 = indice 8..15).

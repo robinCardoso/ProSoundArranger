@@ -241,6 +241,25 @@ void MixerPanel::setMidiChannelVolume(int ch, int value0To127) {
     }
 }
 
+int MixerPanel::midiChannelVolume(int ch) const {
+    if (ch >= 0 && ch < 16 && midiStrips_[static_cast<std::size_t>(ch)]) {
+        return midiStrips_[static_cast<std::size_t>(ch)]->volume();
+    }
+    return 100;
+}
+
+void MixerPanel::setMidiChannelMute(int ch, bool muted) {
+    if (ch >= 0 && ch < 16 && midiStrips_[static_cast<std::size_t>(ch)]) {
+        midiStrips_[static_cast<std::size_t>(ch)]->setMuted(muted);
+    }
+}
+
+void MixerPanel::setMidiChannelSolo(int ch, bool soloed) {
+    if (ch >= 0 && ch < 16 && midiStrips_[static_cast<std::size_t>(ch)]) {
+        midiStrips_[static_cast<std::size_t>(ch)]->setSoloed(soloed);
+    }
+}
+
 void MixerPanel::setVoiceInstrument(int layer0To3, const QString& name) {
     if (layer0To3 >= 0 && layer0To3 < 4 && voiceStrips_[static_cast<std::size_t>(layer0To3)]) {
         voiceStrips_[static_cast<std::size_t>(layer0To3)]->setInstrumentName(name);
