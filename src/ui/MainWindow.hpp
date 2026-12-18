@@ -34,6 +34,8 @@ class KorgMidiRouter;
 namespace prosound::ui {
 
 class MixerPanel;
+class PadsAuxPanel;
+class RegistrationBar;
 
 class LcdPanel;
 class RhythmStrip;
@@ -70,9 +72,28 @@ private slots:
     void syncKorgSectionState();
 
 private:
+    struct KorgMemorySnapshot {
+        bool valid{false};
+        int bpm{120};
+        int variation{0};
+        std::array<int, 16> volumes{};
+        std::array<bool, 16> mute{};
+        std::array<bool, 16> solo{};
+        bool bassInv{false};
+        bool manualBass{false};
+        bool syncStop{false};
+        bool tempoLock{false};
+        bool autoFill{false};
+    };
+
     void configureKorgStripForDocument(const core::KorgStyleDocument& doc);
     void refreshKorgMixerMutes();
     void sendKorgControlProgram(int program, const QString& label);
+    KorgMemorySnapshot captureKorgSnapshot() const;
+    void applyKorgSnapshot(const KorgMemorySnapshot& s, bool freezeBpmAndMixer);
+    void handleRegistrationSlot(int slot0To9);
+    void loadRegistrations();
+    void saveRegistrations();
     static QString korgElementName(int elementId);
 
     core::ArrangerCore& core_;
@@ -108,20 +129,14 @@ private:
     int currentStyleIndex_{0};
     QString previousStylePath_;
     int previousStyleIndex_{0};
-    struct KorgMemorySnapshot {
-        bool valid{false};
-        int bpm{120};
-        int variation{0};
-        std::array<int, 16> volumes{};
-        std::array<bool, 16> mute{};
-        std::array<bool, 16> solo{};
-        bool bassInv{false};
-        bool manualBass{false};
-        bool syncStop{false};
-        bool tempoLock{false};
-        bool autoFill{false};
-    };
+
     KorgMemorySnapshot memorySnapshot_;
+    PadsAuxPanel* padsAuxPanel_{nullptr};
+    RegistrationBar* regBar_{nullptr};
+    std::array<std::array<KorgMemorySnapshot, 10>, 10> regMemory_{};
+    int currentRegBank_{0};
+    bool registrationArmed_{false};
+    bool registrationFreeze_{false};
     qint64 lastTapMs_{0};
     int tapCount_{0};
     qint64 tapAccumMs_{0};

@@ -90,10 +90,14 @@ RegistrationBar::RegistrationBar(QWidget* lcdReference, QWidget* parent) : QFram
             const int col = i / 5;
             auto* bBtn = new QPushButton(QString("Bank %1").arg(i + 1), &dlg);
             bBtn->setCheckable(true);
-            bBtn->setChecked(i == 0);
+            bBtn->setChecked(i == currentBank_);
             bBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
             bBtn->setObjectName("regBankSlotBtn");
             bankGroup->addButton(bBtn, i + 1);
+            connect(bBtn, &QPushButton::clicked, this, [this, i]() {
+                currentBank_ = i;
+                emit bankChanged(i);
+            });
             bankGrid->addWidget(bBtn, row, col);
         }
         layout->addLayout(bankGrid, 1);
@@ -104,7 +108,12 @@ RegistrationBar::RegistrationBar(QWidget* lcdReference, QWidget* parent) : QFram
         auto* renameBtn = new QPushButton("Renomear", &dlg);
         auto* deleteBtn = new QPushButton("Excluir", &dlg);
         auto* closeBtn = new QPushButton("Fechar", &dlg);
+        connect(saveBtn, &QPushButton::clicked, this, &RegistrationBar::saveRequested);
         connect(closeBtn, &QPushButton::clicked, &dlg, &QDialog::accept);
+        renameBtn->setEnabled(false);
+        deleteBtn->setEnabled(false);
+        renameBtn->setToolTip("Em breve");
+        deleteBtn->setToolTip("Em breve");
         actionsRow->addWidget(saveBtn);
         actionsRow->addWidget(renameBtn);
         actionsRow->addWidget(deleteBtn);
@@ -115,17 +124,64 @@ RegistrationBar::RegistrationBar(QWidget* lcdReference, QWidget* parent) : QFram
         dlg.exec();
     });
 
-    makeRegButton("MEMORY", "#ef5350", true);
+    memoryBtn_ = makeRegButton("MEMORY", "#ef5350", true);
+    connect(memoryBtn_, &QPushButton::toggled, this, &RegistrationBar::memoryToggled);
 
     auto* regGroup = new QButtonGroup(this);
     regGroup->setExclusive(true);
     for (int i = 1; i <= 10; ++i) {
         auto* slotBtn = makeRegButton(QString::number(i), "#29b6f6", true);
-        slotBtn->setChecked(i == 1);
+        slotBtns_[static_cast<std::size_t>(i - 1)] = slotBtn;
         regGroup->addButton(slotBtn, i);
+        connect(slotBtn, &QPushButton::clicked, this, [this, i]() {
+            selectedSlot_ = i - 1;
+            emit slotTriggered(i - 1);
+        });
     }
 
-    makeRegButton("FREEZE", "#4fc3f7", true);
+    freezeBtn_ = makeRegButton("FREEZE", "#4fc3f7", true);
+    connect(freezeBtn_, &QPushButton::toggled, this, &RegistrationBar::freezeToggled);
+}
+
+void RegistrationBar::setCurrentBank(int bank0To9) {
+    currentBank_ = (bank0To9 < 0) ? 0 : (bank0To9 > 9 ? 9 : bank0To9);
+}
+
+void RegistrationBar::setMemoryArmed(bool armed) {
+    if (!memoryBtn_) return;
+    memoryBtn_->blockSignals(true);
+    memoryBtn_->setChecked(armed);
+    memoryBtn_->blockSignals(false);
+}
+
+bool RegistrationBar::memoryArmed() const noexcept {
+    return memoryBtn_ && memoryBtn_->isChecked();
+}
+
+void RegistrationBar::setFreeze(bool frozen) {
+    if (!freezeBtn_) return;
+    freezeBtn_->blockSignals(true);
+    freezeBtn_->setChecked(frozen);
+    freezeBtn_->blockSignals(false);
+}
+
+bool RegistrationBar::freezeEnabled() const noexcept {
+    return freezeBtn_ && freezeBtn_->isChecked();
+}
+
+void RegistrationBar::selectSlot(int slot0To9) {
+    if (slot0To9 < 0 || slot0To9 > 9) return;
+    selectedSlot_ = slot0To9;
+    if (QPushButton* b = slotBtns_[static_cast<std::size_t>(slot0To9)]) {
+        b->blockSignals(true);
+        b->setChecked(true);
+        b->blockSignals(false);
+    }
+}
+
+QPushButton* RegistrationBar::slotButton(int slot0To9) const {
+    if (slot0To9 < 0 || slot0To9 > 9) return nullptr;
+    return slotBtns_[static_cast<std::size_t>(slot0To9)];
 }
 
 } // namespace prosound::ui

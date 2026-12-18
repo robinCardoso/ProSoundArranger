@@ -10,6 +10,7 @@
 #include "midi/MidiInputManager.hpp"
 #include "ui/MainWindow.hpp"
 #include "ui/widgets/PadsAuxPanel.hpp"
+#include "ui/widgets/RegistrationBar.hpp"
 #include "ui/widgets/RhythmStrip.hpp"
 
 #include <cstdio>
@@ -401,7 +402,7 @@ int main(int argc, char** argv) {
         auto* pads = findPadsPanel();
         auto* sts1 = pads ? pads->stsButton(0) : nullptr;
         auto* tempoLock = pads ? pads->tempoLockButton() : nullptr;
-        auto* memory = pads ? pads->memoryButton() : nullptr;
+        auto* memory = pads ? pads->snapshotButton() : nullptr;
         auto* styleChg = pads ? pads->styleChangeButton() : nullptr;
         check(sts1 && tempoLock && memory && styleChg,
               QStringLiteral("controles STS/TEMPO LOCK/MEMORY/STYLE CHG presentes"));
@@ -435,7 +436,55 @@ int main(int argc, char** argv) {
             QTest::mouseClick(memory, Qt::LeftButton); // OFF = restaura
             QTest::qWait(60);
             check(spin && spin->value() == 300,
-                  QStringLiteral("MEMORY: restaura BPM salvo (%1)").arg(spin ? spin->value() : -1));
+                  QStringLiteral("SNAPSHOT: restaura BPM salvo (%1)").arg(spin ? spin->value() : -1));
+        }
+    }
+
+    // (4g) FASE 8: Registration Memory (RegistrationBar): MEMORY arma gravacao em slot,
+    //      recall restaura e FREEZE mantem BPM/mixer.
+    {
+        auto* rb = []() -> ui::RegistrationBar* {
+            for (QWidget* w : QApplication::allWidgets()) {
+                if (auto* r = qobject_cast<ui::RegistrationBar*>(w)) return r;
+            }
+            return nullptr;
+        }();
+        check(rb != nullptr, QStringLiteral("RegistrationBar encontrada"));
+        if (rb) {
+            auto* memBtn = rb->memoryButton();
+            auto* slot1 = rb->slotButton(0);
+            auto* freezeBtn = rb->freezeButton();
+            check(memBtn && slot1 && freezeBtn,
+                  QStringLiteral("RegistrationBar: MEMORY / slot 1 / FREEZE acessiveis"));
+            if (spin) spin->setValue(300);
+            QTest::qWait(30);
+            // MEMORY armado -> clicar slot 1 grava e desarma
+            QTest::mouseClick(memBtn, Qt::LeftButton);
+            QTest::qWait(20);
+            check(memBtn->isChecked(), QStringLiteral("REG: MEMORY armado (aceso)"));
+            QTest::mouseClick(slot1, Qt::LeftButton);
+            QTest::qWait(40);
+            check(!memBtn->isChecked(), QStringLiteral("REG: MEMORY desarma apos gravar"));
+            // mudar BPM para 200 e clicar slot 1 -> recall volta 300
+            if (spin) spin->setValue(200);
+            QTest::qWait(30);
+            QTest::mouseClick(slot1, Qt::LeftButton);
+            QTest::qWait(60);
+            check(spin && spin->value() == 300,
+                  QStringLiteral("REG: slot 1 restaura BPM 300 (%1)").arg(spin ? spin->value() : -1));
+            // FREEZE ON -> recall nao muda o BPM (mantem 250)
+            QTest::mouseClick(freezeBtn, Qt::LeftButton);
+            QTest::qWait(20);
+            if (spin) spin->setValue(250);
+            QTest::qWait(30);
+            QTest::mouseClick(slot1, Qt::LeftButton);
+            QTest::qWait(60);
+            check(spin && spin->value() == 250,
+                  QStringLiteral("REG: FREEZE mantem BPM 250 no recall (%1)").arg(spin ? spin->value() : -1));
+            QTest::mouseClick(freezeBtn, Qt::LeftButton); // desliga freeze
+            QTest::qWait(20);
+            if (spin) spin->setValue(300);
+            QTest::qWait(20);
         }
     }
 

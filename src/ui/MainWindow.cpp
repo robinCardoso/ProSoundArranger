@@ -28,6 +28,8 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
+#include <QFile>
+#include <QJsonArray>
 #include <QPushButton>
 #include <QFileInfo>
 #include <QInputDialog>
@@ -93,6 +95,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
     auto* mixerPanel = new MixerPanel(leftWorkspace);
     mixerPanel_ = mixerPanel;
     auto* padsAuxPanel = new PadsAuxPanel(leftWorkspace);
+    padsAuxPanel_ = padsAuxPanel;
     leftGrid->addWidget(mixerPanel, 5);
     leftGrid->addWidget(padsAuxPanel, 4);
 
@@ -126,6 +129,7 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
         dlg.exec();
     });
     auto* regBar = new RegistrationBar(lcdPanel_, rightColumn);
+    regBar_ = regBar;
     rightColLayout->addWidget(lcdPanel_, 1);
     rightColLayout->addWidget(regBar, 0);
 
@@ -336,69 +340,42 @@ MainWindow::MainWindow(core::ArrangerCore& core, audio::AudioEngine& audio, QWid
             qWarning() << "[STYLE CHANGE] ->" << target;
         }
     });
-    connect(padsAuxPanel, &PadsAuxPanel::memoryToggled, this, [this, padsAuxPanel](bool on) {
+    connect(padsAuxPanel, &PadsAuxPanel::snapshotToggled, this, [this](bool on) {
         if (on) {
-            KorgMemorySnapshot s;
-            s.valid = true;
-            s.bpm = lcdPanel_ ? lcdPanel_->bpmValue() : 0;
-            s.variation = korgStylePlayer_ ? korgStylePlayer_->activeVariation() : 0;
-            for (int ch = 0; ch < 16; ++ch) {
-                s.volumes[static_cast<std::size_t>(ch)] =
-                    mixerPanel_ ? mixerPanel_->midiChannelVolume(ch) : 100;
-            }
-            s.mute = midiMixMute_;
-            s.solo = midiMixSolo_;
-            s.bassInv = korgStylePlayer_ ? korgStylePlayer_->bassInversion() : false;
-            s.manualBass = korgStylePlayer_ ? korgStylePlayer_->manualBassEnabled() : false;
-            s.syncStop = syncStopEnabled_;
-            s.tempoLock = tempoLocked_;
-            s.autoFill = rhythmStrip_ && rhythmStrip_->autoFillEnabled();
-            memorySnapshot_ = s;
-            qWarning() << "[MEMORY] guardado (BPM" << s.bpm << "var" << s.variation << ")";
+            memorySnapshot_ = captureKorgSnapshot();
+            qWarning() << "[SNAPSHOT] guardado (BPM" << memorySnapshot_.bpm << "var"
+                       << memorySnapshot_.variation << ")";
         } else if (memorySnapshot_.valid) {
-            const KorgMemorySnapshot& s = memorySnapshot_;
-            if (lcdPanel_) {
-                lcdPanel_->setBpmValue(s.bpm);
-                emit lcdPanel_->bpmChanged(s.bpm);
-            }
-            if (mixerPanel_) {
-                for (int ch = 0; ch < 16; ++ch) {
-                    mixerPanel_->setMidiChannelVolume(ch, s.volumes[static_cast<std::size_t>(ch)]);
-                }
-                for (int ch = 8; ch <= 15; ++ch) {
-                    mixerPanel_->setMidiChannelMute(ch, s.mute[static_cast<std::size_t>(ch)]);
-                    mixerPanel_->setMidiChannelSolo(ch, s.solo[static_cast<std::size_t>(ch)]);
-                    if (korgStylePlayer_) {
-                        korgStylePlayer_->setTrackVolumeByChannel(
-                            ch, s.volumes[static_cast<std::size_t>(ch)]);
-                    }
-                }
-            }
-            midiMixMute_ = s.mute;
-            midiMixSolo_ = s.solo;
-            refreshKorgMixerMutes();
-            syncStopEnabled_ = s.syncStop;
-            tempoLocked_ = s.tempoLock;
-            if (auto* ob = rhythmStrip_ ? rhythmStrip_->syncStopButton() : nullptr) ob->setChecked(s.syncStop);
-            if (auto* ob = padsAuxPanel->bassInvButton()) ob->setChecked(s.bassInv);
-            if (auto* ob = padsAuxPanel->manualBassButton()) ob->setChecked(s.manualBass);
-            if (auto* ob = padsAuxPanel->tempoLockButton()) ob->setChecked(s.tempoLock);
-            if (rhythmStrip_ && rhythmStrip_->autoFillButton()) {
-                rhythmStrip_->autoFillButton()->setChecked(s.autoFill);
-            }
-            if (korgStylePlayer_) {
-                const int v = std::clamp(s.variation, 0, 3);
-                const auto varId = static_cast<core::KorgStyleElementId>(v);
-                if (korgStylePlayer_->isPlaying()) {
-                    korgStylePlayer_->setActiveElement(varId);
-                } else {
-                    korgStylePlayer_->setActiveElementImmediate(varId);
-                    if (rhythmStrip_) rhythmStrip_->setActiveElement(v);
-                }
-            }
-            qWarning() << "[MEMORY] restaurado";
+            applyKorgSnapshot(memorySnapshot_, false);
+            qWarning() << "[SNAPSHOT] restaurado";
         }
     });
+
+    // --- Registration Memory (RegistrationBar): MEMORY arma gravacao; slot 1..10 grava/recall ---
+    if (regBar_) {
+        connect(regBar_, &RegistrationBar::memoryToggled, this, [this](bool armed) {
+            registrationArmed_ = armed;
+            qWarning() << "[REG] MEMORY"
+                       << (armed ? "armado (clique 1..10 para gravar)" : "off (1..10 restaura)");
+        });
+        connect(regBar_, &RegistrationBar::freezeToggled, this, [this](bool frozen) {
+            registrationFreeze_ = frozen;
+            qWarning() << "[REG] FREEZE" << (frozen ? "ON (recall mantem BPM/mixer)" : "off");
+        });
+        connect(regBar_, &RegistrationBar::slotTriggered, this, [this](int slot) {
+            handleRegistrationSlot(slot);
+        });
+        connect(regBar_, &RegistrationBar::bankChanged, this, [this](int bank) {
+            currentRegBank_ = bank;
+            qWarning() << "[REG] banco" << (bank + 1);
+        });
+        connect(regBar_, &RegistrationBar::saveRequested, this, [this]() {
+            saveRegistrations();
+            qWarning() << "[REG] salvo em registrations.json";
+        });
+        loadRegistrations();
+        regBar_->setCurrentBank(currentRegBank_);
+    }
     connect(padsAuxPanel, &PadsAuxPanel::transposeChanged, lcdPanel_, &LcdPanel::setTransposeText);
     connect(lcdPanel_, &LcdPanel::testToneToggled, this, [this](bool checked) {
         core_.setTestToneEnabled(checked);
@@ -2745,6 +2722,181 @@ void MainWindow::refreshKorgMixerMutes() {
         const bool muted = anySolo ? !midiMixSolo_[static_cast<std::size_t>(ch)]
                                    : midiMixMute_[static_cast<std::size_t>(ch)];
         korgStylePlayer_->setTrackMuteByChannel(ch, muted);
+    }
+}
+
+MainWindow::KorgMemorySnapshot MainWindow::captureKorgSnapshot() const {
+    KorgMemorySnapshot s;
+    s.valid = true;
+    s.bpm = lcdPanel_ ? lcdPanel_->bpmValue() : 0;
+    s.variation = korgStylePlayer_ ? korgStylePlayer_->activeVariation() : 0;
+    for (int ch = 0; ch < 16; ++ch) {
+        s.volumes[static_cast<std::size_t>(ch)] =
+            mixerPanel_ ? mixerPanel_->midiChannelVolume(ch) : 100;
+    }
+    s.mute = midiMixMute_;
+    s.solo = midiMixSolo_;
+    s.bassInv = korgStylePlayer_ ? korgStylePlayer_->bassInversion() : false;
+    s.manualBass = korgStylePlayer_ ? korgStylePlayer_->manualBassEnabled() : false;
+    s.syncStop = syncStopEnabled_;
+    s.tempoLock = tempoLocked_;
+    s.autoFill = rhythmStrip_ && rhythmStrip_->autoFillEnabled();
+    return s;
+}
+
+void MainWindow::applyKorgSnapshot(const KorgMemorySnapshot& s, bool freezeBpmAndMixer) {
+    if (!freezeBpmAndMixer && lcdPanel_) {
+        lcdPanel_->setBpmValue(s.bpm);
+        emit lcdPanel_->bpmChanged(s.bpm);
+    }
+    if (!freezeBpmAndMixer && mixerPanel_) {
+        for (int ch = 0; ch < 16; ++ch) {
+            mixerPanel_->setMidiChannelVolume(ch, s.volumes[static_cast<std::size_t>(ch)]);
+        }
+        for (int ch = 8; ch <= 15; ++ch) {
+            mixerPanel_->setMidiChannelMute(ch, s.mute[static_cast<std::size_t>(ch)]);
+            mixerPanel_->setMidiChannelSolo(ch, s.solo[static_cast<std::size_t>(ch)]);
+            if (korgStylePlayer_) {
+                korgStylePlayer_->setTrackVolumeByChannel(
+                    ch, s.volumes[static_cast<std::size_t>(ch)]);
+            }
+        }
+        midiMixMute_ = s.mute;
+        midiMixSolo_ = s.solo;
+        refreshKorgMixerMutes();
+    }
+    syncStopEnabled_ = s.syncStop;
+    tempoLocked_ = s.tempoLock;
+    if (auto* ob = rhythmStrip_ ? rhythmStrip_->syncStopButton() : nullptr) {
+        ob->setChecked(s.syncStop);
+    }
+    if (auto* ob = padsAuxPanel_ ? padsAuxPanel_->bassInvButton() : nullptr) {
+        ob->setChecked(s.bassInv);
+    }
+    if (auto* ob = padsAuxPanel_ ? padsAuxPanel_->manualBassButton() : nullptr) {
+        ob->setChecked(s.manualBass);
+    }
+    if (auto* ob = padsAuxPanel_ ? padsAuxPanel_->tempoLockButton() : nullptr) {
+        ob->setChecked(s.tempoLock);
+    }
+    if (rhythmStrip_ && rhythmStrip_->autoFillButton()) {
+        rhythmStrip_->autoFillButton()->setChecked(s.autoFill);
+    }
+    if (korgStylePlayer_) {
+        const int v = std::clamp(s.variation, 0, 3);
+        const auto varId = static_cast<core::KorgStyleElementId>(v);
+        if (korgStylePlayer_->isPlaying()) {
+            korgStylePlayer_->setActiveElement(varId);
+        } else {
+            korgStylePlayer_->setActiveElementImmediate(varId);
+            if (rhythmStrip_) rhythmStrip_->setActiveElement(v);
+        }
+    }
+}
+
+void MainWindow::handleRegistrationSlot(int slot0To9) {
+    if (slot0To9 < 0 || slot0To9 > 9) return;
+    if (registrationArmed_) {
+        regMemory_[static_cast<std::size_t>(currentRegBank_)][static_cast<std::size_t>(slot0To9)] =
+            captureKorgSnapshot();
+        saveRegistrations();
+        registrationArmed_ = false;
+        if (regBar_) {
+            regBar_->setMemoryArmed(false);
+            regBar_->selectSlot(slot0To9);
+        }
+        qWarning() << "[REG] slot" << (slot0To9 + 1) << "gravado no banco" << (currentRegBank_ + 1);
+        return;
+    }
+    const KorgMemorySnapshot& s =
+        regMemory_[static_cast<std::size_t>(currentRegBank_)][static_cast<std::size_t>(slot0To9)];
+    if (!s.valid) {
+        qWarning() << "[REG] slot" << (slot0To9 + 1) << "vazio no banco" << (currentRegBank_ + 1);
+        return;
+    }
+    applyKorgSnapshot(s, registrationFreeze_);
+    if (regBar_) regBar_->selectSlot(slot0To9);
+    qWarning() << "[REG] slot" << (slot0To9 + 1) << "restaurado (freeze=" << registrationFreeze_ << ")";
+}
+
+void MainWindow::loadRegistrations() {
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (dir.isEmpty()) return;
+    QFile f(dir + "/registrations.json");
+    if (!f.open(QIODevice::ReadOnly)) return;
+    const QJsonObject root = QJsonDocument::fromJson(f.readAll()).object();
+    currentRegBank_ = std::clamp(root.value("currentBank").toInt(0), 0, 9);
+    const QJsonArray banks = root.value("banks").toArray();
+    for (int b = 0; b < 10 && b < banks.size(); ++b) {
+        const QJsonArray slotArr = banks.at(b).toObject().value("slots").toArray();
+        for (int sl = 0; sl < 10 && sl < slotArr.size(); ++sl) {
+            if (!slotArr.at(sl).isObject()) continue;
+            const QJsonObject so = slotArr.at(sl).toObject();
+            KorgMemorySnapshot sn;
+            sn.valid = true;
+            sn.bpm = so.value("bpm").toInt(120);
+            sn.variation = so.value("variation").toInt(0);
+            const QJsonArray vol = so.value("volumes").toArray();
+            const QJsonArray mute = so.value("mute").toArray();
+            const QJsonArray solo = so.value("solo").toArray();
+            for (int ch = 0; ch < 16; ++ch) {
+                sn.volumes[static_cast<std::size_t>(ch)] = vol.at(ch).toInt(100);
+                sn.mute[static_cast<std::size_t>(ch)] = mute.at(ch).toBool(false);
+                sn.solo[static_cast<std::size_t>(ch)] = solo.at(ch).toBool(false);
+            }
+            sn.bassInv = so.value("bassInv").toBool(false);
+            sn.manualBass = so.value("manualBass").toBool(false);
+            sn.syncStop = so.value("syncStop").toBool(false);
+            sn.tempoLock = so.value("tempoLock").toBool(false);
+            sn.autoFill = so.value("autoFill").toBool(false);
+            regMemory_[static_cast<std::size_t>(b)][static_cast<std::size_t>(sl)] = sn;
+        }
+    }
+}
+
+void MainWindow::saveRegistrations() {
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (dir.isEmpty()) return;
+    QDir().mkpath(dir);
+    QJsonObject root;
+    root["currentBank"] = currentRegBank_;
+    QJsonArray banks;
+    for (int b = 0; b < 10; ++b) {
+        QJsonObject bo;
+        QJsonArray slotArr;
+        for (int sl = 0; sl < 10; ++sl) {
+            const KorgMemorySnapshot& sn =
+                regMemory_[static_cast<std::size_t>(b)][static_cast<std::size_t>(sl)];
+            if (!sn.valid) {
+                slotArr.append(QJsonValue::Null);
+                continue;
+            }
+            QJsonObject so;
+            so["bpm"] = sn.bpm;
+            so["variation"] = sn.variation;
+            QJsonArray vol, mute, solo;
+            for (int ch = 0; ch < 16; ++ch) {
+                vol.append(sn.volumes[static_cast<std::size_t>(ch)]);
+                mute.append(sn.mute[static_cast<std::size_t>(ch)]);
+                solo.append(sn.solo[static_cast<std::size_t>(ch)]);
+            }
+            so["volumes"] = vol;
+            so["mute"] = mute;
+            so["solo"] = solo;
+            so["bassInv"] = sn.bassInv;
+            so["manualBass"] = sn.manualBass;
+            so["syncStop"] = sn.syncStop;
+            so["tempoLock"] = sn.tempoLock;
+            so["autoFill"] = sn.autoFill;
+            slotArr.append(so);
+        }
+        bo["slots"] = slotArr;
+        banks.append(bo);
+    }
+    root["banks"] = banks;
+    QFile f(dir + "/registrations.json");
+    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        f.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
     }
 }
 

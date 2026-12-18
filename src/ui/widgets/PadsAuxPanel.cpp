@@ -280,11 +280,11 @@ PadsAuxPanel::PadsAuxPanel(QWidget* parent) : QWidget(parent) {
     connect(tempoLockHw, &HwStripButton::toggled, this, &PadsAuxPanel::tempoLockToggled);
     korgRow1->addWidget(tempoLockHw);
     tempoLockBtn_ = tempoLockHw->button();
-    auto* memoryHw = makeHw("MEMORY", "#ffb300", HwStripButton::Mode::Toggle);
-    memoryHw->setToolTip("Liga: guarda BPM/mixer/toggles. Desliga: restaura");
-    connect(memoryHw, &HwStripButton::toggled, this, &PadsAuxPanel::memoryToggled);
-    korgRow1->addWidget(memoryHw);
-    memoryBtn_ = memoryHw->button();
+    auto* snapHw = makeHw("SNAPSHOT", "#ffb300", HwStripButton::Mode::Toggle);
+    snapHw->setToolTip("Liga: guarda BPM/mixer/toggles. Desliga: restaura");
+    connect(snapHw, &HwStripButton::toggled, this, &PadsAuxPanel::snapshotToggled);
+    korgRow1->addWidget(snapHw);
+    snapshotBtn_ = snapHw->button();
     korgLayout->addLayout(korgRow1);
 
     // Linha 2: STS 1..4 + STYLE CHG (momentary)

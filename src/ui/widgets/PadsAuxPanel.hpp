@@ -20,7 +20,7 @@ public:
     QPushButton* bassInvButton() const noexcept { return bassInvBtn_; }
     QPushButton* manualBassButton() const noexcept { return manualBassBtn_; }
     QPushButton* tempoLockButton() const noexcept { return tempoLockBtn_; }
-    QPushButton* memoryButton() const noexcept { return memoryBtn_; }
+    QPushButton* snapshotButton() const noexcept { return snapshotBtn_; }
     QPushButton* styleChangeButton() const noexcept { return styleChangeBtn_; }
     QPushButton* stsButton(int index) const noexcept {
         return (index >= 0 && index < 4) ? stsBtns_[static_cast<std::size_t>(index)] : nullptr;
@@ -35,7 +35,7 @@ signals:
     void manualBassToggled(bool enabled);
     void stsSelected(int index0To3);
     void tempoLockToggled(bool enabled);
-    void memoryToggled(bool enabled);
+    void snapshotToggled(bool enabled);
     void styleChangeRequested();
 
 private:
@@ -47,7 +47,7 @@ private:
     QPushButton* bassInvBtn_{nullptr};
     QPushButton* manualBassBtn_{nullptr};
     QPushButton* tempoLockBtn_{nullptr};
-    QPushButton* memoryBtn_{nullptr};
+    QPushButton* snapshotBtn_{nullptr};
     QPushButton* styleChangeBtn_{nullptr};
     std::array<QPushButton*, 4> stsBtns_{};
 };
